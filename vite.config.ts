@@ -50,6 +50,7 @@ export default defineConfig({
     VueRouter({
       extensions: ['.vue', '.md'],
       routesFolder: 'pages',
+      caseSensitive: false,
       // logs: true,
       extendRoute(route) {
         const path = route.components.get('default')
@@ -229,7 +230,9 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use(async (req, res, next) => {
           const url = new URL(req.url!, 'http://localhost')
-          const path = url.pathname === '/daily/feed.xml' ? '/api/daily/feed' : url.pathname
+          const path = url.pathname === '/daily/feed.xml'
+            ? '/api/daily/feed'
+            : url.pathname
           // Like Vercel, `_` and `.` names (shared code, tests) are not endpoints
           const isEndpoint = path.startsWith('/api/') && !/\/[_.]/.test(path)
           const file = [`.${path}.ts`, `.${path}/index.ts`].find(file => isEndpoint && fs.existsSync(file))
@@ -262,7 +265,10 @@ export default defineConfig({
   ssgOptions: {
     formatting: 'minify',
     // Daily posts load in the browser, so every /daily/:id shares one prerendered shell (rewritten in vercel.json)
-    includedRoutes: paths => [...paths.filter(path => !path.includes(':') && !path.includes('*')), '/daily/0'],
+    includedRoutes: paths => [
+      ...paths.filter(path => !path.includes(':') && !path.includes('*')),
+      '/daily/0',
+    ],
   },
 })
 

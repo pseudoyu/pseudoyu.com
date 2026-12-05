@@ -77,7 +77,9 @@ const currentTheme = computed(() => {
     return 'light'
 
   // Check if dark mode is enabled
-  return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  return document.documentElement.classList.contains('dark')
+    ? 'dark'
+    : 'light'
 })
 
 // Watch for manual theme changes in document
@@ -92,7 +94,9 @@ function setupThemeObserver() {
         // Force Remark42 to reinitialize with the new theme
         const remark42 = window.REMARK42
         if (remark42 && shouldShowComments.value) {
-          const newTheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+          const newTheme = document.documentElement.classList.contains('dark')
+            ? 'dark'
+            : 'light'
           window.remark_config.theme = newTheme
           remark42.destroy()
           remark42.createInstance(window.remark_config)
@@ -102,7 +106,10 @@ function setupThemeObserver() {
   })
 
   // Start observing document element for class attribute changes
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class'],
+  })
 
   return observer
 }
@@ -274,7 +281,9 @@ const parentRoute = computed(() => {
     return '/notes'
 
   // Original logic for other types
-  return route.path.startsWith('/zh/') ? '/posts' : (route.path.split('/').slice(0, -1).join('/') || '/')
+  return route.path.startsWith('/zh/')
+    ? '/posts'
+    : (route.path.split('/').slice(0, -1).join('/') || '/')
 })
 </script>
 

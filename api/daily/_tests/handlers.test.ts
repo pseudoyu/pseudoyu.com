@@ -12,7 +12,11 @@ const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, imp
 function stubFetch(respond: (url: string) => Response) {
   const calls: { url: string, headers: Headers, redirect?: RequestRedirect }[] = []
   mock.method(globalThis, 'fetch', async (input: string | URL, init?: RequestInit) => {
-    calls.push({ url: String(input), headers: new Headers(init?.headers), redirect: init?.redirect })
+    calls.push({
+      url: String(input),
+      headers: new Headers(init?.headers),
+      redirect: init?.redirect,
+    })
     return respond(String(input))
   })
   return calls
@@ -50,7 +54,15 @@ describe('GET /api/daily', () => {
   it('rejects malformed cursors and tags without calling Telegram', async () => {
     const calls = stubFetch(() => new Response(''))
     // Unknown parameters too: each one would be a separate CDN cache entry and a fresh Telegram fetch
-    for (const query of ['before=abc', 'after=-1', 'id=1e3', 'tag=a%20b', 'tag=', 'x=1', 'tag=music&utm_source=a']) {
+    for (const query of [
+      'before=abc',
+      'after=-1',
+      'id=1e3',
+      'tag=a%20b',
+      'tag=',
+      'x=1',
+      'tag=music&utm_source=a',
+    ]) {
       const response = await getDaily(new Request(`https://www.pseudoyu.com/api/daily?${query}`))
       assert.equal(response.status, 400, query)
     }
@@ -97,7 +109,9 @@ describe('GET /api/daily/media', () => {
     new Request(`https://www.pseudoyu.com/api/daily/media?${query}`, { headers })
   // Telegram's embed page of post 4617 (a video) for t.me, the given answer for its CDN
   const telegram = (media: () => Response) => (url: string) =>
-    url.startsWith('https://t.me/') ? new Response(fixture('embed-4617.html')) : media()
+    url.startsWith('https://t.me/')
+      ? new Response(fixture('embed-4617.html'))
+      : media()
 
   it('streams a file of a channel post with the visitor\'s range and a long cache', async () => {
     const calls = stubFetch(telegram(() => new Response('part', {
@@ -119,13 +133,22 @@ describe('GET /api/daily/media', () => {
 
   it('only takes a post number and a file name, so it cannot fetch arbitrary URLs', async () => {
     const calls = stubFetch(() => new Response(''))
-    for (const query of ['', 'url=https%3A%2F%2Fcdn5.telesco.pe%2Ffile%2Fa.jpg', 'post=4617', 'post=abc&file=photo-0', 'post=4617&file=..%2Fx', 'post=4617&file=photo-0&url=x'])
+    for (const query of [
+      '',
+      'url=https%3A%2F%2Fcdn5.telesco.pe%2Ffile%2Fa.jpg',
+      'post=4617',
+      'post=abc&file=photo-0',
+      'post=4617&file=..%2Fx',
+      'post=4617&file=photo-0&url=x',
+    ])
       assert.equal((await getMedia(mediaRequest(query))).status, 400, query)
     assert.equal(calls.length, 0)
   })
 
   it('answers 404 without caching for a missing post or a file the post does not have', async () => {
-    stubFetch(url => url.includes('/99999') ? new Response(fixture('embed-missing.html')) : new Response(fixture('embed-4617.html')))
+    stubFetch(url => url.includes('/99999')
+      ? new Response(fixture('embed-missing.html'))
+      : new Response(fixture('embed-4617.html')))
     for (const query of ['post=99999&file=photo-0', 'post=4617&file=photo-0', 'post=4617&file=link']) {
       const response = await getMedia(mediaRequest(query))
       assert.equal(response.status, 404, query)
@@ -134,20 +157,27 @@ describe('GET /api/daily/media', () => {
   })
 
   it('refuses upstream content that is not an image or a video', async () => {
-    stubFetch(telegram(() => new Response('<script>alert(1)</script>', { headers: { 'content-type': 'text/html' } })))
+    stubFetch(telegram(() => new Response('<script>alert(1)</script>', {
+      headers: { 'content-type': 'text/html' },
+    })))
     const response = await getMedia(mediaRequest('post=4617&file=poster-0'))
     assert.equal(response.status, 502)
     assert.equal(await response.text(), 'Unsupported media')
   })
 
   it('refuses SVG, which could run script on the blog\'s origin', async () => {
-    stubFetch(telegram(() => new Response('<svg><script>alert(1)</script></svg>', { headers: { 'content-type': 'image/svg+xml' } })))
+    stubFetch(telegram(() => new Response('<svg><script>alert(1)</script></svg>', {
+      headers: { 'content-type': 'image/svg+xml' },
+    })))
     const response = await getMedia(mediaRequest('post=4617&file=poster-0'))
     assert.equal(response.status, 502)
   })
 
   it('does not follow an upstream redirect, which could leave Telegram\'s CDN', async () => {
-    const calls = stubFetch(telegram(() => new Response(null, { status: 302, headers: { location: 'https://evil.example/a.jpg' } })))
+    const calls = stubFetch(telegram(() => new Response(null, {
+      status: 302,
+      headers: { location: 'https://evil.example/a.jpg' },
+    })))
     const response = await getMedia(mediaRequest('post=4617&file=poster-0'))
     assert.equal(calls[1].redirect, 'manual')
     assert.equal(response.status, 502)
