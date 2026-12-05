@@ -3,7 +3,12 @@ import { talks } from '../../data/talks'
 
 // Talks as tapes: each spine is one time pseudoyu spoke somewhere. Pick one and it goes into the deck
 const tapes = talks
-  .flatMap(t => t.presentations.map(p => ({ title: t.title, where: p.location || p.conference, date: p.date, slug: t.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+/g, '-') })))
+  .flatMap(t => t.presentations.map(p => ({
+    title: t.title,
+    where: p.location || p.conference,
+    date: p.date,
+    slug: t.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+/g, '-'),
+  })))
   .sort((a, b) => +new Date(b.date) - +new Date(a.date))
   .filter((t, i, all) => all.findIndex(x => x.title === t.title) === i)
   .slice(0, 6)

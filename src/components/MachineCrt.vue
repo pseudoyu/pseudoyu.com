@@ -113,7 +113,23 @@ function type(ls: string[], c?: string, done?: () => void) {
   })
 }
 
-const CMDS = ['help', 'ls', 'cd', 'whoami', 'cat', 'random', 'daily', 'cam', 'date', 'clear', 'god', 'samaritan', 'can you hear me?', 'sudo', 'exit']
+const CMDS = [
+  'help',
+  'ls',
+  'cd',
+  'whoami',
+  'cat',
+  'random',
+  'daily',
+  'cam',
+  'date',
+  'clear',
+  'god',
+  'samaritan',
+  'can you hear me?',
+  'sudo',
+  'exit',
+]
 
 function open(r: MachineRecord) {
   type([`OPENING ${recordNo(r.no)} · ${r.date.slice(0, 10)}`], 'ok', () => router.push(r.path))
@@ -208,7 +224,15 @@ function run(q: string) {
     samaritan()
   }
   else if (l.replace(/[?？]$/, '') === 'can you hear me') {
-    type(['', 'CAN YOU HEAR ME?', '', `VISITOR ${no.value}.`, 'I KEEP EVERY RECORD PSEUDOYU WRITES.', `${records.length} SINCE ${records[records.length - 1]?.date.slice(0, 4)}.`, 'YOU ARE BEING WATCHED.'])
+    type([
+      '',
+      'CAN YOU HEAR ME?',
+      '',
+      `VISITOR ${no.value}.`,
+      'I KEEP EVERY RECORD PSEUDOYU WRITES.',
+      `${records.length} SINCE ${records[records.length - 1]?.date.slice(0, 4)}.`,
+      'YOU ARE BEING WATCHED.',
+    ])
   }
   else if (l === 'sudo' || l.startsWith('sudo ')) {
     say('YOU ARE NOT ADMIN.', 'd')
@@ -233,7 +257,9 @@ function simulate() {
     const tick = () => {
       n++
       l.t = `RUNNING SIMULATIONS ${Math.round(833333 * n / steps).toLocaleString('en-US')}`
-      l.bar = Array.from({ length: 22 }, () => Math.random() < 0.3 ? '█' : '░').join('')
+      l.bar = Array.from({ length: 22 }, () => Math.random() < 0.3
+        ? '█'
+        : '░').join('')
       if (n < steps) {
         later(tick, 70)
         return
@@ -284,7 +310,11 @@ function onKey(e: KeyboardEvent) {
 
 // ---- channel 2: Daily, as it comes in ----
 const dailyShown = ref(0)
-const dailyRows = computed(() => daily.value.slice(0, 8).reverse().map(p => ({ id: p.id, at: cst(p.datetime), t: dailyText(p) })))
+const dailyRows = computed(() => daily.value.slice(0, 8).reverse().map(p => ({
+  id: p.id,
+  at: cst(p.datetime),
+  t: dailyText(p),
+})))
 function reveal() {
   if (ch.value !== 2)
     return
@@ -396,8 +426,12 @@ function boot() {
 
 // ---- knobs: drag up or down, the wheel, or the arrow keys ----
 function knob(which: 'b' | 'v') {
-  const lo = which === 'b' ? 0 : -1
-  const get = () => which === 'b' ? bright.value : vhold.value
+  const lo = which === 'b'
+    ? 0
+    : -1
+  const get = () => which === 'b'
+    ? bright.value
+    : vhold.value
   const set = (v: number) => {
     const x = Math.max(lo, Math.min(1, v))
     if (which === 'b')
@@ -444,7 +478,10 @@ function focusTerm() {
     power()
   if (ch.value !== 1)
     setCh(1)
-  root.value.scrollIntoView({ block: 'center', behavior: reduce.value ? 'auto' : 'smooth' })
+  root.value.scrollIntoView({
+    block: 'center',
+    behavior: reduce.value ? 'auto' : 'smooth',
+  })
   input.value?.focus({ preventScroll: true })
   return true
 }

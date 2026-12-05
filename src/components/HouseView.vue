@@ -5,7 +5,13 @@ import { plan, roomArea } from '~/logics/heyanpo-plan'
 // heyanpo refuses to be framed on purpose, so there is no iframe.
 const focus = ref('bedB')
 const room = computed(() => plan.rooms.find(r => r.id === focus.value)!)
-const kinds: Record<string, string> = { room: 'Room', wet: 'Wet area', store: 'Storage', hall: 'Hallway', out: 'Outside' }
+const kinds: Record<string, string> = {
+  room: 'Room',
+  wet: 'Wet area',
+  store: 'Storage',
+  hall: 'Hallway',
+  out: 'Outside',
+}
 const notes: Record<string, string> = { bedB: 'Where the work happens. Its light is on when you arrive.' }
 </script>
 

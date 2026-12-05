@@ -6,8 +6,18 @@ import { plan } from '~/logics/heyanpo-plan'
 const props = defineProps<{ lit?: string[], labels?: 'main' | 'all', interactive?: boolean }>()
 const emit = defineEmits<{ toggle: [id: string] }>()
 
-const MAIN = ['bedA', 'bedB', 'kitchen', 'living', 'bath']
-const shown = computed(() => props.labels === 'all' ? plan.rooms : props.labels === 'main' ? plan.rooms.filter(r => MAIN.includes(r.id)) : [])
+const MAIN = [
+  'bedA',
+  'bedB',
+  'kitchen',
+  'living',
+  'bath',
+]
+const shown = computed(() => props.labels === 'all'
+  ? plan.rooms
+  : props.labels === 'main'
+    ? plan.rooms.filter(r => MAIN.includes(r.id))
+    : [])
 const isLit = (id: string) => props.lit?.includes(id)
 </script>
 

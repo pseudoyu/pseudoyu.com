@@ -55,7 +55,11 @@ const groups = computed(() => {
     const name = getGroupName(p)
     let g = out[out.length - 1]
     if (!g || g.name !== name) {
-      g = { name, posts: [], months: Array.from({ length: 12 }).fill(0) }
+      g = {
+        name,
+        posts: [],
+        months: Array.from({ length: 12 }).fill(0),
+      }
       out.push(g)
     }
     g.posts.push(p)
@@ -63,7 +67,20 @@ const groups = computed(() => {
   }
   return out
 })
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
 function md(d: string) {
   const date = new Date(d)
   return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`

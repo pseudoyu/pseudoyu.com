@@ -4,12 +4,16 @@ import { machineRecords, samaritanOn } from '~/logics/machine'
 
 const route = useRoute()
 const records = machineRecords(useRouter().getRoutes())
-const where = computed(() => route.path === '/' ? '~/' : `~${decodeURIComponent(route.path).replace(/\/$/, '')}`)
+const where = computed(() => route.path === '/'
+  ? '~/'
+  : `~${decodeURIComponent(route.path).replace(/\/$/, '')}`)
 
 // the window's clock, client only so the server and the page agree on the first frame
 const now = useNow({ interval: 1000 })
 const mounted = useMounted()
-const clock = computed(() => mounted.value ? dayjs(now.value).format('YYYY-MM-DD HH:mm:ss') : '')
+const clock = computed(() => mounted.value
+  ? dayjs(now.value).format('YYYY-MM-DD HH:mm:ss')
+  : '')
 
 const imageModel = ref<HTMLImageElement>()
 const imageAlt = ref<string>()

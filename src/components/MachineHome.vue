@@ -27,7 +27,9 @@ function ago(dt: string) {
   if (h < 24)
     return `${Math.round(h)} hours ago`
   const d = Math.round(h / 24)
-  return d === 1 ? 'yesterday' : `${d} days ago`
+  return d === 1
+    ? 'yesterday'
+    : `${d} days ago`
 }
 const lastSeen = computed(() => mounted.value ? daily.value[0] : undefined)
 

@@ -9,7 +9,15 @@ const route = useRoute()
 const records = machineRecords(router.getRoutes())
 const { no, cls, read } = useVisitor()
 
-const COMMANDS = ['help', 'ls', 'whoami', 'random', 'god', 'samaritan', 'can you hear me?']
+const COMMANDS = [
+  'help',
+  'ls',
+  'whoami',
+  'random',
+  'god',
+  'samaritan',
+  'can you hear me?',
+]
 
 interface Item { t: string, d: string, kind: 'page' | 'post' | 'cmd', to?: string }
 
@@ -21,11 +29,26 @@ const input = ref<HTMLInputElement>()
 const items = computed<Item[]>(() => {
   const s = q.value.trim().toLowerCase()
   const pages: Item[] = PAGES.map(([t, to]) => ({ t, d: to, kind: 'page', to }))
-  const posts: Item[] = records.map(r => ({ t: r.title, d: r.date.slice(0, 10), kind: 'post', to: r.path }))
-  if (!s)
-    return [...pages.slice(0, 5), ...posts.slice(0, 5)]
+  const posts: Item[] = records.map(r => ({
+    t: r.title,
+    d: r.date.slice(0, 10),
+    kind: 'post',
+    to: r.path,
+  }))
+  if (!s) {
+    return [
+      ...pages.slice(0, 5),
+      ...posts.slice(0, 5),
+    ]
+  }
   const cmds: Item[] = COMMANDS.filter(c => c.startsWith(s)).map(t => ({ t, d: 'command', kind: 'cmd' }))
-  return [...cmds, ...[...pages, ...posts].filter(x => x.t.toLowerCase().includes(s) || x.to?.toLowerCase().includes(s))].slice(0, 9)
+  return [
+    ...cmds,
+    ...[
+      ...pages,
+      ...posts,
+    ].filter(x => x.t.toLowerCase().includes(s) || x.to?.toLowerCase().includes(s)),
+  ].slice(0, 9)
 })
 const sim = ref<{ lit: Set<number>, pick: MachineRecord, k: number, n: number, done: boolean } | null>(null)
 watch(q, () => {
@@ -67,7 +90,11 @@ function whoami() {
 
 function run(item?: Item) {
   const typed = q.value.trim().toLowerCase()
-  const cmd = COMMANDS.includes(typed) ? typed : item?.kind === 'cmd' ? item.t : ''
+  const cmd = COMMANDS.includes(typed)
+    ? typed
+    : item?.kind === 'cmd'
+      ? item.t
+      : ''
   if (!cmd) {
     if (item?.to) {
       close()
@@ -124,7 +151,13 @@ function onKey(e: KeyboardEvent) {
 // ---- random: one cell per record, it runs the simulations and keeps one ----
 function simulate() {
   const k = Math.floor(Math.random() * records.length)
-  const state = reactive({ lit: new Set<number>(), pick: records[k], k, n: 0, done: false })
+  const state = reactive({
+    lit: new Set<number>(),
+    pick: records[k],
+    k,
+    n: 0,
+    done: false,
+  })
   sim.value = state
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const steps = reduce ? 1 : 18
@@ -160,7 +193,9 @@ function hear() {
     '',
     'I KEEP EVERY RECORD PSEUDOYU WRITES.',
     `${stats.total} SINCE ${stats.first}.`,
-    stats.sinceWeekly != null ? `THE LAST WEEKLY REVIEW WAS ${stats.sinceWeekly} DAYS AGO.` : '',
+    stats.sinceWeekly != null
+      ? `THE LAST WEEKLY REVIEW WAS ${stats.sinceWeekly} DAYS AGO.`
+      : '',
     '',
     'YOU ARE BEING WATCHED.',
   ]
@@ -250,7 +285,9 @@ useIntervalFn(() => {
   setTimeout(() => {
     wipeVisitor()
     const n = read.value.length
-    say(n ? `I DON'T REMEMBER YOU. I KEPT THE ${n} RECORDS YOU READ.` : 'I DON\'T REMEMBER YOU.', 8000)
+    say(n
+      ? `I DON'T REMEMBER YOU. I KEPT THE ${n} RECORDS YOU READ.`
+      : 'I DON\'T REMEMBER YOU.', 8000)
   }, 4000)
 }, 5000)
 

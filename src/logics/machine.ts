@@ -77,7 +77,9 @@ export function useVisitor() {
       visitorNo.value = String(1000 + Math.floor(Math.random() * 9000))
   })
   // the server knows nobody: until the page is mounted every visitor is the same blank one
-  const read = computed(() => mounted.value ? readPaths.value : [])
+  const read = computed(() => mounted.value
+    ? readPaths.value
+    : [])
   const relevant = computed(() => read.value.length >= 3)
   return {
     no: computed(() => (mounted.value && visitorNo.value) || '····'),
@@ -108,7 +110,9 @@ let dailyLoad: Promise<void> | undefined
 export function useDaily() {
   if (typeof window !== 'undefined' && !dailyLoad) {
     dailyLoad = fetch('/api/daily')
-      .then(r => r.ok ? r.json() as Promise<DailyPage> : { posts: [] })
+      .then(r => r.ok
+        ? r.json() as Promise<DailyPage>
+        : { posts: [] })
       .then((page) => { dailyPosts.value = page.posts })
       .catch(() => {})
   }
@@ -174,7 +178,9 @@ export function god(on: boolean) {
   if (on) {
     document.querySelectorAll<HTMLAnchorElement>('main a[href]').forEach((a) => {
       const href = a.getAttribute('href') || ''
-      a.dataset.to = /^https?:/.test(href) ? href.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : href
+      a.dataset.to = /^https?:/.test(href)
+        ? href.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]
+        : href
     })
   }
   document.documentElement.classList.toggle('god', on)
@@ -225,6 +231,8 @@ export function analysis(records: MachineRecord[], now = new Date()) {
     first: asc[0]?.date.slice(0, 7) || '',
     gap: Math.round(gap),
     gapAt,
-    sinceWeekly: weekly ? Math.max(0, Math.round((+now - +new Date(weekly.date)) / 864e5)) : undefined,
+    sinceWeekly: weekly
+      ? Math.max(0, Math.round((+now - +new Date(weekly.date)) / 864e5))
+      : undefined,
   }
 }

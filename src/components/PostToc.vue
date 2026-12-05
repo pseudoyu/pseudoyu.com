@@ -11,7 +11,13 @@ onMounted(() => {
   if (!article)
     return
   heads.value = Array.from(article.querySelectorAll<HTMLElement>('h2[id], h3[id]'))
-    .map(h => ({ id: h.id, text: (h.textContent || '').replace(/^#\s*|\s*#$/g, '').trim(), level: h.tagName === 'H2' ? 2 : 3 }))
+    .map(h => ({
+      id: h.id,
+      text: (h.textContent || '').replace(/^#\s*|\s*#$/g, '').trim(),
+      level: h.tagName === 'H2'
+        ? 2
+        : 3,
+    }))
   const words = (article.textContent || '').replace(/\s+/g, '').length
   minutes.value = Math.max(1, Math.round(words / 400))
 })
@@ -22,7 +28,9 @@ const progress = computed(() => {
   if (typeof document === 'undefined')
     return 0
   const total = document.documentElement.scrollHeight - height.value
-  return total > 0 ? Math.min(1, Math.max(0, y.value / total)) : 0
+  return total > 0
+    ? Math.min(1, Math.max(0, y.value / total))
+    : 0
 })
 watch(y, () => {
   let cur = ''

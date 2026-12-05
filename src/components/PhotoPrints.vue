@@ -3,18 +3,35 @@ import { reducedMotion } from '~/logics/machine'
 import photos from '../../photos/data'
 
 // Three prints on the shelf, still developing when you arrive. Click one to put it at the bottom of the pile
-const POS = [[0, 22, -5], [80, 0, 3.5], [40, 46, -1.5]] as const
+const POS = [
+  [0, 22, -5],
+  [80, 0, 3.5],
+  [40, 46, -1.5],
+] as const
 // who the Machine sees in them, hand-placed in % of the frame; shown only in its view (M)
 const BOXES: Record<string, { x: number, y: number, w: number, h: number }[]> = {
-  DSCF1823: [{ x: 32, y: 40, w: 17, h: 52 }, { x: 17, y: 66, w: 10, h: 29 }],
-  DSCF1822: [{ x: 41, y: 14, w: 19, h: 76 }, { x: 15, y: 52, w: 13, h: 32 }],
-  DSCF1704: [{ x: 29, y: 20, w: 25, h: 76 }],
-  DSCF1655: [{ x: 45, y: 44, w: 10, h: 46 }, { x: 78, y: 20, w: 21, h: 76 }],
+  DSCF1823: [
+    { x: 32, y: 40, w: 17, h: 52 },
+    { x: 17, y: 66, w: 10, h: 29 },
+  ],
+  DSCF1822: [
+    { x: 41, y: 14, w: 19, h: 76 },
+    { x: 15, y: 52, w: 13, h: 32 },
+  ],
+  DSCF1704: [
+    { x: 29, y: 20, w: 25, h: 76 },
+  ],
+  DSCF1655: [
+    { x: 45, y: 44, w: 10, h: 46 },
+    { x: 78, y: 20, w: 21, h: 76 },
+  ],
 }
 const prints = ref(photos.slice(0, 3).map((p, i) => ({ ...p, z: i + 1, raw: true })))
 
 onMounted(() => {
-  prints.value.forEach((p, i) => setTimeout(() => p.raw = false, reducedMotion() ? 0 : 400 + i * 700))
+  prints.value.forEach((p, i) => setTimeout(() => p.raw = false, reducedMotion()
+    ? 0
+    : 400 + i * 700))
 })
 function under(i: number) {
   const p = prints.value[i]

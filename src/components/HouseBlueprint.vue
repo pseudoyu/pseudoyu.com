@@ -7,7 +7,9 @@ const emit = defineEmits<{ select: [id: string] }>()
 
 const lit = ref<string[]>(['bedB'])
 function toggle(id: string) {
-  lit.value = lit.value.includes(id) ? lit.value.filter(x => x !== id) : [...lit.value, id]
+  lit.value = lit.value.includes(id)
+    ? lit.value.filter(x => x !== id)
+    : [...lit.value, id]
   emit('select', id)
 }
 const mounted = useMounted()

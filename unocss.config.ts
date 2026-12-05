@@ -43,8 +43,17 @@ export default defineConfig({
     presetWind3(),
     presetWebFonts({
       fonts: {
-        sans: { name: 'IBM Plex Sans', weights: ['400', '500', '600'], provider: 'fontsource', preferStatic: true, subsets: ['latin', 'latin-ext'] },
-        mono: { name: 'IBM Plex Mono', weights: ['400', '500', '600'] },
+        sans: {
+          name: 'IBM Plex Sans',
+          weights: ['400', '500', '600'],
+          provider: 'fontsource',
+          preferStatic: true,
+          subsets: ['latin', 'latin-ext'],
+        },
+        mono: {
+          name: 'IBM Plex Mono',
+          weights: ['400', '500', '600'],
+        },
         condensed: 'Roboto Condensed',
         wisper: 'Bad Script',
       },

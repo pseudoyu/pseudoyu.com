@@ -48,7 +48,9 @@ function tear() {
       animate.value = !reducedMotion()
       fresh(1)
     })
-  }, reducedMotion() ? 0 : 720)
+  }, reducedMotion()
+    ? 0
+    : 720)
 }
 // the first strip is already printed when you arrive
 watch(() => daily.value.length, (n) => {

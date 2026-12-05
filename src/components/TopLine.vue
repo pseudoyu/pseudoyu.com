@@ -19,7 +19,9 @@ watchEffect(() => {
   if (typeof document === 'undefined' || !isPost.value)
     return
   const total = document.documentElement.scrollHeight - height.value
-  progress.value = total > 0 ? Math.min(100, Math.round(y.value / total * 100)) : 0
+  progress.value = total > 0
+    ? Math.min(100, Math.round(y.value / total * 100))
+    : 0
 })
 function setDark(v: boolean) {
   isDark.value = v
