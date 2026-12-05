@@ -6,4 +6,6 @@ cmd: 'tail -f daily'
 cmdNote: 'intercepted'
 ---
 
+<!-- @layout-full-width -->
+
 <DailyFeed />

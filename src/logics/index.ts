@@ -1,6 +1,13 @@
 import dayjs from 'dayjs'
+import { sky, skyMode } from './sky'
 
-export const isDark = useDark()
+/** the look follows the sun over Asakusa (sky.ts); setting it pins Paper or Screen */
+export const isDark = computed<boolean>({
+  get: () => typeof window !== 'undefined' && sky.value.dark,
+  set: (v) => {
+    skyMode.value = v ? 'screen' : 'paper'
+  },
+})
 export const englishOnly = useLocalStorage('antfu-english-only', false)
 export const galleryView = useLocalStorage<'cover' | 'contain'>('antfu-gallery-view', 'contain')
 

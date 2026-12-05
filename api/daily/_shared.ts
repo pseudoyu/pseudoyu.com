@@ -3,7 +3,7 @@
 
 // The public Telegram channel behind /daily, and the timezone its posts are shown in
 export const CHANNEL = 'pseudoyulife'
-export const TIMEZONE = 'Asia/Shanghai'
+export const TIMEZONE = 'Asia/Tokyo'
 export const SITE = 'https://www.pseudoyu.com'
 
 export interface DailyImage {
@@ -109,7 +109,7 @@ const partsFormat = new Intl.DateTimeFormat('en-US', {
   hourCycle: 'h23',
 })
 
-/** The timeline groups posts by year and month and shows day and time beside each one, in Shanghai time */
+/** The timeline groups posts by year and month and shows day and time beside each one, in Tokyo time */
 export function dailyDateParts(datetime: string): DailyDateParts {
   const parts = partsFormat.formatToParts(new Date(datetime))
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)?.value ?? ''

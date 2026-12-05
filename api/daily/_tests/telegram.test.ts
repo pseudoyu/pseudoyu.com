@@ -193,28 +193,28 @@ describe('mediaOf', () => {
 })
 
 describe('dailyDateParts', () => {
-  it('splits a post time in Shanghai into the parts the timeline shows', () => {
+  it('splits a post time in Tokyo into the parts the timeline shows', () => {
     assert.deepEqual(dailyDateParts('2026-10-27T14:25:34+00:00'), {
       year: '2026',
       month: 'October',
       day: '27',
-      time: '22:25',
+      time: '23:25',
     })
   })
 
-  it('puts a post in Shanghai\'s year and month, across New Year', () => {
+  it('puts a post in Tokyo\'s year and month, across New Year', () => {
     assert.deepEqual(dailyDateParts('2025-12-31T20:05:00+00:00'), {
       year: '2026',
       month: 'January',
       day: '01',
-      time: '04:05',
+      time: '05:05',
     })
   })
 })
 
 describe('formatDailyDate', () => {
-  it('shows the time in Shanghai, across the date line', () => {
-    assert.equal(formatDailyDate('2026-09-18T01:50:15+00:00'), 'Sep 18, 2026 · 09:50')
-    assert.equal(formatDailyDate('2025-12-01T20:00:00+00:00'), 'Dec 2, 2025 · 04:00')
+  it('shows the time in Tokyo, across the date line', () => {
+    assert.equal(formatDailyDate('2026-09-18T01:50:15+00:00'), 'Sep 18, 2026 · 10:50')
+    assert.equal(formatDailyDate('2025-12-01T20:00:00+00:00'), 'Dec 2, 2025 · 05:00')
   })
 })

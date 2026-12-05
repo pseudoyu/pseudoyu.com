@@ -12,11 +12,41 @@
     <meta name="theme-color" content="#050505" />
     <title>pseudoyu</title>
     <script>
+      // the look before paint, by the rule in src/logics/sky.ts: the sun over Asakusa at the chosen Tokyo time,
+      // Screen below -6 degrees. Same formula (NOAA, fractional year); keep the two in step
       ;(function () {
-        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-        const setting = localStorage.getItem('vueuse-color-scheme') || 'auto'
-        if (setting === 'dark' || (prefersDark && setting !== 'light'))
-          document.documentElement.classList.toggle('dark', true)
+        try {
+          var o = localStorage.getItem('vueuse-color-scheme')
+          var m = localStorage.getItem('poi-sky') || (o === 'light' ? 'paper' : o === 'dark' ? 'screen' : 'live')
+          var at = m === 'paper' ? '15:30' : m === 'screen' ? '22:00' : localStorage.getItem('poi-sky-at') || '12:00'
+          var D = 864e5,
+            J = 324e5,
+            now = Date.now()
+          var t = m === 'live' ? now : Math.floor((now + J) / D) * D - J + (at.slice(0, 2) * 60 + +at.slice(3, 5)) * 6e4
+          var y = new Date(t).getUTCFullYear(),
+            h = (t % D) / 36e5,
+            R = Math.PI / 180,
+            la = 35.712 * R
+          var g = ((2 * Math.PI) / (y % 4 ? 365 : 366)) * (Math.floor((t - Date.UTC(y, 0, 1)) / D) + (h - 12) / 24)
+          var eq =
+            229.18 *
+            (0.000075 +
+              0.001868 * Math.cos(g) -
+              0.032077 * Math.sin(g) -
+              0.014615 * Math.cos(2 * g) -
+              0.040849 * Math.sin(2 * g))
+          var de =
+            0.006918 -
+            0.399912 * Math.cos(g) +
+            0.070257 * Math.sin(g) -
+            0.006758 * Math.cos(2 * g) +
+            0.000907 * Math.sin(2 * g) -
+            0.002697 * Math.cos(3 * g) +
+            0.00148 * Math.sin(3 * g)
+          var ha = ((h * 60 + eq + 4 * 139.797) / 4 - 180) * R
+          var cz = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha)
+          if (cz < Math.sin(-6 * R)) document.documentElement.classList.add('dark')
+        } catch (e) {}
       })()
     </script>
     <script data-goatcounter="https://stats.pseudoyu.com/count" async src="//stats.pseudoyu.com/count.js"></script>

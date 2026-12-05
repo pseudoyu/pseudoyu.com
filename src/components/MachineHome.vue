@@ -1,130 +1,134 @@
 <script setup lang="ts">
-import { analysis, dailyText, machineRecords, machineView, PAGES, recordNo, toggleMachineView, useDaily } from '~/logics/machine'
+import { analysis, machineRecords, recordNo } from '~/logics/machine'
 import photos from '../../photos/data'
 
-// The home page: the readout of pseudoyu next to the CRT, then a shelf where every section is a thing to play with
+// The home page, laid out like the theme site's: a hero (the subject, one sentence, where he has lived) with the CRT,
+// then grooved sections. The first is a desk where the sections of the site are things to play with
 const router = useRouter()
 const records = machineRecords(router.getRoutes())
 const blogs = records.filter(r => r.type.split('+').includes('blog'))
-const notes = records.filter(r => r.type.split('+').includes('note'))
-const latest = blogs[0]
-const daily = useDaily()
 
 // underlined words are facts with a source; a click shows the next one
 const facts = [
-  ['building AI agents', '/projects'],
+  ['shipping side projects', '/projects'],
   ['maintaining RSSHub', 'github.com/DIYgod/RSSHub'],
   ['founding Web3Insight', 'github.com/web3insight-ai'],
   ['writing weekly reviews', '/posts'],
 ] as const
 const at = ref(0)
-
-const mounted = useMounted()
-function ago(dt: string) {
-  const h = (Date.now() - +new Date(dt)) / 3600e3
-  if (h < 1)
-    return 'just now'
-  if (h < 24)
-    return `${Math.round(h)} hours ago`
-  const d = Math.round(h / 24)
-  return d === 1
-    ? 'yesterday'
-    : `${d} days ago`
-}
-const lastSeen = computed(() => mounted.value ? daily.value[0] : undefined)
-
-const counts: Record<string, number> = { '/posts': blogs.length, '/notes': notes.length, '/photos': photos.length }
 const stats = analysis(records)
 </script>
 
 <template>
   <div class="home">
-    <button class="peel" :title="machineView ? 'Back to the normal view (M)' : 'Its view (M)'" :aria-pressed="machineView" @click="toggleMachineView()">
-      <span class="sr-only">Its view</span>
-    </button>
-
-    <section class="top">
+    <section class="hero">
       <div>
         <div class="lbl">
           Subject · pseudoyu
         </div>
-        <h1 class="hero">
+        <h1 class="nmv">
           pseudoyu is
           <button class="u" :data-lock="`source: ${facts[at][1]} · click for the next`" @click="at = (at + 1) % facts.length" v-text="facts[at][0]" />
-          in <span class="u" data-lock="source: /about">Hangzhou</span>.
+          in <span class="u" data-lock="source: /about">Asakusa, Tokyo</span>.
         </h1>
-        <p class="readout">
-          <template v-if="lastSeen">
-            Last seen {{ ago(lastSeen.datetime) }} in <RouterLink :to="`/daily/${lastSeen.id}`">Daily #{{ lastSeen.id }}</RouterLink>, “{{ dailyText(lastSeen).slice(0, 90) }}”.<br>
-          </template>
-          Last record <RouterLink :to="latest.path">{{ latest.title }}</RouterLink>, {{ latest.date.slice(0, 10) }}. {{ records.length }} records since {{ stats.first.slice(0, 4) }}.
+        <p class="lead nmv">
+          Writing here since {{ stats.first.slice(0, 4) }}: posts, notes, a Daily feed and photos.
         </p>
-        <div class="analysis mv-only">
-          <span><b>{{ stats.total }}</b>records</span>
-          <span><b>{{ stats.first }}</b>first seen</span>
-          <span><b>{{ stats.gap }} days</b>longest silence ({{ stats.gapAt }})</span>
-          <span v-if="stats.sinceWeekly != null"><b>{{ stats.sinceWeekly }} days</b>since the last weekly review</span>
+        <!-- its view: the hero is the file it keeps on the admin; nothing about work, the city and no closer -->
+        <div class="card mv-only">
+          <div class="ph face">
+            <img src="/avatar.webp" alt="" class="no-preview">
+            <span class="bx" style="inset: 22% 12% 4% 12%"><b>ADMIN</b></span>
+          </div>
+          <dl>
+            <dt>Subject</dt><dd>PSEUDOYU</dd>
+            <dt>Class</dt><dd>ADMIN</dd>
+            <dt>Location</dt><dd>ASAKUSA, TOKYO</dd>
+            <dt>Records</dt><dd>{{ stats.total }} · FIRST {{ stats.first }}</dd>
+            <dt>Longest silence</dt><dd>{{ stats.gap }} DAYS · {{ stats.gapAt }}</dd>
+            <template v-if="stats.sinceWeekly != null">
+              <dt>Last weekly</dt><dd>{{ stats.sinceWeekly }} DAYS AGO</dd>
+            </template>
+          </dl>
         </div>
-        <nav class="ls" aria-label="Every section">
-          <RouterLink v-for="[name, to] in PAGES" :key="to" :to="to" class="btn sm">
-            {{ name }}<i v-if="counts[to]">{{ counts[to] }}</i>
-          </RouterLink>
-        </nav>
-        <div class="hint">
-          <span class="kbd">⌘K</span> talk to the screen <span class="kbd">G</span> hold to see every link <span class="kbd">M</span> its view
-        </div>
+        <TraceMap class="tr-map" />
       </div>
       <div class="obj">
         <MachineCrt :h="290" />
       </div>
     </section>
 
-    <section class="shelf">
-      <h2 class="pr">
-        <span class="p">&gt;#</span><span class="c">ls</span><span class="w">every section is a thing you can use</span><span class="rule" />
-      </h2>
-      <div class="bays">
-        <div class="bay">
-          <div class="obj">
-            <ReceiptPrinter :n="2" />
-          </div>
-          <RouterLink class="plate" to="/daily" data-lock="/daily">
-            Daily <i>feed · tear</i>
-          </RouterLink>
-        </div>
-        <div class="bay">
-          <div class="obj">
-            <PhoneBooth />
-          </div>
-          <RouterLink class="plate" to="/chat" data-lock="/chat">
-            Chat <i>pick up line 4</i>
-          </RouterLink>
-        </div>
-        <div class="bay">
-          <div class="obj bp-w">
-            <HouseBlueprint />
-          </div>
-          <RouterLink class="plate" to="/house" data-lock="/house">
-            House <i>click a room</i>
-          </RouterLink>
-        </div>
-        <div class="bay">
-          <div class="obj">
-            <PhotoPrints />
-          </div>
-          <RouterLink class="plate" to="/photos" data-lock="/photos">
-            Photos <i>{{ photos.length }} · click to shuffle</i>
-          </RouterLink>
-        </div>
+    <section class="sect shelf">
+      <div class="lbl">
+        On the desk
       </div>
+      <h2>Every section is a thing you can use</h2>
+      <p class="lead">
+        Feed the printer, pick up line 4, walk the house, shuffle the prints, play a tape.
+      </p>
+      <DeskScene>
+        <div class="bays">
+          <div class="bay">
+            <div class="obj">
+              <ReceiptPrinter :n="2" />
+            </div>
+            <RouterLink class="plate" to="/daily" data-lock="/daily">
+              Daily <i>feed · tear</i>
+            </RouterLink>
+            <span class="an mv-only">Intercepts · times in JST</span>
+          </div>
+          <div class="bay phone">
+            <div class="obj">
+              <PhoneBooth />
+            </div>
+            <RouterLink class="plate" to="/chat" data-lock="/chat">
+              Chat <i>pick up line 4</i>
+            </RouterLink>
+            <span class="an mv-only">Line 4 · rings when you go quiet</span>
+          </div>
+          <div class="bay">
+            <div class="obj bp-w">
+              <HouseBlueprint />
+            </div>
+            <RouterLink class="plate" to="/house" data-lock="/house">
+              House <i>click a room</i>
+            </RouterLink>
+            <span class="an mv-only">6 cameras · walks on request</span>
+          </div>
+          <div class="bay">
+            <div class="obj">
+              <PhotoPrints />
+            </div>
+            <RouterLink class="plate" to="/photos" data-lock="/photos">
+              Photos <i>{{ photos.length }} · click to shuffle</i>
+            </RouterLink>
+            <span class="an mv-only">{{ photos.length }} prints · shot by admin</span>
+          </div>
+          <div class="bay tapes-bay">
+            <div class="obj">
+              <TapeShelf />
+            </div>
+            <RouterLink class="plate" to="/talks" data-lock="/talks">
+              Talks <i>pick a tape</i>
+            </RouterLink>
+            <span class="an mv-only">Talks · public record</span>
+          </div>
+        </div>
+      </DeskScene>
     </section>
 
-    <section class="sect two">
+    <section class="sect">
       <div>
-        <h2 class="pr">
-          <span class="p">&gt;#</span><span class="c">ls -t posts <i>| head -8</i></span><span class="w">recent · <RouterLink to="/posts">all {{ blogs.length }}</RouterLink></span>
-        </h2>
-        <div class="tbl">
+        <div class="lbl">
+          Records
+        </div>
+        <div class="hd">
+          <h2>Latest posts</h2>
+          <RouterLink class="a" to="/posts">
+            All {{ blogs.length }}
+          </RouterLink>
+        </div>
+        <div class="tbl posts">
           <div class="tr head">
             <span>No.</span><span>Date</span><span>Title</span><span class="u">Read</span>
           </div>
@@ -133,25 +137,19 @@ const stats = analysis(records)
           </RouterLink>
         </div>
       </div>
-      <div>
-        <h2 class="pr">
-          <span class="p">&gt;#</span><span class="c">ls talks/</span><span class="w">pick a tape · <RouterLink to="/talks">all talks</RouterLink></span>
-        </h2>
-        <TapeShelf />
-      </div>
     </section>
 
     <section class="sect whoami">
-      <h2 class="pr">
-        <span class="p">&gt;#</span><span class="c">whoami</span><span class="rule" />
-      </h2>
+      <div class="lbl">
+        Whoami
+      </div>
       <div class="me">
+        <div class="bio">
+          <slot />
+        </div>
         <div class="ph admin">
           <img src="/avatar.webp" alt="pseudoyu" class="no-preview">
-          <span class="bx y mv-only" style="inset: 12% 14% 8% 14%"><b>ADMIN</b></span>
-        </div>
-        <div class="prose bio">
-          <slot />
+          <span class="bx mv-only" style="inset: 12% 14% 8% 14%"><b>ADMIN</b></span>
         </div>
       </div>
     </section>
@@ -159,135 +157,140 @@ const stats = analysis(records)
 </template>
 
 <style scoped>
-.home {
-  position: relative;
-  max-width: 1160px;
-  margin: 0 auto;
-}
-.top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 500px;
-  gap: 48px;
-  align-items: center;
-}
-.hero {
-  margin-top: 10px;
-  font: 600 52px/60px var(--font-body);
-  letter-spacing: -0.03em;
+.hero h1 {
   color: var(--color-text);
-  text-wrap: balance;
 }
-.hero .u {
+.hero h1 .u {
   padding: 0;
   font: inherit;
   color: inherit;
   background: none;
   text-decoration: underline;
-  text-decoration-thickness: 3px;
+  text-decoration-thickness: 2px;
   text-decoration-color: var(--edge-lo);
-  text-underline-offset: 8px;
+  text-underline-offset: 6px;
   cursor: pointer;
   transition: background-color 120ms;
 }
-.hero .u:hover {
+.hero h1 .u:hover {
   background: var(--color-sel);
   color: var(--color-on-sel);
 }
-.readout {
-  margin-top: 20px;
-  max-width: 62ch;
-  font: 400 13px/22px var(--font-mono);
-  color: var(--color-text-secondary);
+.hero .lead {
+  font: var(--type-body);
 }
-.readout a {
-  color: var(--color-text);
-  text-decoration: underline;
-  text-decoration-color: var(--edge-lo);
-  text-underline-offset: 3px;
+/* the trace sits under the sentence; in its view, under the subject card */
+.tr-map {
+  margin-top: 28px;
 }
-.readout a:hover {
-  background: var(--color-sel);
-  color: var(--color-on-sel);
+html.mv .nmv {
+  display: none;
 }
-.analysis {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(4, max-content);
-  gap: 4px 28px;
-  font: 400 11px/18px var(--font-mono);
-  color: var(--color-text-muted);
-}
-.analysis b {
-  display: block;
-  font: 600 15px/22px var(--font-mono);
-  color: var(--color-text);
-}
-.ls {
-  margin-top: 24px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ls i {
-  font-style: normal;
-  color: var(--color-text-muted);
-}
-.ls a:hover i {
-  color: inherit;
-}
-.hint {
+/* the subject card: its own screen, the terminal's navy, one white box round the admin */
+.card {
   margin-top: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font: 400 12px/18px var(--font-body);
-  color: var(--color-text-muted);
-}
-.shelf {
-  position: relative;
-  margin: 48px -48px 0;
-  padding: 28px 48px 36px;
-  background: var(--color-bg);
-  border-top: 1px solid var(--edge-lo);
-  border-bottom: 1px solid var(--edge-hi);
-  box-shadow:
-    inset 0 1px var(--edge-hi),
-    inset 0 -1px var(--edge-lo);
-}
-.shelf .pr {
-  margin-bottom: 26px;
-}
-.bays {
+  max-width: 520px;
   display: grid;
-  grid-template-columns: repeat(4, auto);
-  justify-content: space-between;
-  align-items: start;
-  gap: 32px 24px;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 18px;
+  padding: 16px;
+  background: var(--color-term);
+  color: var(--color-term-text);
+  border: 1px solid var(--edge-k);
+  box-shadow: inset 0 0 0 1px var(--color-term-edge);
+}
+.card .face {
+  width: 96px;
+  height: 116px;
+  border-color: var(--color-term-edge);
+}
+.card .face img {
+  object-position: center 30%;
+}
+.card dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  align-content: start;
+  font: 500 12px/18px var(--font-mono);
+  letter-spacing: 0.06em;
+}
+.card dt {
+  color: var(--color-term-dim);
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+.card dd {
+  margin: 0;
+}
+.card dd:nth-of-type(2) {
+  color: var(--color-term-accent);
+}
+/* one line under each object: what it means to the machine */
+.an {
+  display: block;
+  width: fit-content;
+  padding: 0 6px;
+  font: 500 10px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--color-title);
+  color: var(--color-title-text);
+}
+/* the desk: three objects, then two set between them, like bricks; in a row the plates sit level */
+.bays {
+  margin-top: 32px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  max-width: 1064px;
+  gap: 64px 24px;
 }
 .bay {
+  grid-column: span 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  min-height: 400px;
+  gap: 18px;
+}
+.bay:nth-child(4) {
+  grid-column: 2 / span 2;
+}
+/* its line hangs under the plate and moves nothing */
+.bay {
+  position: relative;
+}
+.bay .an {
+  position: absolute;
+  top: calc(100% + 8px);
 }
 .bay .plate {
   margin-top: auto;
 }
+.bay.phone .obj {
+  padding-left: 32px;
+}
 .bp-w {
-  width: 230px;
+  width: 244px;
 }
-.sect {
-  margin-top: 48px;
+/* on the desk the tapes stand in a stack, the deck under them */
+.tapes-bay .obj {
+  width: 210px;
 }
-.sect .pr {
-  margin-bottom: 14px;
+.hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
 }
-.two {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 48px;
+.hd .a {
+  font: var(--type-data);
+}
+.posts .tr {
+  grid-template-columns: 56px 84px minmax(0, 1fr) 48px;
 }
 .ell {
   overflow: hidden;
@@ -295,104 +298,128 @@ const stats = analysis(records)
   white-space: nowrap;
 }
 .me {
+  margin-top: 6px;
   display: grid;
-  grid-template-columns: 160px minmax(0, 704px);
-  gap: 40px;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  gap: 48px;
   align-items: start;
 }
 .admin {
-  width: 160px;
-  height: 190px;
+  width: 200px;
+  height: 240px;
 }
 .admin img {
   object-position: center 30%;
 }
 .bio {
+  max-width: 640px;
+}
+.bio :deep(.lead) {
   margin: 0;
-}
-.peel {
-  position: absolute;
-  top: -48px;
-  right: -48px;
-  z-index: 20;
-  width: 48px;
-  height: 48px;
-  cursor: pointer;
-  background: linear-gradient(225deg, var(--color-bg) 0 49%, var(--edge-k) 49% 51%, var(--color-surface-2) 51%);
-}
-.peel::after {
-  content: 'M';
-  position: absolute;
-  right: 8px;
-  top: 6px;
-  font: 600 11px/1 var(--font-mono);
-  color: var(--color-text-muted);
-}
-.peel:hover::after {
+  font: var(--type-title);
   color: var(--color-text);
 }
-@media (max-width: 1180px) {
-  .top {
-    grid-template-columns: 1fr;
-  }
-  .top .obj {
-    max-width: 560px;
-  }
+.bio :deep(.facts) {
+  margin-top: 16px;
+}
+.bio :deep(.prose) {
+  margin: 20px 0 0;
+}
+.bio :deep(.prose > :first-child) {
+  margin-top: 0;
+}
+.bio :deep(.find) {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bio :deep(.find .lbl) {
+  width: 100%;
+  margin-bottom: 2px;
+}
+.bio :deep(.acts) {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.bio :deep(.acts .note) {
+  width: 100%;
+}
+@media (max-width: 1100px) {
   .bays {
-    grid-template-columns: repeat(2, auto);
-    justify-content: space-around;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .two {
-    grid-template-columns: 1fr;
+  .bay,
+  .bay:nth-child(4) {
+    grid-column: auto;
+  }
+  .tapes-bay {
+    grid-column: span 2;
   }
 }
-@media (max-width: 640px) {
-  .hero {
-    font-size: 34px;
-    line-height: 40px;
+@media (max-width: 720px) {
+  .hero h1 .u {
+    text-underline-offset: 4px;
   }
-  .hero .u {
-    text-underline-offset: 6px;
+  .card {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 14px;
+    padding: 12px;
   }
-  .readout {
-    font-size: 12px;
-    line-height: 20px;
-  }
-  .analysis {
-    grid-template-columns: repeat(2, max-content);
-  }
-  .hint {
-    display: none;
-  }
-  .shelf {
-    margin: 40px -20px 0;
-    padding: 24px 20px 28px;
+  .card .face {
+    width: 72px;
+    height: 88px;
   }
   .bays {
-    grid-template-columns: 1fr;
-    justify-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
   }
-  .bay {
-    min-height: 0;
+  .tapes-bay {
+    grid-column: auto;
   }
-  .tbl .tr {
-    grid-template-columns: 1fr auto;
+  .bay .plate {
+    height: 44px;
   }
-  .tbl .tr :is(.no, time) {
+  /* a post is a two-line row: the title, then its date and length */
+  .posts .tr.head {
     display: none;
   }
-  .tbl .tr.head {
+  .posts .tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .posts .tr .no {
     display: none;
+  }
+  .posts .tr .t {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .posts .tr time {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .posts .tr .u {
+    grid-row: 1 / span 2;
+    grid-column: 2;
   }
   .me {
-    grid-template-columns: 1fr;
-    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
-  .peel {
-    top: -40px;
-    right: -20px;
-    width: 40px;
-    height: 40px;
+  .admin {
+    grid-row: 1;
+    width: 160px;
+    height: 190px;
+  }
+  .bio :deep(.find .btn),
+  .bio :deep(.acts .btn) {
+    height: 44px;
   }
 }
 </style>

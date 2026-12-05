@@ -10,7 +10,7 @@
     "compress": "tsx scripts/img-compress-staged.ts",
     "photos": "tsx scripts/photos-manage.ts",
     "prepare": "simple-git-hooks",
-    "test": "tsx --test \"api/**/*.test.ts\""
+    "test": "tsx --test \"api/**/*.test.ts\" \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@shikijs/magic-move": "catalog:frontend",
@@ -32,6 +32,7 @@
     "satori": "catalog:",
     "shiki": "catalog:frontend",
     "simplex-noise": "catalog:frontend",
+    "three": "catalog:",
     "vue": "catalog:frontend",
     "vue-router": "catalog:frontend",
     "vue-router-better-scroller": "catalog:frontend"
@@ -54,6 +55,7 @@
     "@types/node": "catalog:types",
     "@types/nprogress": "catalog:types",
     "@types/prompts": "catalog:types",
+    "@types/three": "catalog:",
     "@unocss/preset-web-fonts": "catalog:build",
     "@vitejs/plugin-vue": "catalog:build",
     "@webgpu/types": "catalog:types",

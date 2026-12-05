@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { talks } from '../../data/talks'
-import { englishOnly, formatDate } from '../logics'
+import { englishOnly } from '../logics'
 
 function getSlug(title: string) {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+/g, '-')
@@ -14,86 +14,101 @@ function daysLeft(date: string) {
   const diff = +new Date(date) - Date.now()
   return Math.ceil(diff / (1000 * 60 * 60 * 24))
 }
+
+const LANG: Record<string, string> = { zh: '中文', ja: '日本語' }
+const shown = computed(() => talks
+  .filter(t => !englishOnly.value || !t.lang || t.lang === 'en')
+  .map(t => ({
+    ...t,
+    presentations: t.presentations.filter(p => !englishOnly.value || !p.lang || p.lang === 'en'),
+  })))
 </script>
 
 <template>
-  <template v-for="talk, idx of talks" :key="idx">
-    <div v-if="!englishOnly || !talk.lang || talk.lang === 'en'">
-      <div v-if="idx !== 0" pt4>
-        <hr>
+  <section class="sect">
+    <SectHead :no="1" title="Latest talks" glyph="talks" :status="`${shown.length} talks`" />
+    <div class="tbl talks">
+      <div class="tr head">
+        <span>Date</span><span>Event</span><span>Place</span><span class="r">Files</span>
       </div>
-      <h2 :id="getSlug(talk.title)" tabindex="-1" important-mb-0 :lang="talk.lang">
-        <span v-if="talk.series" text-lg font-400 op45 italic mb1>
-          {{ talk.series }}
-          <br>
-        </span>
-        {{ talk.title }}
-        <span
-          v-if="talk.lang === 'ja'"
-          align-top flex-none ml2
-          class="text-xs bg-zinc:15 text-zinc5 rounded px-1 py-0.5 my-auto"
-        >日本語</span>
-        <span
-          v-if="talk.lang === 'zh'"
-          align-top flex-none
-          class="text-xs bg-zinc:15 text-zinc5 rounded px-1 py-0.5 my-auto"
-        >中文</span>
-        <a class="header-anchor" :href="`#${getSlug(talk.title)}`" aria-hidden="true">#</a>
-      </h2>
-      <div v-if="talk.description" op75 pt2 :lang="talk.lang">
-        {{ talk.description }}
+      <div v-if="!shown.length" class="tr">
+        <span class="muted">No talks in English yet.</span>
       </div>
-      <div grid="~ cols-1 md:cols-[1fr_max-content] gap-4" pt6>
-        <template v-for="p, idx2 in talk.presentations" :key="idx2">
-          <template v-if="!englishOnly || !p.lang || p.lang === 'en'">
-            <div :lang="p.lang">
-              <a :href="p.conferenceUrl" target="_blank" rel="noopener noreferrer">
-                {{ p.conference }}
-              </a>
-              <span
-                v-if="p.lang === 'zh'"
-                align-top flex-none ml2
-                class="text-xs bg-zinc:15 text-zinc5 rounded px-1 py-0.5 my-auto"
-              >中文</span>
-              <span
-                v-if="p.lang === 'ja'"
-                align-top flex-none ml2
-                class="text-xs bg-zinc:15 text-zinc5 rounded px-1 py-0.5 my-auto"
-              >日本語</span>
-              <div text-sm op50>
-                {{ formatDate(p.date, false) }} · {{ p.location }}
-              </div>
-            </div>
-            <div flex="~ gap-3 justify-end items-center">
-              <a v-if="p.recording" :href="p.recording" target="_blank" rel="noopener noreferrer" op50 hover:op100 important-transition-opacity duration-500 important-border-0>
-                <div i-ri-play-large-line />
-                Watch
-              </a>
-              <a v-if="p.transcript" :href="p.transcript" target="_blank" rel="noopener noreferrer" op50 hover:op100 important-transition-opacity duration-500 important-border-0>
-                <div i-ri-file-list-3-line />
-                Transcript
-              </a>
-              <a v-if="p.spa" :href="p.spa" target="_blank" rel="noopener noreferrer" op50 hover:op100 important-transition-opacity duration-500 important-border-0>
-                <div i-ri-presentation-fill />
-                Slides
-              </a>
-              <a v-if="p.pdf" :href="p.pdf" target="_blank" rel="noopener noreferrer" op50 hover:op100 important-transition-opacity duration-500 important-border-0>
-                <div i-ri-download-2-line />
-                PDF
-              </a>
-              <a
-                v-if="isFuture(p.date)" :href="p.conferenceUrl" target="_blank"
-                rel="noopener noreferrer"
-                op50 hover:op100 important-transition-opacity duration-500 important-border-0
-                font-serif bg-gray:15 px2 rounded font-bold mr--2
-              >
-                <div i-ri-time-line />
-                in {{ daysLeft(p.date) }} days
-              </a>
-            </div>
-          </template>
-        </template>
-      </div>
+      <template v-for="talk in shown" :key="talk.title">
+        <div :id="getSlug(talk.title)" class="tr band" :lang="talk.lang" :data-ch="talk.title">
+          <span><template v-if="talk.series">{{ talk.series }} · </template>{{ talk.title }}</span>
+          <span v-if="talk.lang && LANG[talk.lang]" class="tag quiet">{{ LANG[talk.lang] }}</span>
+        </div>
+        <div v-if="talk.description" class="tr desc" :lang="talk.lang">
+          <span class="sec">{{ talk.description }}</span>
+        </div>
+        <div v-for="p in talk.presentations" :key="p.date + p.conference" class="tr" :lang="p.lang">
+          <time class="mono">{{ p.date }}</time>
+          <span class="t"><a class="a" :href="p.conferenceUrl" target="_blank" rel="noopener noreferrer">{{ p.conference }}</a></span>
+          <span class="sec venue">{{ p.location }}</span>
+          <span class="fl">
+            <a v-if="p.recording" class="btn sm" :href="p.recording" target="_blank" rel="noopener noreferrer">Watch</a>
+            <a v-if="p.transcript" class="btn sm" :href="p.transcript" target="_blank" rel="noopener noreferrer">Transcript</a>
+            <a v-if="p.spa" class="btn sm" :href="p.spa" target="_blank" rel="noopener noreferrer">Slides</a>
+            <a v-if="p.pdf" class="btn sm" :href="p.pdf" target="_blank" rel="noopener noreferrer">PDF</a>
+            <a v-if="isFuture(p.date)" class="tag" :href="p.conferenceUrl" target="_blank" rel="noopener noreferrer">In {{ daysLeft(p.date) }} days</a>
+          </span>
+        </div>
+      </template>
     </div>
-  </template>
+  </section>
 </template>
+
+<style scoped>
+.tr {
+  grid-template-columns: 92px minmax(0, 1fr) 140px 200px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.tr.head {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.tr.band {
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.tr.desc {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 26px;
+}
+.tr time {
+  font: 400 12px/20px var(--font-mono);
+  color: var(--color-text-muted);
+}
+.r,
+.fl {
+  text-align: right;
+}
+.fl {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+@media (max-width: 720px) {
+  .tr:not(.head):not(.band):not(.desc) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .tr.head {
+    display: none;
+  }
+  .fl {
+    justify-content: flex-start;
+    margin-top: 4px;
+  }
+  .fl .btn {
+    height: 44px;
+    padding: 0 14px;
+  }
+}
+</style>

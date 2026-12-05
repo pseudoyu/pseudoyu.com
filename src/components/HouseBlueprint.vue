@@ -1,23 +1,11 @@
 <script setup lang="ts">
 import { plan } from '~/logics/heyanpo-plan'
+import { camOf } from '~/logics/house'
 
-// The house on blue paper. Every room is a light switch; the study is on when you arrive
-const props = defineProps<{ labels?: 'main' | 'all' }>()
-const emit = defineEmits<{ select: [id: string] }>()
-
-const lit = ref<string[]>(['bedB'])
-function toggle(id: string) {
-  lit.value = lit.value.includes(id)
-    ? lit.value.filter(x => x !== id)
-    : [...lit.value, id]
-  emit('select', id)
-}
-const mounted = useMounted()
-const night = computed(() => {
-  const h = new Date().getHours()
-  return h >= 18 || h < 6
-})
-const names = computed(() => lit.value.map(id => plan.rooms.find(r => r.id === id)?.name).filter(Boolean).join(', ') || 'NONE')
+// heyanpo's pixel plan in a sheet of the terminal's navy. Click a room: the admin walks there, and the HUD names the
+// camera that covers it
+const room = defineModel<string>({ default: 'genkan' })
+const name = computed(() => plan.rooms.find(r => r.id === room.value)?.name)
 </script>
 
 <template>
@@ -25,37 +13,52 @@ const names = computed(() => lit.value.map(id => plan.rooms.find(r => r.id === i
     <div class="hd">
       <span>HEYANPO · 2LDK</span><span>SHEET 1/1</span>
     </div>
-    <HousePlan :lit="lit" :labels="props.labels || 'main'" interactive @toggle="toggle" />
+    <div class="well">
+      <HousePlan :room="room" @select="room = $event" />
+    </div>
     <div class="ft" aria-live="polite">
-      <template v-if="mounted">
-        {{ night ? 'NIGHT' : 'DAY' }} ·
-      </template>LIGHTS ON: {{ names }}
+      <span>ADMIN · {{ name }}</span><span>CAM {{ String(camOf(room).n).padStart(2, '0') }}</span>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* the plan on the terminal's navy, its grid in the terminal's edge colour: the same sheet in every look */
 .bp {
-  padding: 14px;
-  color: #e7eefb;
-  background-color: #1d3f7a;
+  padding: 10px 12px 12px;
+  color: var(--color-term-text);
+  background-color: var(--color-term);
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--color-term-edge) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-term-edge) 55%, transparent) 1px, transparent 1px);
   background-size: 13px 13px;
-  border: 1px solid #0f2550;
+  background-position: -1px -1px;
+  border: 1px solid var(--edge-k);
 }
-.hd {
+.hd,
+.ft {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--color-term-dim);
+}
+.hd {
   margin-bottom: 8px;
-  font: 500 9px/1 var(--font-mono);
-  letter-spacing: 0.14em;
-  opacity: 0.85;
 }
 .ft {
   margin-top: 8px;
-  font: 400 10px/14px var(--font-mono);
-  opacity: 0.85;
+}
+.ft span:first-child {
+  color: var(--color-term-text);
+}
+/* the picture sits sunk in the sheet; at night it is graded like a camera, not a lit page */
+.well {
+  border: 1px solid var(--color-term-edge);
+  box-shadow: 0 0 0 1px var(--edge-k);
+}
+html.dark .well :deep(.pic) {
+  filter: brightness(0.62) contrast(1.08) saturate(0.7);
 }
 </style>

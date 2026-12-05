@@ -1,15 +1,34 @@
 <script setup lang="ts">
 import dayjs from 'dayjs'
-import { machineRecords, samaritanOn } from '~/logics/machine'
+import { machineRecords, pageName, samaritanOn } from '~/logics/machine'
 
 const route = useRoute()
 const records = machineRecords(useRouter().getRoutes())
 const since = records.reduce((a, r) => r.date < a
   ? r.date
   : a, records[0]?.date ?? '').slice(0, 4)
-const where = computed(() => route.path === '/'
-  ? '~/'
-  : `~${decodeURIComponent(route.path).replace(/\/$/, '')}`)
+// the window's strip names the section, as the theme's names the page ("POI  PORTS")
+const section = computed(() => {
+  const first = route.path.split('/')[1] || 'home'
+  return first === 'zh'
+    ? 'posts'
+    : (pageName(`/${first}`)?.toLowerCase() ?? first)
+})
+
+// how far into a record: shown on posts only, in the top strip
+const isPost = computed(() => route.name !== '/[...404]' && /^\/(?:posts|notes)\/.+|^\/zh\/\d{4}\//.test(route.path))
+const { y } = useWindowScroll()
+const { height } = useWindowSize()
+const progress = computed(() => {
+  // read the scroll first: the page is still short on the first run, and this must keep tracking it
+  const top = y.value
+  if (typeof document === 'undefined' || !isPost.value)
+    return 0
+  const total = document.documentElement.scrollHeight - height.value
+  return total > 0
+    ? Math.min(100, Math.round(top / total * 100))
+    : 0
+})
 
 // the window's clock, client only so the server and the page agree on the first frame
 const now = useNow({ interval: 1000 })
@@ -91,21 +110,19 @@ onKeyStroke('Escape', (e) => {
 </script>
 
 <template>
-  <TopLine />
-  <div class="site win">
+  <TopLine :read="isPost ? progress : undefined" />
+  <div class="win">
     <div class="wbar">
-      <span class="box" aria-hidden="true" />
-      <span class="ttl">pseudoyu.com — {{ where }}</span>
+      <span>PSEUDOYU</span>
+      <span class="meta">{{ section }}</span>
       <span class="grow" />
-      <span class="meta lt-sm:hidden">{{ records.length }} records</span>
+      <span class="meta">{{ records.length }} records</span>
     </div>
-    <div class="paper">
-      <main class="px-5 pt-10 pb-8 sm:px-12 sm:pt-12 of-x-hidden">
-        <RouterView />
-        <Footer :key="route.path" />
-      </main>
-    </div>
-    <div class="wstatus" print:hidden>
+    <main>
+      <RouterView />
+      <Footer :key="route.path" />
+    </main>
+    <div class="status" print:hidden>
       <span class="cell">{{ samaritanOn ? 'Overridden' : 'Ready' }}</span>
       <span class="cell"><b>{{ records.length }}</b> records</span>
       <span class="cell since">since {{ since }}</span>
@@ -115,6 +132,7 @@ onKeyStroke('Escape', (e) => {
   </div>
   <ClientOnly>
     <MachineLayer />
+    <ChannelRail />
   </ClientOnly>
   <Transition name="fade">
     <div v-if="imageModel" class="viewer" @click="imageModel = undefined">
@@ -127,16 +145,6 @@ onKeyStroke('Escape', (e) => {
 </template>
 
 <style scoped>
-.site {
-  margin: 14px 20px 24px;
-}
-.ttl {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.paper {
-  min-height: calc(100vh - 120px);
-}
 .viewer {
   position: fixed;
   inset: 0;
@@ -159,16 +167,9 @@ onKeyStroke('Escape', (e) => {
   background: var(--color-title);
   color: var(--color-title-text);
 }
-@media (max-width: 640px) {
-  .site {
-    margin: 0;
-    border-left: 0;
-    border-right: 0;
-  }
-  .paper {
-    margin: 4px;
-  }
-  .wstatus .cell.since {
+@media (max-width: 720px) {
+  .status .since,
+  .status .mono {
     display: none;
   }
 }

@@ -1,74 +1,38 @@
+<script setup lang="ts">
+import { iconFor } from '~/logics/machine'
+
+const LINKS = [
+  ['About', '/about'],
+  ['Friends', '/friends'],
+  ['Sponsors', '/sponsors-list'],
+  ['Podcasts', '/podcasts'],
+] as const
+</script>
+
 <template>
-  <footer class="foot copyright">
-    <VisitorBadge />
-    <div class="r">
-      <nav class="links" aria-label="More">
-        <RouterLink class="btn sm" to="/about">
-          About
-        </RouterLink>
-        <RouterLink class="btn sm" to="/friends">
-          Friends
-        </RouterLink>
-        <RouterLink class="btn sm" to="/sponsors-list">
-          Sponsors
-        </RouterLink>
-        <RouterLink class="btn sm" to="/podcasts">
-          Podcasts
-        </RouterLink>
-        <a class="btn sm" href="/feed.xml" target="_blank">RSS</a>
-        <a class="btn sm" href="https://github.com/pseudoyu" target="_blank">GitHub</a>
-      </nav>
-      <q>If even a single person remembers you, then maybe you never really die at all.</q>
-      <p class="lbl">
-        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> · 2020–present © pseudoyu
+  <footer class="sect foot copyright">
+    <div class="l">
+      <p>If even a single person remembers you, then maybe you never really die at all.</p>
+      <p>
+        <a class="a" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> · 2020–present © pseudoyu
       </p>
     </div>
+    <nav aria-label="More">
+      <RouterLink v-for="[name, to] in LINKS" :key="to" class="a" :to="to">
+        <img class="ico" :src="iconFor(to)" alt="" width="16" height="16">{{ name }}
+      </RouterLink>
+      <a class="a" href="/feed.xml" target="_blank"><img class="ico" :src="iconFor('rss')" alt="" width="16" height="16">RSS</a>
+      <a class="a" href="https://github.com/pseudoyu" target="_blank"><img class="ico" :src="iconFor('github')" alt="" width="16" height="16">GitHub</a>
+    </nav>
   </footer>
 </template>
 
 <style>
-.foot {
-  max-width: 1160px;
-  margin: 72px auto 0;
-  padding-top: 32px;
-  display: grid;
-  grid-template-columns: 200px 1fr;
-  gap: 40px;
-  align-items: start;
-  border-top: 1px solid var(--groove-a);
-  box-shadow: inset 0 1px var(--groove-b);
-}
-.foot .links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.foot q {
-  display: block;
-  margin-top: 18px;
-  font: 400 13px/20px var(--font-mono);
-  color: var(--color-text-secondary);
-  quotes: '“' '”';
-}
-.foot .lbl {
-  margin-top: 10px;
-}
-.foot .lbl a {
-  color: inherit;
-  text-decoration: none;
-}
-.foot .lbl a:hover {
-  background: var(--color-sel);
-  color: var(--color-on-sel);
+.foot .l {
+  min-width: 0;
 }
 .no-copyright ~ .copyright,
 main > :has(.no-copyright) ~ .copyright {
   display: none;
-}
-@media (max-width: 640px) {
-  .foot {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
 }
 </style>

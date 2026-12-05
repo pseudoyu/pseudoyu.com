@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import type { MachineRecord } from '~/logics/machine'
-import { analysis, crtFocus, god, machineRecords, machineView, notice, PAGES, paletteOpen, samaritan, samaritanOn, say, terminalOpen, toggleMachineView, useVisitor, wipeVisitor } from '~/logics/machine'
+import type { MachineRecord, Pick } from '~/logics/machine'
+import { CLASSES, crtFocus, god, iconFor, jstDay, machineRecords, machineView, notice, PAGES, paletteOpen, pickNext, recordNo, reducedMotion, ring, samaritan, samaritanOn, say, terminalOpen, toggleMachineView, useVisitor, wipeVisitor } from '~/logics/machine'
 
 // Everything the window does besides showing pages: ⌘K, the follow frame, its own terminal, the simulations,
 // Samaritan, the payphone, the midnight wipe, god mode, M. Client only.
 const router = useRouter()
 const route = useRoute()
 const records = machineRecords(router.getRoutes())
-const { no, cls, read } = useVisitor()
+const { no, cls, level, read } = useVisitor()
 
 const COMMANDS = [
   'help',
@@ -23,6 +23,7 @@ interface Item { t: string, d: string, kind: 'page' | 'post' | 'cmd', to?: strin
 
 const q = ref('')
 const sel = ref(0)
+const narrow = useMediaQuery('(max-width: 720px)')
 const out = ref('')
 const input = ref<HTMLInputElement>()
 
@@ -50,7 +51,7 @@ const items = computed<Item[]>(() => {
     ].filter(x => x.t.toLowerCase().includes(s) || x.to?.toLowerCase().includes(s)),
   ].slice(0, 9)
 })
-const sim = ref<{ lit: Set<number>, pick: MachineRecord, k: number, n: number, done: boolean } | null>(null)
+const sim = ref<{ lit: Set<number>, pick: Pick, cur: MachineRecord, k: number, n: number, done: boolean } | null>(null)
 watch(q, () => {
   sel.value = 0
   out.value = ''
@@ -72,7 +73,6 @@ watch(paletteOpen, (v) => {
     nextTick(() => input.value?.focus())
 })
 
-const stats = analysis(records)
 function help() {
   return [
     'ls                every section',
@@ -85,7 +85,7 @@ function help() {
   ].join('\n')
 }
 function whoami() {
-  return `Visitor ${no.value}, classified ${cls.value.toLowerCase()}.\nFinish three records and you become relevant. You have finished ${read.value.length}.\nThis number lives only in your browser.`
+  return `Visitor ${no.value}, classified ${cls.value.toLowerCase()}.\nFinish three records and you become relevant; a whole series, or three days back, and you are an asset. You have finished ${read.value.length}.\nThis number lives only in your browser.`
 }
 
 function run(item?: Item) {
@@ -125,7 +125,7 @@ function run(item?: Item) {
   }
   else if (cmd === 'can you hear me?') {
     close()
-    hear()
+    terminalOpen.value = true
   }
 }
 
@@ -140,7 +140,7 @@ function onKey(e: KeyboardEvent) {
   }
   else if (e.key === 'Enter') {
     if (sim.value?.done)
-      return go(sim.value.pick)
+      return go(sim.value.pick.record)
     run(items.value[sel.value])
   }
   else if (e.key === 'Escape') {
@@ -148,28 +148,41 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
-// ---- random: one cell per record, it runs the simulations and keeps one ----
+// ---- random: it runs its simulations over the unread records, best guesses first, and lands on pickNext() ----
+const RUNS = 4096
 function simulate() {
-  const k = Math.floor(Math.random() * records.length)
+  const pick = pickNext(records)
+  if (!pick) {
+    out.value = 'You have read every record. Nothing left to predict.'
+    return
+  }
+  const index = new Map(records.map((r, i) => [r.path, i]))
+  // the run looks at the likeliest records more often, the way its odds do
+  const pool = pick.ranked.slice(0, 40)
   const state = reactive({
     lit: new Set<number>(),
-    pick: records[k],
-    k,
+    pick,
+    cur: pool[0],
+    k: index.get(pick.record.path) ?? -1,
     n: 0,
     done: false,
   })
   sim.value = state
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const steps = reduce ? 1 : 18
+  const steps = reducedMotion()
+    ? 1
+    : 24
   let i = 0
   const tick = () => {
     i++
-    state.lit = new Set(Array.from({ length: 24 }, () => Math.floor(Math.random() * records.length)))
-    state.n = Math.round(833333 * i / steps)
+    const at = pool.slice(0, Math.max(1, Math.ceil(pool.length * (1 - i / steps))))
+    state.cur = at[i % at.length]
+    state.lit = new Set(at.map(r => index.get(r.path) ?? -1))
+    state.n = Math.round(RUNS * i / steps)
     if (i < steps) {
       setTimeout(tick, 60)
     }
     else {
+      state.cur = pick.record
       state.lit = new Set()
       state.done = true
     }
@@ -179,54 +192,6 @@ function simulate() {
 function go(r: MachineRecord) {
   close()
   router.push(r.path)
-}
-
-// ---- can you hear me?: its own terminal, white capitals on black, typed ----
-const termLines = ref<string[]>([])
-let termTimer: ReturnType<typeof setTimeout> | undefined
-function hear() {
-  const lines = [
-    'CAN YOU HEAR ME?',
-    '',
-    `VISITOR ${no.value}.`,
-    `CLASSIFICATION: ${cls.value}.`,
-    '',
-    'I KEEP EVERY RECORD PSEUDOYU WRITES.',
-    `${stats.total} SINCE ${stats.first}.`,
-    stats.sinceWeekly != null
-      ? `THE LAST WEEKLY REVIEW WAS ${stats.sinceWeekly} DAYS AGO.`
-      : '',
-    '',
-    'YOU ARE BEING WATCHED.',
-  ]
-  terminalOpen.value = true
-  termLines.value = ['']
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (reduce) {
-    termLines.value = lines
-    return
-  }
-  let li = 0
-  let ci = 0
-  const type = () => {
-    if (!terminalOpen.value)
-      return
-    const line = lines[li]
-    if (ci <= line.length) {
-      termLines.value[li] = line.slice(0, ci++)
-      termTimer = setTimeout(type, 28)
-    }
-    else if (++li < lines.length) {
-      ci = 0
-      termLines.value.push('')
-      termTimer = setTimeout(type, line ? 260 : 120)
-    }
-  }
-  type()
-}
-function closeTerminal() {
-  clearTimeout(termTimer)
-  terminalOpen.value = false
 }
 
 // ---- keys: ⌘K, M, hold G, Esc ----
@@ -244,8 +209,10 @@ useEventListener('keydown', (e: KeyboardEvent) => {
       open()
     return
   }
-  if (e.key === 'Escape' && terminalOpen.value)
-    return closeTerminal()
+  if (e.key === 'Escape' && terminalOpen.value) {
+    terminalOpen.value = false
+    return
+  }
   if (typing(e) || e.metaKey || e.ctrlKey || e.altKey)
     return
   if (e.key === 'm' || e.key === 'M')
@@ -263,31 +230,40 @@ watch(() => route.path, () => {
     document.documentElement.classList.add('mv')
 })
 
-// ---- the payphone: 90 seconds without a move, line 4 rings ----
+// ---- the payphone: 90 seconds without a move, line 4 rings (if nothing else has reached out this visit) ----
 const { idle } = useIdle(90_000)
 watch(idle, (v) => {
-  if (v && route.path !== '/chat')
-    say('LINE 4 · RINGING', 0, '/chat')
+  if (v)
+    ring(route.path)
 })
 watch(() => route.path, (p) => {
-  if (p === '/chat' && notice.value?.to === '/chat')
+  if (p === '/' && notice.value?.to === '/')
     notice.value = null
 })
 
-// ---- midnight: the memory wipe ----
-let day = new Date().toDateString()
+// ---- the classification: told once, when it moves up ----
+const told = useLocalStorage('machine.told', 0)
+watch(level, (v) => {
+  if (v > told.value) {
+    told.value = v
+    say(`VISITOR ${no.value} RECLASSIFIED · ${CLASSES[v]}`, 12000)
+  }
+})
+
+// ---- midnight in Tokyo: its memory compresses; the number goes, the reading and the class stay ----
+let day = jstDay()
 useIntervalFn(() => {
-  const now = new Date().toDateString()
+  const now = jstDay()
   if (now === day)
     return
   day = now
-  say('MEMORY WIPE', 4000)
+  say('00:00 JST · MEMORY COMPRESSING', 4000)
   setTimeout(() => {
     wipeVisitor()
     const n = read.value.length
     say(n
-      ? `I DON'T REMEMBER YOU. I KEPT THE ${n} RECORDS YOU READ.`
-      : 'I DON\'T REMEMBER YOU.', 8000)
+      ? `COMPRESSED. YOUR NUMBER IS GONE; ${n} RECORDS AND ${cls.value} KEPT.`
+      : 'COMPRESSED. I DON\'T REMEMBER YOU.', 10000)
   }, 4000)
 }, 5000)
 
@@ -314,17 +290,18 @@ watch(samaritanOn, (on) => {
   }, 1000)
 })
 
-// ---- the follow frame: four yellow corners slide to whatever the pointer or Tab is on ----
+// ---- the follow frame: four yellow corners slide to whatever the pointer or Tab is on, and close in while it is
+// pressed. Marked things (data-lock) and the page's controls take it ----
+const LOCKS = '[data-lock], main :is(.btn, .seg > *, .chk, a.tr)'
 const frame = ref<HTMLElement>()
 const frameLabel = ref('')
 const frameOn = ref(false)
 let framed: Element | null = null
-function place(t: Element) {
+function place(t: Element, pad = 4) {
   const f = frame.value
   if (!f)
     return
   const r = t.getBoundingClientRect()
-  const pad = 4
   f.style.transform = `translate(${r.left - pad}px,${r.top - pad}px)`
   f.style.width = `${r.width + pad * 2}px`
   f.style.height = `${r.height + pad * 2}px`
@@ -337,19 +314,24 @@ function unframe() {
   framed = null
 }
 useEventListener(document, 'pointerover', (e: PointerEvent) => {
-  const t = (e.target as Element | null)?.closest?.('[data-lock]')
+  const t = (e.target as Element | null)?.closest?.(LOCKS)
   if (t && t !== framed)
     place(t)
   else if (!t && framed)
     unframe()
 })
 useEventListener(document, 'focusin', (e: FocusEvent) => {
-  const t = (e.target as Element | null)?.closest?.('[data-lock]')
+  const t = (e.target as Element | null)?.closest?.(LOCKS)
   if (t)
     place(t)
   else
     unframe()
 })
+useEventListener(document, 'pointerdown', (e: PointerEvent) => {
+  if (framed && framed.contains(e.target as Node))
+    place(framed, 1)
+})
+useEventListener(document, 'pointerup', () => framed && place(framed))
 useEventListener(window, 'scroll', () => {
   if (framed && framed.isConnected)
     place(framed)
@@ -367,29 +349,30 @@ watch(() => route.path, unframe)
   <div v-if="paletteOpen" class="pal-wrap" @click.self="close">
     <div class="pal win" role="dialog" aria-label="Search and commands">
       <div class="wbar">
-        <span class="box" /><span>Find — pseudoyu.com</span><span class="grow" /><span class="meta">{{ records.length }} records</span>
+        <span>Find</span><span class="meta">pseudoyu.com</span><span class="grow" /><span class="meta">{{ records.length }} records</span>
       </div>
       <label class="in">
         <span class="p">&gt;#</span>
-        <input ref="input" v-model="q" placeholder="Search records, go to a page, or type help" aria-label="Search" @keydown="onKey">
+        <input ref="input" v-model="q" :placeholder="narrow ? 'Search, or type help' : 'Search records, go to a page, or type help'" aria-label="Search" @keydown="onKey">
       </label>
       <div v-if="sim" class="sim">
-        <div class="count">
-          {{ sim.n.toLocaleString('en-US') }}
-        </div>
         <div class="sub">
-          simulations · {{ records.length }} records · one is kept
+          {{ sim.done ? 'Ran' : 'Running' }} {{ RUNS.toLocaleString('en-US') }} simulations · {{ sim.pick.ranked.length }} unread
+        </div>
+        <div class="count">
+          {{ sim.n.toLocaleString('en-US') }} <span class="no" :class="{ k: sim.done }">{{ recordNo(sim.cur.no) }}</span>
         </div>
         <div class="cells" aria-hidden="true">
           <i v-for="(_, i) in records" :key="i" :class="{ x: sim.lit.has(i), k: sim.done && i === sim.k }" />
         </div>
-        <button v-if="sim.done" class="pick" @click="go(sim.pick)">
-          <span class="sub">Picked · {{ (100 / records.length).toFixed(2) }}% chance · ↵ to open</span>
-          <span class="t">{{ sim.pick.title }}</span>
+        <button v-if="sim.done" class="pick" @click="go(sim.pick.record)">
+          <span class="sub">P(finish) <b>{{ sim.pick.p.toFixed(2) }}</b> · {{ sim.pick.reason }} · ↵ to open</span>
+          <span class="t">{{ sim.pick.record.title }}</span>
         </button>
       </div>
       <ul v-else class="list">
         <li v-for="(r, i) in items" :key="r.kind + r.t + r.d" :class="{ on: i === sel }" @mouseenter="sel = i" @click="run(r)">
+          <img class="ico" :src="iconFor(r.kind === 'page' ? r.d : r.kind === 'post' ? 'record' : 'command')" alt="" width="16" height="16">
           <span class="t">{{ r.t }}</span><span class="d">{{ r.d }}</span>
         </li>
         <li v-if="!items.length">
@@ -405,16 +388,8 @@ watch(() => route.path, unframe)
     </div>
   </div>
 
-  <div v-if="terminalOpen" class="mterm" role="dialog" aria-label="Its terminal" @click="closeTerminal">
-    <div class="lines">
-      <div v-for="(l, i) in termLines" :key="i" :class="{ gap: !l }">
-        {{ l }}<span v-if="i === termLines.length - 1" class="cur" />
-      </div>
-    </div>
-    <div class="esc">
-      esc
-    </div>
-  </div>
+  <!-- can you hear me?: the home CRT answers if it is there; any other page mounts one, already full -->
+  <MachineCrt v-if="terminalOpen && !crtFocus" full />
 
   <div v-if="samaritanOn" class="sam-bar" role="status">
     <i class="tri" />SAMARITAN<span class="r">IN CONTROL · VISITOR {{ no }} FLAGGED</span><span class="cd">{{ String(samLeft).padStart(2, '0') }}</span>
@@ -434,6 +409,10 @@ watch(() => route.path, unframe)
 }
 .pal {
   width: min(620px, 100%);
+  margin: 0;
+  box-shadow:
+    var(--raise),
+    3px 3px 0 var(--edge-k);
 }
 .in {
   display: flex;
@@ -478,13 +457,16 @@ input::placeholder {
 }
 li {
   display: flex;
-  gap: 12px;
-  padding: 5px 10px;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 12px;
   white-space: nowrap;
   cursor: pointer;
-  font: 400 14px/20px var(--font-body);
+  font: var(--type-data);
 }
 li .t {
+  margin-right: 4px;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -524,12 +506,21 @@ li.on .d {
   padding: 14px;
   background: var(--color-term);
   color: var(--color-term-text);
-  border: 1px solid #000;
-  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.6);
-  text-shadow: 0 0 6px rgba(236, 228, 207, 0.45);
+  border: 1px solid var(--edge-k);
 }
 .count {
+  display: flex;
+  justify-content: space-between;
   font: 500 32px/40px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.count .no {
+  color: var(--color-term-dim);
+}
+.count .no.k,
+.pick b {
+  color: var(--color-term-accent);
+  font-weight: 500;
 }
 .sub {
   font: 400 12px/18px var(--font-mono);
@@ -549,8 +540,7 @@ li.on .d {
   background: rgba(236, 228, 207, 0.5);
 }
 .cells i.k {
-  background: #f2e02a;
-  box-shadow: 0 0 8px rgba(242, 224, 42, 0.7);
+  background: var(--color-term-accent);
 }
 .pick {
   width: 100%;
@@ -567,48 +557,6 @@ li.on .d {
 }
 .pick .t {
   font: 400 16px/26px var(--font-body);
-}
-
-.mterm {
-  position: fixed;
-  inset: 0;
-  z-index: 1100;
-  padding: 12vh 8vw;
-  background: #050505;
-  color: #f4f4f2;
-  font: 500 clamp(14px, 2vw, 20px) / 1.9 var(--font-mono);
-  letter-spacing: 0.06em;
-  text-shadow:
-    0 0 7px rgba(244, 244, 242, 0.45),
-    0 0 1.5px rgba(244, 244, 242, 0.4);
-  cursor: pointer;
-}
-.mterm::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(180deg, transparent 0 2px, rgba(0, 0, 0, 0.3) 2px 3px);
-}
-.mterm .gap {
-  height: 1em;
-}
-.cur {
-  display: inline-block;
-  width: 0.6em;
-  height: 1.1em;
-  margin-left: 0.3em;
-  vertical-align: -0.2em;
-  background: #f4f4f2;
-  animation: blink 1.06s steps(1) infinite;
-}
-.esc {
-  position: absolute;
-  right: 24px;
-  bottom: 20px;
-  font-size: 12px;
-  color: #8b8b88;
-  text-shadow: none;
 }
 
 .sam-bar {
@@ -644,9 +592,15 @@ li.on .d {
   font-size: 20px;
   color: var(--color-sel);
 }
-@media (prefers-reduced-motion: reduce) {
-  .cur {
-    animation: none;
+@media (max-width: 720px) {
+  .pal-wrap {
+    padding-top: 56px;
+  }
+  .in {
+    height: 44px;
+  }
+  li {
+    min-height: 44px;
   }
 }
 </style>

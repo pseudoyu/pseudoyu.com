@@ -125,7 +125,7 @@ watchEffect(() => {
     loadOlder()
 })
 
-// The outlined year (as on /posts and /notes) and the month start each new period
+// A band row starts each new month, as the years do on /posts and /notes
 const rows = computed(() => {
   let photos = 0
   return posts.value.map((post, index) => {
@@ -138,7 +138,7 @@ const rows = computed(() => {
       post,
       year: newYear ? date.year : undefined,
       month: newYear || date.month !== previous?.month
-        ? date.month
+        ? `${date.month} ${date.year}`
         : undefined,
       // Photos are numbered across the whole page so the image preview steps from one post into the next
       photoIndex: photos,
@@ -161,60 +161,72 @@ useHead({
 </script>
 
 <template>
-  <div>
-    <p class="!mt-0 text-sm op50 flex flex-wrap gap-x-4 gap-y-1 items-center">
+  <section class="sect">
+    <SectHead :no="1" :title="tag && mounted ? `Tagged #${tag}` : 'Intercepts'" glyph="daily" status="Live" />
+    <div class="acts daily-acts">
       <!-- The prerendered page has no query, so these only appear once the app runs -->
-      <span v-if="tag && mounted" font-medium>
-        #{{ tag }}
-        <RouterLink to="/daily" class="ml-1 font-normal">show all</RouterLink>
-      </span>
-      <RouterLink v-if="paged && mounted" :to="tag ? { path: '/daily', query: { tag } } : '/daily'">
-        show latest
+      <span v-if="tag && mounted" class="tag">#{{ tag }}</span>
+      <RouterLink v-if="tag && mounted" class="btn sm" to="/daily">
+        Show all
       </RouterLink>
-      <a :href="`https://t.me/${CHANNEL}`" target="_blank" rel="noopener">
-        <span i-ri-telegram-line /> Telegram
-      </a>
-      <a href="/daily/feed.xml" target="_blank">
-        <span i-ri-rss-line /> RSS
-      </a>
-    </p>
+      <RouterLink v-if="paged && mounted" class="btn sm" :to="tag ? { path: '/daily', query: { tag } } : '/daily'">
+        Show latest
+      </RouterLink>
+      <a class="btn sm" :href="`https://t.me/${CHANNEL}`" target="_blank" rel="noopener">Telegram</a>
+      <a class="btn sm" href="/daily/feed.xml" target="_blank">RSS</a>
+    </div>
 
-    <div v-if="!timeline && error" py2 op50>
-      { couldn't load posts from Telegram }
-      <button underline @click="execute()">
-        try again
-      </button>
-    </div>
-    <div v-else-if="!timeline" py2 op50>
-      { loading… }
-    </div>
-    <div v-else-if="!posts.length" py2 op50>
-      { nothing here yet }
-      <RouterLink v-if="paged || tag" to="/daily">
-        back to latest
-      </RouterLink>
-    </div>
-    <template v-else>
-      <template v-for="row in rows" :key="row.post.id">
-        <div v-if="row.year" select-none relative h20 pointer-events-none>
-          <span text-8em color-transparent absolute left--3rem top--2rem font-bold text-stroke-2 text-stroke-hex-aaa op10>{{ row.year }}</span>
-        </div>
-        <div v-if="row.month" class="text-xs uppercase tracking-[0.2em] op50" :class="row.year ? 'mt-2' : 'mt-12'">
-          {{ row.month }}
-        </div>
-        <DailyEntry :post="row.post" :photo-index="row.photoIndex" :class="row.month ? 'mt-4' : 'mt-8'" />
-      </template>
-      <div ref="end" pt-10 text-sm op50>
-        <template v-if="olderError">
-          { couldn't load older posts }
-          <button underline @click="olderError = false">
-            try again
-          </button>
-        </template>
-        <template v-else-if="timeline.before">
-          { loading… }
-        </template>
+    <div class="tbl daily">
+      <div v-if="!timeline && error" class="tr state">
+        <span class="sec">Couldn't load posts from Telegram.</span>
+        <button class="btn sm" @click="execute()">
+          Try again
+        </button>
       </div>
-    </template>
-  </div>
+      <div v-else-if="!timeline" class="tr state">
+        <span class="lbl">Loading…</span>
+      </div>
+      <div v-else-if="!posts.length" class="tr state">
+        <span class="sec">Nothing here yet.</span>
+        <RouterLink v-if="paged || tag" class="btn sm" to="/daily">
+          Back to latest
+        </RouterLink>
+      </div>
+      <template v-else>
+        <template v-for="row in rows" :key="row.post.id">
+          <div v-if="row.month" class="tr band">
+            <span>{{ row.month }}</span>
+          </div>
+          <DailyEntry :post="row.post" :photo-index="row.photoIndex" />
+        </template>
+        <div ref="end" class="tr state">
+          <template v-if="olderError">
+            <span class="sec">Couldn't load older posts.</span>
+            <button class="btn sm" @click="olderError = false">
+              Try again
+            </button>
+          </template>
+          <span v-else-if="timeline.before" class="lbl">Loading…</span>
+          <span v-else class="lbl">The first post</span>
+        </div>
+      </template>
+    </div>
+  </section>
 </template>
+
+<style scoped>
+.daily-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.tr.band {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tr.state {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 44px;
+}
+</style>

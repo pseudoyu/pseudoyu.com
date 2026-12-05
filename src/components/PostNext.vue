@@ -19,14 +19,11 @@ const pair = computed(() => {
 </script>
 
 <template>
-  <nav v-if="pair.length" class="after not-prose" aria-label="Keep reading">
-    <div class="pr">
-      <span class="p">&gt;#</span><span class="c">next</span><span class="w">keep reading</span>
-    </div>
-    <div class="opts">
-      <RouterLink v-for="[label, r] in pair" :key="r.path" :to="r.path" class="nx" :data-lock="label">
-        <span class="lbl">{{ label }} · {{ r.date.slice(0, 10) }}</span>
-        <span class="t">{{ r.title }}</span>
+  <nav v-if="pair.length" class="after" aria-label="Keep reading">
+    <span class="lbl">Keep reading</span>
+    <div class="tbl">
+      <RouterLink v-for="[label, r] in pair" :key="r.path" :to="r.path" class="tr" :data-lock="label">
+        <span class="no">{{ label }}</span><time>{{ r.date.slice(0, 10) }}</time><span class="t">{{ r.title }}</span>
       </RouterLink>
     </div>
   </nav>
@@ -34,42 +31,25 @@ const pair = computed(() => {
 
 <style scoped>
 .after {
-  padding-top: 16px;
-  border-top: 1px solid var(--groove-a);
-  box-shadow: inset 0 1px var(--groove-b);
+  max-width: 704px;
 }
-.opts {
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.lbl {
+  display: block;
+  margin-bottom: 12px;
 }
-.opts a {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  text-decoration: none;
-  background: var(--color-surface);
-  border: 1px solid !important;
-  border-color: var(--well-edge) !important;
-  box-shadow: var(--well);
+.tr {
+  grid-template-columns: 72px 92px minmax(0, 1fr);
 }
-.opts a:hover {
-  background: var(--color-sel);
-  color: var(--color-on-sel);
-}
-.opts a:hover .lbl,
-.opts a:hover .t {
-  color: inherit;
-}
-.t {
-  font: 400 15px/22px var(--font-body);
-  color: var(--color-text);
-}
-@media (max-width: 640px) {
-  .opts {
-    grid-template-columns: 1fr;
+@media (max-width: 720px) {
+  .tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .tr .t {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
 </style>

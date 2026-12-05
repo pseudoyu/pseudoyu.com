@@ -1,5 +1,8 @@
 <script setup lang="ts">
-// The record's outline, right of the text: the section you are in lit, and how far in you are
+import { railOn } from '~/logics/machine'
+
+// The record's outline, right of the text: the section you are in lit, and how far in you are. When the channel
+// rail lists the sections on the left, this keeps only how far in
 interface Head { id: string, text: string, level: number }
 
 const heads = ref<Head[]>([])
@@ -44,12 +47,10 @@ watch(y, () => {
 </script>
 
 <template>
-  <nav class="post-toc" aria-label="Outline">
-    <div class="lab">
-      In this record
-    </div>
+  <nav class="post-toc group" aria-label="Outline">
+    <h3>In this record</h3>
     <a
-      v-for="h in heads" :key="h.id" :href="`#${h.id}`"
+      v-for="h in railOn ? [] : heads" :key="h.id" :href="`#${h.id}`"
       :class="{ on: h.id === active, sub: h.level === 3 }"
     >{{ h.text }}</a>
     <div class="prog">
@@ -61,31 +62,20 @@ watch(y, () => {
 
 <style scoped>
 .post-toc {
-  position: fixed;
-  top: 120px;
-  left: calc(50% + 352px + 56px);
-  width: 220px;
-  max-height: calc(100vh - 180px);
-  overflow: auto;
-  z-index: 10;
-}
-.lab {
-  margin-bottom: 10px;
-  font: 500 11px/16px var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+  padding-top: 16px;
+  position: sticky;
+  top: 60px;
+  margin-top: 10px;
 }
 a {
   display: block;
-  padding: 5px 0 5px 14px;
-  font: 400 13px/20px var(--font-body);
+  padding: 3px 0 3px 12px;
+  font: var(--type-data);
   color: var(--color-text-muted);
-  text-decoration: none;
   box-shadow: inset 1px 0 var(--edge-lo);
 }
 a.sub {
-  padding-left: 26px;
+  padding-left: 24px;
   font-size: 12px;
 }
 a:hover {
@@ -98,8 +88,8 @@ a.on {
     inset 4px 0 var(--mark-key);
 }
 .prog {
-  margin-top: 24px;
-  font: 400 12px/22px var(--font-mono);
+  margin-top: 12px;
+  font: 400 12px/20px var(--font-mono);
   color: var(--color-text-muted);
 }
 .prog b {
@@ -122,7 +112,7 @@ a.on {
   background: var(--color-text-secondary);
   border-color: var(--edge-k);
 }
-@media (max-width: 1279px) {
+@media (max-width: 1100px) {
   .post-toc {
     display: none;
   }

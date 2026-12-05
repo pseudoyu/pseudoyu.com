@@ -23,23 +23,23 @@ function mediaBox(ratio = 1) {
 </script>
 
 <template>
-  <article class="daily-entry" grid gap-x-3>
+  <article class="tr entry">
     <!-- Day and time in a column of their own, so every post starts at the same clear edge -->
     <RouterLink
       :to="`/daily/${post.id}`"
       :title="formatDailyDate(post.datetime)"
       :aria-label="formatDailyDate(post.datetime)"
-      class="!border-none flex flex-col pt-0.5 hover:op75 transition-opacity"
+      class="when"
+      :data-lock="`#${post.id}`"
     >
-      <time :datetime="post.datetime" text-xl leading-tight tabular-nums op60>{{ date.day }}</time>
-      <span text-xs tabular-nums op50>{{ date.time }}</span>
+      <time :datetime="post.datetime">{{ date.day }}</time>
+      <span>{{ date.time }}</span>
     </RouterLink>
 
-    <div class="daily-body" min-w-0>
-      <div v-if="post.forwardedFrom" text-sm op50 mt-1>
-        <div i-ri-share-forward-line />
+    <div class="daily-body">
+      <div v-if="post.forwardedFrom" class="aside">
         Forwarded from
-        <a v-if="post.forwardedFrom.url" :href="post.forwardedFrom.url" target="_blank" rel="noopener">{{ post.forwardedFrom.name }}</a>
+        <a v-if="post.forwardedFrom.url" class="a" :href="post.forwardedFrom.url" target="_blank" rel="noopener">{{ post.forwardedFrom.name }}</a>
         <span v-else>{{ post.forwardedFrom.name }}</span>
       </div>
 
@@ -47,27 +47,25 @@ function mediaBox(ratio = 1) {
         :is="post.reply.url.startsWith('/') ? 'RouterLink' : 'a'"
         v-if="post.reply"
         v-bind="post.reply.url.startsWith('/') ? { to: post.reply.url } : { href: post.reply.url, target: '_blank', rel: 'noopener' }"
-        class="!border-none flex gap-1.5 items-baseline text-sm op50 hover:op75 transition-opacity mt-1"
+        class="aside reply"
       >
-        <div i-ri-reply-line flex-none />
+        <span class="lbl">Re</span>
         <span class="line-clamp-1">{{ post.reply.text }}</span>
       </component>
 
-      <div v-if="post.html" class="daily-content mt-1" v-html="html" />
+      <div v-if="post.html" class="daily-content" v-html="html" />
 
-      <!-- Same photo idiom as PhotoSlide / PhotoGrid: a `photos` container, utilities as attributes
-           (so the preview in App.vue does not inherit the crop) and data-photo-index for ←/→ -->
-      <div v-if="post.images.length === 1" class="photos" mt-3>
+      <!-- Same photo idiom as PhotoSlide / PhotoGrid: a `photos` container and data-photo-index for ←/→ -->
+      <div v-if="post.images.length === 1" class="photos">
         <img
           :src="mediaUrl(post.id, 'photo-0')"
           :style="mediaBox(post.images[0].ratio)"
           :data-photo-index="photoIndex"
           alt=""
           loading="lazy"
-          rounded-lg
         >
       </div>
-      <div v-else-if="post.images.length" class="photos" grid gap-1 mt-3 max-w-112 :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }">
+      <div v-else-if="post.images.length" class="photos many" :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }">
         <img
           v-for="(image, index) in post.images"
           :key="image.url"
@@ -75,7 +73,6 @@ function mediaBox(ratio = 1) {
           :data-photo-index="photoIndex + index"
           alt=""
           loading="lazy"
-          w-full aspect-square object-cover rounded-lg
         >
       </div>
 
@@ -85,11 +82,10 @@ function mediaBox(ratio = 1) {
           :src="mediaUrl(post.id, `video-${index}`)"
           :poster="video.poster && mediaUrl(post.id, `poster-${index}`)"
           :style="mediaBox(video.ratio)"
-          class="mt-3! mb-0!"
+          class="media"
           controls
           playsinline
           preload="none"
-          rounded-lg
         />
         <a
           v-else
@@ -97,55 +93,172 @@ function mediaBox(ratio = 1) {
           target="_blank"
           rel="noopener"
           :style="mediaBox(video.ratio)"
-          class="!border-none relative block mt-3"
+          class="media vlink"
         >
-          <img v-if="video.poster" :src="mediaUrl(post.id, `poster-${index}`)" class="w-full h-full my-0! object-cover rounded-lg" alt="">
-          <span absolute inset-0 flex items-center justify-center gap-1 text-white bg-black:40 rounded-lg>
-            <div i-ri-play-circle-line text-xl />
-            Watch on Telegram
-          </span>
+          <img v-if="video.poster" :src="mediaUrl(post.id, `poster-${index}`)" alt="">
+          <span class="btn sm">Watch on Telegram</span>
         </a>
       </template>
 
-      <div v-if="post.link" border="~ base rounded-lg" mt-3 of-hidden>
-        <a :href="post.link.url" target="_blank" rel="noopener" class="!border-none flex gap-3 hover:bg-gray-500/5 transition-colors">
-          <div flex-1 min-w-0 px-3 py-2>
-            <div v-if="post.link.site" text-xs op50>{{ post.link.site }}</div>
-            <div v-if="post.link.title" font-medium line-clamp-1>{{ post.link.title }}</div>
-            <div v-if="post.link.description" text-sm op60 line-clamp-2 leading-normal>{{ post.link.description }}</div>
-          </div>
-          <div v-if="post.link.image" relative w-24 flex-none>
-            <img :src="mediaUrl(post.id, 'link')" class="absolute inset-0 h-full my-0! object-cover" alt="" loading="lazy">
-          </div>
-        </a>
-      </div>
+      <a v-if="post.link" class="card" :href="post.link.url" target="_blank" rel="noopener">
+        <div class="tx">
+          <div v-if="post.link.site" class="lbl">{{ post.link.site }}</div>
+          <div v-if="post.link.title" class="ttl line-clamp-1">{{ post.link.title }}</div>
+          <div v-if="post.link.description" class="sec line-clamp-2">{{ post.link.description }}</div>
+        </div>
+        <div v-if="post.link.image" class="thumb">
+          <img :src="mediaUrl(post.id, 'link')" alt="" loading="lazy">
+        </div>
+      </a>
     </div>
   </article>
 </template>
 
 <style scoped>
-.daily-entry {
-  grid-template-columns: 2.75rem minmax(0, 1fr);
+.entry {
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding-top: 14px;
+  padding-bottom: 14px;
+  font: var(--type-body);
 }
-
-/* The first line of a post sits level with its day number */
-.daily-body > :first-child {
-  margin-top: 0 !important;
+.when {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-mono);
+  color: var(--color-text-muted);
 }
-
+.when time {
+  font: 500 20px/24px var(--font-mono);
+  color: var(--color-text);
+}
+.when span {
+  font: 400 12px/18px var(--font-mono);
+}
+.when:hover {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+.when:hover time {
+  color: inherit;
+}
+.daily-body {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  justify-items: start;
+}
+.daily-body > * {
+  max-width: 100%;
+}
+.aside {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font: var(--type-data);
+  color: var(--color-text-muted);
+}
+.reply:hover {
+  color: var(--color-text);
+}
 /* Posts often end with a bare URL that would otherwise push past a phone screen */
 .daily-content {
   overflow-wrap: anywhere;
+  color: var(--color-text);
 }
-
-/* A paragraph break gets the blog's paragraph spacing (prose p: 1.25em) instead of a full empty line */
+.daily-content :deep(a) {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* A paragraph break gets the blog's paragraph spacing instead of a full empty line */
 .daily-content :deep(.paragraph-break) {
   display: block;
-  height: 1.25em;
+  height: 12px;
 }
-
 .daily-content :deep(blockquote) {
-  margin-top: 0.5em;
-  margin-bottom: 0.5em;
+  margin: 6px 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--edge-k);
+  color: var(--color-text-secondary);
+}
+.photos img,
+.media {
+  display: block;
+  border: 1px solid var(--edge-k);
+  background: var(--color-surface-2);
+}
+.photos.many {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 28rem);
+}
+.photos.many img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.vlink {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.vlink img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vlink .btn {
+  position: relative;
+}
+.card {
+  display: flex;
+  width: min(100%, 36rem);
+  background: var(--color-bg);
+  border: 1px solid var(--edge-k);
+  box-shadow: var(--raise);
+}
+.card .tx {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  font: var(--type-data);
+}
+.card .ttl {
+  font-weight: 600;
+  color: var(--color-text);
+}
+.card .thumb {
+  position: relative;
+  width: 96px;
+  flex: none;
+  border-left: 1px solid var(--edge-k);
+}
+.card .thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card:hover {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+.card:hover :is(.lbl, .sec, .ttl) {
+  color: inherit;
+}
+@media (max-width: 720px) {
+  .entry {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .when {
+    min-height: 44px;
+  }
 }
 </style>

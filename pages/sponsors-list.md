@@ -9,11 +9,9 @@ cmdNote: 'the people who backed this'
 
 <!-- @layout-full-width -->
 
-<div class="prose pb5 mx-auto" slide-enter slide-enter-2>
+<div class="sect">
+  <SectHead :no="1" title="Support" />
   <SponsorButtons />
-  <hr>
 </div>
 
-<div slide-enter slide-enter-4>
-  <SponsorsView />
-</div>
+<SponsorsView />

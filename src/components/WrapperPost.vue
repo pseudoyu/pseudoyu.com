@@ -1,6 +1,6 @@
 <script setup lang='ts'>
 import dayjs from 'dayjs'
-import { markRead } from '~/logics/machine'
+import { machineRecords, markOpened, markRead, pageName, recordNo } from '~/logics/machine'
 
 // Add TypeScript declarations for window properties
 declare global {
@@ -36,8 +36,8 @@ const content = ref<HTMLDivElement>()
 const shouldShowComments = computed(() => {
   const path = route.path
 
-  // Don't show on homepage
-  if (path === '/')
+  // Don't show on homepage, nor on a 404 that happens to sit under /posts/
+  if (path === '/' || route.name === '/[...404]')
     return false
 
   // Show on individual note pages but not on the notes list page
@@ -267,7 +267,8 @@ const command = computed(() => {
 
 const isRecord = computed(() => shouldShowComments.value && !!frontmatter.date)
 
-// reaching the end of a record counts as reading it
+// opening a record and reaching its end are what its predictions are made of
+onMounted(() => isRecord.value && markOpened(route.path))
 const end = ref<HTMLElement>()
 useIntersectionObserver(end, ([entry]) => {
   if (entry?.isIntersecting && isRecord.value)
@@ -285,132 +286,155 @@ const parentRoute = computed(() => {
     ? '/posts'
     : (route.path.split('/').slice(0, -1).join('/') || '/')
 })
+
+// The crumb over the title: a record sits under its list with its number, a page under ~
+const records = machineRecords(router.getRoutes())
+const crumb = computed(() => {
+  if (isRecord.value) {
+    const r = records.find(r => r.path === route.path.replace(/\/$/, ''))
+    return [
+      {
+        t: frontmatter.type === 'note'
+          ? 'Notes'
+          : 'Blog',
+        to: parentRoute.value,
+      },
+      {
+        t: r
+          ? recordNo(r.no)
+          : dayjs(frontmatter.date).format('YYYY'),
+      },
+    ]
+  }
+  const parts = route.path.replace(/\/$/, '').split('/').filter(Boolean)
+  return [
+    { t: '~', to: '/' },
+    ...parts.map((t, i) => ({
+      t: pageName(`/${parts.slice(0, i + 1).join('/')}`)?.toLowerCase() ?? t,
+      to: i < parts.length - 1
+        ? `/${parts.slice(0, i + 1).join('/')}`
+        : undefined,
+    })),
+  ]
+})
+const title = computed(() => frontmatter.display ?? frontmatter.title)
 </script>
 
 <template>
-  <div>
-    <div
+  <div class="page" :class="{ rec: isRecord }">
+    <PageHead
       v-if="frontmatter.head !== false"
-      class="prose m-auto mb-8 post-head"
+      :crumb="crumb"
+      :title="title"
+      :lead="frontmatter.subtitle"
+      :cmd="isRecord ? undefined : command"
+      :note="frontmatter.cmdNote"
       :lang="frontmatter.lang"
       :class="[frontmatter.wrapperClass]"
     >
-      <div class="pr not-prose">
-        <span class="p">&gt;#</span><span class="c">{{ command }}</span><span v-if="frontmatter.cmdNote" class="w">{{ frontmatter.cmdNote }}</span>
-      </div>
-      <h1 v-if="frontmatter.display ?? frontmatter.title" class="title hot">
-        {{ frontmatter.display ?? frontmatter.title }}
-      </h1>
-      <p v-if="frontmatter.date" class="meta line">
-        <span>{{ dayjs(frontmatter.date).format('YYYY-MM-DD') }}</span>
-        <span v-if="frontmatter.duration">{{ frontmatter.duration }}</span>
-        <span v-if="shouldShowComments"><span class="remark42__counter" :data-url="normalizedUrl" /> comments</span>
-      </p>
-      <p v-if="frontmatter.place" class="meta line">
-        <span>at </span>
-        <a v-if="frontmatter.placeLink" :href="frontmatter.placeLink" target="_blank">
-          {{ frontmatter.place }}
-        </a>
-        <span v-else>
-          {{ frontmatter.place }}
-        </span>
-      </p>
-      <p v-if="frontmatter.subtitle" class="lead">
-        {{ frontmatter.subtitle }}
-      </p>
-      <p
-        v-if="frontmatter.draft"
-        class="meta" border="l-2 solid" px4 py2
-      >
+      <dl v-if="isRecord || frontmatter.place" class="facts">
+        <template v-if="frontmatter.date">
+          <dt>Written</dt>
+          <dd class="mono">
+            {{ dayjs(frontmatter.date).format('YYYY-MM-DD') }}
+          </dd>
+        </template>
+        <template v-if="frontmatter.duration">
+          <dt>Length</dt>
+          <dd>{{ frontmatter.duration }}</dd>
+        </template>
+        <template v-if="frontmatter.place">
+          <dt>At</dt>
+          <dd>
+            <a v-if="frontmatter.placeLink" class="a" :href="frontmatter.placeLink" target="_blank">{{ frontmatter.place }}</a>
+            <span v-else>{{ frontmatter.place }}</span>
+          </dd>
+        </template>
+        <template v-if="shouldShowComments">
+          <dt>Comments</dt>
+          <dd><span class="remark42__counter" :data-url="normalizedUrl" /></dd>
+        </template>
+      </dl>
+      <p v-if="frontmatter.draft" class="note draft">
         This is a draft post, the content may be incomplete. Please check back later.
       </p>
+    </PageHead>
+    <div class="sect pbody">
+      <article
+        ref="content"
+        :lang="frontmatter.lang"
+        :class="[frontmatter.tocAlwaysOn ? 'toc-always-on' : '', frontmatter.class]"
+      >
+        <slot />
+      </article>
+      <ClientOnly v-if="isRecord">
+        <PostToc :key="route.path" />
+      </ClientOnly>
     </div>
-    <article
-      ref="content"
-      :lang="frontmatter.lang"
-      :class="[frontmatter.tocAlwaysOn ? 'toc-always-on' : '', frontmatter.class]"
-    >
-      <slot />
-    </article>
 
-    <ClientOnly v-if="isRecord">
-      <PostToc :key="route.path" />
-    </ClientOnly>
-
-    <div ref="end" class="prose m-auto mt-14 print:hidden">
+    <div v-if="isRecord || shouldShowComments" ref="end" class="sect pend print:hidden">
       <PostNext v-if="isRecord" :path="route.path" :type="frontmatter.type || 'blog'" />
 
       <!-- Comments section with Remark42 - only shown on blog posts and notes -->
-      <div v-if="shouldShowComments" class="comments">
-        <div class="title">
-          <span>Comments</span>
-          <span class="counter">remark42 · <span class="remark42__counter" :data-url="normalizedUrl" /></span>
-        </div>
+      <section v-if="shouldShowComments" class="group comments">
+        <h3>Comments · remark42 · <span class="remark42__counter" :data-url="normalizedUrl" /></h3>
         <div id="remark42" />
-      </div>
+      </section>
 
-      <div v-if="route.path !== '/'" class="pr not-prose mt-8">
-        <span class="p">&gt;#</span>
-        <RouterLink :to="parentRoute" class="c cd">
+      <p class="next">
+        <RouterLink class="a" :to="parentRoute">
           cd ..
         </RouterLink>
-      </div>
+      </p>
     </div>
   </div>
 </template>
 
 <style>
-.post-head .pr {
-  margin-bottom: 18px;
+/* a page made of its own sections (lists, objects) has no body padding; prose gets one grooved section */
+.win main .pbody:not(:has(> article > .prose)) {
+  padding: 0;
+  border-top: 0;
+  box-shadow: none;
 }
-.post-head .title {
-  margin: 0;
-  font: 600 32px/40px var(--font-body);
-  letter-spacing: -0.02em;
-  color: var(--color-text);
-  text-wrap: balance;
+.win main .page > .pbody:first-child > article > .sect:first-child {
+  border-top: 0;
+  box-shadow: none;
 }
-.post-head .meta.line {
-  margin: 14px 0 0;
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-  font: 400 12px/18px var(--font-mono);
-  color: var(--color-text-muted);
+.pbody .prose {
+  margin-left: 0;
+  margin-right: 0;
 }
-.post-head .meta a {
-  color: var(--color-text-secondary);
+/* a record: the text at reading width, its outline beside it */
+.page.rec .pbody {
+  display: grid;
+  grid-template-columns: minmax(0, 704px) 232px;
+  justify-content: space-between;
+  gap: 56px;
+  align-items: start;
 }
-.post-head .lead {
-  margin-top: 12px;
-  color: var(--color-text-muted);
+.phead .draft {
+  margin-top: 16px;
+  padding: 4px 12px;
+  border-left: 2px solid var(--edge-k);
+}
+.pend {
+  display: grid;
+  gap: 32px;
 }
 .comments {
-  margin-top: 48px;
+  max-width: 704px;
+  padding-top: 24px;
 }
-.comments .title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 24px;
-  padding: 0 8px;
-  margin-bottom: 16px;
-  background: var(--color-title);
-  color: var(--color-title-text);
-  font: 600 12px/1 var(--font-body);
+.comments h3 .remark42__counter {
+  font-family: var(--font-mono);
 }
-.comments .counter {
-  font: 500 11px/1 var(--font-mono);
-  letter-spacing: 0.06em;
-  color: var(--color-title-dim);
+.pend .next {
+  font-family: var(--font-mono);
 }
-.cd {
-  text-decoration: none;
-  border: 0 !important;
-  color: var(--color-text-secondary) !important;
-}
-.cd:hover {
-  background: var(--color-sel);
-  color: var(--color-on-sel) !important;
+@media (max-width: 1100px) {
+  .page.rec .pbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

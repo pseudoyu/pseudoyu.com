@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cst, dailyText, reducedMotion, useDaily } from '~/logics/machine'
+import { dailyText, jst, reducedMotion, useDaily } from '~/logics/machine'
 
 // Daily as a receipt printer: FEED prints the next intercept, TEAR rips the strip off and starts a new one
 const props = withDefaults(defineProps<{ n?: number }>(), { n: 2 })
@@ -15,7 +15,7 @@ const torn = ref(false)
 
 const items = computed(() => printed.value.map(i => daily.value[i % daily.value.length]).filter(Boolean).map(p => ({
   id: p.id,
-  at: cst(p.datetime),
+  at: jst(p.datetime),
   t: dailyText(p).slice(0, 64),
 })))
 
@@ -62,12 +62,17 @@ watch(() => daily.value.length, (n) => {
 <template>
   <div class="printer">
     <div class="body">
-      <span class="nm">INTERCEPT · DAILY</span>
-      <span class="btns">
-        <button title="Print the next one" @click="feed">FEED</button>
-        <button title="Tear it off" @click="tear">TEAR</button>
-      </span>
-      <span class="led" :class="{ on: daily.length }" />
+      <div class="row">
+        <span class="name">PSEUDOYU <i>DAILY</i></span>
+        <span class="led" :class="{ on: daily.length }" :title="daily.length ? 'Receiving' : 'No signal'" />
+      </div>
+      <div class="row">
+        <span class="note">INTERCEPTS</span>
+        <span class="btns">
+          <button title="Print the next one" @click="feed">FEED</button>
+          <button title="Tear it off" @click="tear">TEAR</button>
+        </span>
+      </div>
       <span class="slot" />
     </div>
     <div ref="strip" class="strip" :class="{ torn, animate }" :style="{ height: `${height}px` }">
@@ -88,7 +93,11 @@ watch(() => daily.value.length, (n) => {
 </template>
 
 <style scoped>
+/* the CRT's case and keys: theme faces, a 2px bevel lit from the top-left, a sunken slot the paper comes out of */
 .printer {
+  --case-hi: var(--edge-hi);
+  --case-lo: var(--edge-lo);
+  --case-ink: var(--color-text-secondary);
   width: 230px;
   display: flex;
   flex-direction: column;
@@ -98,67 +107,81 @@ watch(() => daily.value.length, (n) => {
   position: relative;
   z-index: 2;
   width: 230px;
-  height: 64px;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 10px 12px;
-  background: linear-gradient(#2e2c27, #141311);
-  border: 1px solid #000;
-  box-shadow: inset 1px 1px #4a463d;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: linear-gradient(170deg, var(--face-a), var(--face-b) 70%, var(--color-fill-strong));
+  border: 1px solid var(--edge-k);
+  box-shadow:
+    inset 2px 2px var(--case-hi),
+    inset -2px -2px var(--case-lo);
 }
-.nm {
-  font: 600 10px/1 var(--font-mono);
-  letter-spacing: 0.18em;
-  color: #8b8b88;
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.name {
+  font: 600 11px/14px var(--font-mono);
+  letter-spacing: 0.2em;
+  color: var(--case-ink);
+  text-shadow: 0 1px var(--case-hi);
+  white-space: nowrap;
+}
+.name i {
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+.note {
+  font: 500 10px/1 var(--font-mono);
+  letter-spacing: 0.12em;
+  color: var(--color-text-muted);
+}
+.led {
+  width: 8px;
+  height: 8px;
+  background: var(--color-fill-strong);
+  border: 1px solid var(--edge-k);
+}
+.led.on {
+  background: var(--color-term-ok);
 }
 .btns {
   display: flex;
   gap: 6px;
 }
 .btns button {
-  height: 18px;
-  padding: 0 6px;
-  font: 600 9px/1 var(--font-mono);
-  letter-spacing: 0.12em;
-  color: #c9c9c6;
-  background: linear-gradient(#3c3a34, #24221e);
-  border: 1px solid #000;
-  box-shadow: inset 1px 1px #57534a;
+  height: 24px;
+  padding: 0 8px;
+  font: 600 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--color-text);
+  background: linear-gradient(var(--face-a), var(--face-b));
+  border: 1px solid var(--edge-k);
+  box-shadow: var(--raise);
   cursor: pointer;
 }
 .btns button:hover {
-  color: #f2e02a;
+  background: linear-gradient(var(--face-hover-a), var(--face-hover-b));
 }
 .btns button:active {
-  box-shadow: inset 1px 1px #000;
-  transform: translateY(1px);
-}
-.led {
-  margin-top: 2px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #3b4a3e;
-}
-.led.on {
-  background: #5ec98b;
-  box-shadow: 0 0 6px #5ec98b;
+  background: var(--face-press);
+  box-shadow: var(--press);
 }
 .slot {
-  position: absolute;
-  left: 22px;
-  right: 22px;
-  bottom: 10px;
-  height: 4px;
-  background: #000;
-  box-shadow: 0 1px #4a463d;
+  height: 8px;
+  margin: 2px 8px 0;
+  background: var(--color-title);
+  border: 1px solid;
+  border-color: var(--well-edge);
 }
 .strip {
   position: relative;
   z-index: 1;
-  width: 186px;
-  margin-top: -6px;
+  width: 190px;
   overflow: hidden;
 }
 .strip.animate {
@@ -167,11 +190,15 @@ watch(() => daily.value.length, (n) => {
 .roll {
   position: relative;
   margin-bottom: 7px;
-  padding: 14px 12px 12px;
-  background: #fbfaf5;
+  padding: 12px 12px 12px;
+  background: var(--color-surface);
+  box-shadow:
+    inset 1px 0 var(--edge-k),
+    inset -1px 0 var(--edge-k);
   font: 400 11px/16px var(--font-mono);
-  color: #2a2823;
+  color: var(--color-text);
 }
+/* the torn edge */
 .roll::after {
   content: '';
   position: absolute;
@@ -180,8 +207,8 @@ watch(() => daily.value.length, (n) => {
   top: 100%;
   height: 7px;
   background:
-    linear-gradient(135deg, #fbfaf5 50%, transparent 50%) 0 0 / 12px 12px repeat-x,
-    linear-gradient(225deg, #fbfaf5 50%, transparent 50%) 0 0 / 12px 12px repeat-x;
+    linear-gradient(135deg, var(--color-surface) 50%, transparent 50%) 0 0 / 12px 12px repeat-x,
+    linear-gradient(225deg, var(--color-surface) 50%, transparent 50%) 0 0 / 12px 12px repeat-x;
 }
 .h {
   text-align: center;
@@ -190,8 +217,11 @@ watch(() => daily.value.length, (n) => {
 }
 hr {
   border: 0;
-  border-top: 1px dashed #8c8471;
+  border-top: 1px dashed var(--edge-lo);
   margin: 8px 0;
+}
+html.dark hr {
+  border-top-color: var(--edge-k);
 }
 .it {
   display: block;
@@ -199,12 +229,19 @@ hr {
   color: inherit;
   text-decoration: none;
 }
+.it:last-child {
+  margin-bottom: 0;
+}
 .it:hover {
-  background: #f2e02a;
+  background: var(--color-sel);
+  color: var(--color-on-sel);
 }
 .it time {
   display: block;
-  color: #6b6555;
+  color: var(--color-text-muted);
+}
+.it:hover time {
+  color: inherit;
 }
 .torn {
   animation: tear 700ms cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
@@ -219,6 +256,12 @@ hr {
   margin-top: 10px;
   font: 400 11px/16px var(--font-mono);
   color: var(--color-text-muted);
+}
+@media (max-width: 720px) {
+  .btns button {
+    height: 44px;
+    padding: 0 14px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .strip.animate {

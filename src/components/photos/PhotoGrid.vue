@@ -13,35 +13,94 @@ const photos = computed(() => {
   return raw
 })
 
-function toggleView() {
-  galleryView.value = galleryView.value === 'cover'
-    ? 'contain'
-    : 'cover'
+function setView(v: 'cover' | 'contain') {
+  galleryView.value = v
+}
+function label(name: string) {
+  return name.replace(/\.[^.]+$/, '')
 }
 </script>
 
 <template>
-  <div>
-    <div flex="~ gap-1 col items-center justify-center" absolute sm:fixed left-6 top-20>
-      <button
-        title="Switch view"
-        rounded-full p2 op20 hover="op100 bg-#8881"
-        @click="toggleView"
-      >
-        <div :class="galleryView === 'cover' ? 'i-ri-grid-line' : 'i-ri-layout-masonry-line'" />
-      </button>
+  <section class="sect">
+    <SectHead v-if="!limit" :no="1" title="Prints" glyph="photos" :status="`${photos.length} prints`" />
+    <div class="head" :class="{ solo: !limit }">
+      <span v-if="limit" class="lbl">{{ photos.length }} prints</span>
+      <span class="seg" role="group" aria-label="View">
+        <button :class="{ on: galleryView === 'cover' }" :aria-pressed="galleryView === 'cover'" @click="setView('cover')">Crop</button>
+        <button :class="{ on: galleryView === 'contain' }" :aria-pressed="galleryView === 'contain'" @click="setView('contain')">Whole</button>
+      </span>
     </div>
-    <div class="photos grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" max-w-500 mx-auto>
-      <div v-for="photo, idx in photos" :key="idx" class="flex items-center justify-center">
+    <div class="photos grid">
+      <figure v-for="photo, idx in photos" :key="idx">
         <img
           :src="photo.url"
           :alt="photo.text || photo.name"
           :data-photo-index="idx"
           loading="lazy"
-          class="w-full"
-          :class="galleryView === 'cover' ? 'aspect-square object-cover' : 'h-auto object-contain'"
+          :class="galleryView === 'cover' ? 'crop' : 'whole'"
         >
-      </div>
+        <figcaption class="lbl">
+          {{ label(photo.name) }}
+        </figcaption>
+      </figure>
     </div>
-  </div>
+  </section>
 </template>
+
+<style scoped>
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.head.solo {
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px 16px;
+  align-items: start;
+}
+figure {
+  margin: 0;
+}
+img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--edge-k);
+  background: var(--color-surface-2);
+  cursor: zoom-in;
+}
+img.crop {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+img.whole {
+  height: auto;
+}
+figcaption {
+  margin-top: 6px;
+}
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .head .seg {
+    display: inline-flex;
+  }
+  .head .seg > * {
+    flex: none;
+    padding: 0 14px;
+  }
+}
+</style>

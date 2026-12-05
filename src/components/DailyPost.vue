@@ -49,34 +49,66 @@ useHead({
 </script>
 
 <template>
-  <div>
-    <div v-if="missing" py2 op50>
-      { this post isn't on the channel }
-      <RouterLink to="/daily">
-        back to daily
-      </RouterLink>
+  <section class="sect">
+    <div v-if="missing" class="tbl">
+      <div class="tr state">
+        <span class="sec">This post isn't on the channel.</span>
+        <RouterLink class="btn sm" to="/daily">
+          Back to daily
+        </RouterLink>
+      </div>
     </div>
-    <div v-else-if="error" py2 op50>
-      { couldn't load this post from Telegram }
-      <button underline @click="execute()">
-        try again
-      </button>
+    <div v-else-if="error" class="tbl">
+      <div class="tr state">
+        <span class="sec">Couldn't load this post from Telegram.</span>
+        <button class="btn sm" @click="execute()">
+          Try again
+        </button>
+      </div>
     </div>
-    <div v-else-if="!data || isFetching" py2 op50>
-      { loading… }
+    <div v-else-if="!data || isFetching" class="tbl">
+      <div class="tr state">
+        <span class="lbl">Loading…</span>
+      </div>
     </div>
     <template v-else>
-      <div class="text-xs uppercase tracking-[0.2em] op50">
-        {{ month }}
+      <div class="tbl">
+        <div class="tr band">
+          <span>{{ month }}</span>
+        </div>
+        <DailyEntry :post="data" />
       </div>
-      <DailyEntry :post="data" mt-4 />
-      <!-- Lined up with the post's text, right of the day column -->
-      <p text-sm op50 pl-14>
-        <a :href="`https://t.me/${CHANNEL}/${data.id}`" target="_blank" rel="noopener">
-          <span i-ri-telegram-line /> View on Telegram
-        </a>
+      <p class="acts">
+        <a class="btn" :href="`https://t.me/${CHANNEL}/${data.id}`" target="_blank" rel="noopener">View on Telegram</a>
+        <RouterLink class="btn" to="/daily">
+          All of daily
+        </RouterLink>
       </p>
-      <div ref="comments" pl-14 />
+      <div class="group comments">
+        <h3>Comments · Telegram</h3>
+        <div ref="comments" />
+      </div>
     </template>
-  </div>
+  </section>
 </template>
+
+<style scoped>
+.tr.band {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tr.state {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 44px;
+}
+.acts {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.comments {
+  margin-top: 36px;
+  max-width: 704px;
+  padding-top: 24px;
+}
+</style>

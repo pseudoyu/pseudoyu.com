@@ -56,45 +56,49 @@ const cur = computed(() => tapes[inDeck.value])
 <style scoped>
 .tapes {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 14px;
   align-items: flex-end;
 }
 .spines {
+  flex: 1 1 190px;
+  max-width: 210px;
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
+/* a spine is black plastic like the handset, with a paper sticker for the year */
 .spine {
-  width: 210px;
-  max-width: 100%;
-  height: 22px;
+  width: 100%;
+  height: 24px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 8px;
+  padding: 0 8px 0 4px;
   overflow: hidden;
-  background: linear-gradient(#2b2924, #1a1916);
-  color: #e2e2df;
-  border: 1px solid #000;
-  font: 500 10px/1 var(--font-mono);
-  letter-spacing: 0.04em;
+  background: linear-gradient(var(--color-primary-a), var(--color-primary-b));
+  color: var(--color-title-dim);
+  border: 1px solid var(--color-primary-edge);
+  box-shadow: var(--primary-raise);
+  font: 400 11px/1 var(--font-mono);
   white-space: nowrap;
   text-align: left;
   cursor: pointer;
-  transition: transform 160ms;
+  transition: transform 120ms;
 }
 .spine span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .spine i {
-  width: 26px;
-  height: 12px;
+  width: 30px;
+  height: 16px;
   flex: none;
-  background: #f3efe2;
-  color: #1d1b17;
-  font: normal 600 8px/12px var(--font-mono);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: normal 600 10px/16px var(--font-mono);
   text-align: center;
 }
 .spine:hover {
@@ -104,6 +108,8 @@ const cur = computed(() => tapes[inDeck.value])
   transform: translateX(22px);
   background: var(--color-sel);
   color: var(--color-on-sel);
+  border-color: var(--mark-key);
+  box-shadow: none;
 }
 .deck {
   width: 170px;
@@ -118,17 +124,18 @@ const cur = computed(() => tapes[inDeck.value])
   display: flex;
   align-items: center;
   justify-content: space-around;
-  background: #1a1916;
-  border: 1px solid #000;
-  box-shadow: inset 0 2px 6px #000;
+  background: var(--color-title);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: inset 1px 1px var(--color-primary-edge);
 }
+/* the reels are the one round thing on the deck: they turn */
 .reel {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 3px solid #e2e2df;
-  background: repeating-conic-gradient(#e2e2df 0 20deg, transparent 20deg 60deg);
-  opacity: 0.85;
+  border: 3px solid var(--color-title-dim);
+  background: repeating-conic-gradient(var(--color-title-dim) 0 20deg, transparent 20deg 60deg);
 }
 .play .reel {
   animation: spin 1.6s linear infinite;
@@ -140,10 +147,10 @@ const cur = computed(() => tapes[inDeck.value])
 }
 .ttl {
   display: block;
-  height: 30px;
+  height: 32px;
   margin-top: 8px;
   overflow: hidden;
-  font: 400 10px/14px var(--font-mono);
+  font: 400 11px/16px var(--font-mono);
   color: var(--color-text-secondary);
   text-decoration: none;
 }
@@ -180,6 +187,26 @@ a.ttl:hover {
 @keyframes vu {
   to {
     height: 12px;
+  }
+}
+@media (max-width: 720px) {
+  .spines {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .spine {
+    height: 44px;
+  }
+  .spine.in {
+    transform: translateX(12px);
+  }
+  .ctl .btn {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 14px;
+  }
+  .deck {
+    width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

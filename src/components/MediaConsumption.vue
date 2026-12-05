@@ -1,40 +1,101 @@
 <script setup lang="ts">
 import type { MediaType } from '../../data/media'
 import { media } from '../../data/media'
+import { channels } from '../logics/machine'
 
 const route = useRoute()
 
 const type = computed<MediaType>(() => route.query.type as MediaType || 'book')
+const rows = computed(() => media[type.value].filter(m => !m.state))
+// a column only shows when some row in this kind fills it
+const cols = computed(() => [
+  'minmax(0, 1.4fr)',
+  'minmax(0, 1fr)',
+  rows.value.some(m => m.date)
+    ? '64px'
+    : '',
+  rows.value.some(m => m.note)
+    ? 'minmax(0, 1fr)'
+    : '',
+].filter(Boolean).join(' '))
+const name = (t: string) => t[0].toUpperCase() + t.slice(1)
+// the rail lists the kinds, the one open marked
+onMounted(() => watchEffect(() => channels.value = Object.keys(media).map(t => ({
+  label: name(t),
+  to: `/media?type=${t}`,
+  on: t === type.value,
+}))))
+onUnmounted(() => channels.value = null)
+const hasDate = computed(() => rows.value.some(m => m.date))
+const hasNote = computed(() => rows.value.some(m => m.note))
 </script>
 
 <template>
-  <div font-mono>
-    <div flex="~ gap-2">
+  <section class="sect">
+    <SectHead :no="1" :title="name(type)" glyph="media" :status="`${rows.length} kept`" />
+    <nav class="seg" aria-label="Kinds">
       <RouterLink
         v-for="t of Object.keys(media)"
         :key="t"
         :to="{ query: { type: t } }"
-        px-2
-        class="border-none!"
-        :class="type === t ? 'bg-black dark:bg-white text-white! dark:text-black!' : ''"
+        :class="{ on: type === t }"
       >
-        {{ t }}
+        {{ name(t) }}<i>{{ media[t as MediaType].filter(m => !m.state).length }}</i>
       </RouterLink>
+    </nav>
+    <div class="tbl media" lang="ja" :style="{ '--cols': cols }">
+      <div class="tr head">
+        <span>Title</span><span>By</span><span v-if="hasDate">Year</span><span v-if="hasNote">Note</span>
+      </div>
+      <div v-for="m of rows" :key="m.name" class="tr" v-bind="m.lang ? { lang: m.lang } : {}">
+        <span>{{ m.name }}</span>
+        <span class="sec">{{ m.creator }}</span>
+        <span v-if="hasDate" class="mono muted">{{ m.date }}</span>
+        <span v-if="hasNote" class="sec">{{ m.note }}</span>
+      </div>
     </div>
-
-    <template v-for="t of Object.keys(media)" :key="t">
-      <table v-show="type === t" lang="ja" font-400 lg-md="mr--20 w-[calc(100%+10rem)]!">
-        <tbody>
-          <template v-for="m of media[type]" :key="m.name">
-            <tr v-if="!m.state" v-bind="m.lang ? { lang: m.lang } : {}">
-              <td>{{ m.name }}</td>
-              <td>{{ m.creator }}</td>
-              <td>{{ m.date }}</td>
-              <td>{{ m.note }}</td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
-    </template>
-  </div>
+  </section>
 </template>
+
+<style scoped>
+.tbl {
+  margin-top: 16px;
+}
+.tr {
+  grid-template-columns: var(--cols);
+}
+.mono {
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .seg {
+    flex-wrap: wrap;
+  }
+  .seg > * {
+    flex: 1 0 30%;
+  }
+  .tr:not(.head) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .tr :nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 12px;
+  }
+  .tr :nth-child(3) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .tr :nth-child(4):empty,
+  .tr.head {
+    display: none;
+  }
+  .tr :nth-child(4) {
+    grid-column: 1 / -1;
+    font-size: 12px;
+  }
+}
+</style>

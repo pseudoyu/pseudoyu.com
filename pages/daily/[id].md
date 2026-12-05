@@ -6,4 +6,6 @@ cmd: 'cat daily/$id'
 cmdNote: 'one intercept'
 ---
 
+<!-- @layout-full-width -->
+
 <DailyPost />

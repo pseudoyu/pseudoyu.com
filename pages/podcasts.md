@@ -11,6 +11,8 @@ items:
 head: false
 ---
 
+<!-- @layout-full-width -->
+
 <SubNav />
 
 <ListPosts :posts="frontmatter.items.reverse()" />

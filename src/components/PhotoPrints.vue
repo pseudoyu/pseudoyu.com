@@ -5,8 +5,8 @@ import photos from '../../photos/data'
 // Three prints on the shelf, still developing when you arrive. Click one to put it at the bottom of the pile
 const POS = [
   [0, 22, -5],
-  [80, 0, 3.5],
-  [40, 46, -1.5],
+  [66, 0, 3.5],
+  [32, 46, -1.5],
 ] as const
 // who the Machine sees in them, hand-placed in % of the frame; shown only in its view (M)
 const BOXES: Record<string, { x: number, y: number, w: number, h: number }[]> = {
@@ -63,16 +63,18 @@ function under(i: number) {
 <style scoped>
 .prints {
   position: relative;
-  width: 300px;
-  height: 220px;
+  width: 262px;
+  height: 210px;
 }
+/* prints are paper from the theme's wells: cream in the light look, black with a line frame in the dark one.
+   They lie on the desk, so each casts the theme's hard offset, no blur */
 .print {
   position: absolute;
-  width: 210px;
-  padding: 8px 8px 26px;
-  background: #fbfaf5;
-  border: 1px solid #d8d1bf;
-  box-shadow: 0 6px 12px rgba(5, 5, 5, 0.22);
+  width: 196px;
+  padding: 7px 7px 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--edge-k);
+  box-shadow: 2px 2px 0 var(--edge-k);
   cursor: pointer;
   transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
@@ -89,8 +91,8 @@ function under(i: number) {
 }
 .print img {
   display: block;
-  width: 194px;
-  height: 129px;
+  width: 180px;
+  height: 120px;
   object-fit: cover;
   transition: filter 2.6s ease-out;
 }
@@ -99,15 +101,17 @@ function under(i: number) {
 }
 .print .cap {
   position: absolute;
-  left: 10px;
-  bottom: 6px;
+  left: 8px;
+  bottom: 5px;
   font: 400 10px/14px var(--font-mono);
-  color: #5a5447;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
 }
 .print:hover,
 .print:focus-visible {
   transform: rotate(0deg) translateY(-6px) !important;
   z-index: 9 !important;
+  box-shadow: 3px 3px 0 var(--edge-k);
 }
 @media (prefers-reduced-motion: reduce) {
   .print,
