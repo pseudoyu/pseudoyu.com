@@ -5,6 +5,8 @@ import { contacted, useVisitor } from '~/logics/machine'
 
 withDefaults(defineProps<{ title?: string }>(), { title: 'Let\'s talk' })
 const { no } = useVisitor()
+// the caption under the phone follows the handset
+const up = ref(false)
 </script>
 
 <template>
@@ -34,9 +36,9 @@ const { no } = useVisitor()
         </div>
       </div>
       <div class="stand">
-        <PhoneBooth listed />
+        <PhoneBooth v-model:up="up" listed />
         <div class="capline">
-          Pseudoyu · line 4 · lift the handset
+          Pseudoyu · line 4 · {{ up ? 'connected' : 'lift the handset' }}
         </div>
         <span class="an mv-only">Line 4 · rings when you go quiet</span>
       </div>
@@ -96,7 +98,7 @@ const { no } = useVisitor()
     grid-template-columns: minmax(0, 1fr) 56px 88px;
   }
   .stand {
-    padding: 8px 0 0 48px;
+    padding: 8px 0 0 56px;
   }
 }
 </style>

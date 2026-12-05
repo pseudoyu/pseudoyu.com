@@ -91,7 +91,7 @@ function draw() {
     cx.stroke()
   }
 
-  cx.font = `500 9px ${v('--font-mono') || 'monospace'}`
+  cx.font = `500 10px ${v('--font-mono') || 'monospace'}`
   cx.textBaseline = 'middle'
   nodes.forEach((p, i) => {
     const [x, y] = at(i)

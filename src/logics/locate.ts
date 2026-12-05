@@ -11,6 +11,19 @@ export function isLocate(s: string) {
   return FORM.test(s) && !asksWork(s)
 }
 
+/**
+ * The line the glass opens a LOCATE answer on, by index: the question over its subject line, until anything else is
+ * asked; -1 when there is none. On a phone its rows run past the glass, and the foot would leave the frames above it
+ */
+export function openAt(lines: { head?: boolean, p?: boolean }[]) {
+  const h = lines.findLastIndex(l => l.head)
+  if (h < 0 || lines.slice(h).some(l => l.p))
+    return -1
+  return h > 0 && lines[h - 1].p
+    ? h - 1
+    : h
+}
+
 /** The subject the line names, or null */
 export async function locate(q: string, records: MachineRecord[]): Promise<Located | null> {
   const [{ locateIn }, data] = await Promise.all([

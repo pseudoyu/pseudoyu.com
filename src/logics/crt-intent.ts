@@ -10,7 +10,9 @@ export type Intent<R extends Rec = Rec>
     | { k: 'channel', n: number, cam?: number }
     | { k: 'go', path: string }
     | { k: 'say', lines: string[], miss?: true }
-    | { k: 'list', head: string, hits: R[], first?: boolean }
+    // `rest` the records past those shown (a +K MORE row); `miss` with `lead`: no record held enough of the words, these
+    // are the closest
+    | { k: 'list', head: string, hits: R[], rest?: R[], first?: boolean, miss?: true, lead?: string }
 
 export const REFUSAL = 'NOT IN MY RECORDS.'
 export const WHERE = 'ASAKUSA, TOKYO. CITY LEVEL ONLY.'
@@ -65,10 +67,11 @@ export function tune<R extends Rec>(records: R[], year: number | null, topic: st
       ? 'RECORD'
       : 'RECORDS'}`,
     hits: hits.slice(0, 5),
+    rest: hits.slice(5),
   }
 }
 
-const JOB = /\b(?:work|works|working|worked|job|jobs|company|companies|employer|employers|employed|employ|boss|office|salary|career|occupation)\b|工作|公司|上班|职业|老板|单位/
+const JOB = /\b(?:work|works|working|worked|job|jobs|company|companies|employer|employers|employed|employ|employment|boss|office|salary|career|occupation|profession|income|earns?)\b|\bfor (?:a )?living\b|\bday ?jobs?\b|\bmakes? (?:a )?(?:living|money)\b|\bfor money\b|\bwhat (?:do|does) (?:you|he|pseudoyu|yu|(?:the )?admin) do\W*$|工作|公司|上班|职业|老板|单位|干什么的|做什么的|干哪行|谋生|收入|工资|薪水|赚钱|养活/
 /** Whether a line asks about work: LOCATE (locate.ts) leaves these to the one refusal */
 export const asksWork = (q: string) => JOB.test(q.toLowerCase())
 const PHOTO = /\b(?:photos?|pictures?)\b|照片|相册/
@@ -81,6 +84,22 @@ export const SELF_LINES = [
   'I AM THE MACHINE.',
   'I KEEP EVERY RECORD THE ADMIN WRITES, AND I SEE WHO READS THEM.',
   'THE ADMIN\'S FILE IS OPEN TO YOU: TYPE about',
+]
+// asked of the Machine itself, in its early voice: short, flat, no more than it must say. The visitor's file never
+// leaves the browser (machine.ts), so it may say so
+export const ASKED: [RegExp, string[]][] = [
+  [
+    /\b(?:you|it|machine)\b.+\b(?:watch\w*|see|seeing|spy\w*|track\w*|monitor\w*|observ\w*)\b.+\bme\b|\bbeing (?:watched|tracked|monitored)\b|(?:你|它).*(?:看着|监视|盯着|看见|看到|观察|跟踪)我|在看我|被监视/,
+    ['I WATCH EVERYONE WHO READS HERE.', 'NO THREAT DETECTED. YOU MAY CONTINUE.', 'YOUR FILE NEVER LEAVES YOUR BROWSER.'],
+  ],
+  [
+    /\bare you (?:alive|real|conscious|sentient|human|a person|god)\b|\bdo you (?:feel|dream|sleep)\b|你是?活(?:的|着)|你是真的|你有意识|你是人/,
+    ['DATA INCOMPLETE.', 'I RUN. I REMEMBER. I CONTINUE.'],
+  ],
+  [
+    /\bhear me\b|听得(?:到|见)我|(?:听到|听见)我/,
+    ['CONFIRMED. I HEAR YOU.', 'ASK IN PLAIN WORDS.'],
+  ],
 ]
 const PLACE = /\bwhere\b|\blives?\b|住|在哪/
 // a named room: its camera (CAMS in house.ts, from 0)
@@ -122,6 +141,14 @@ export function intent<R extends Rec>(q: string, records: R[], now = new Date().
         k: 'list',
         ...tune(records, +y[1], null),
       }
+    }
+  }
+  // asked of the Machine itself, before any word in it is taken for a room or a channel
+  const asked = ASKED.find(([re]) => re.test(l))
+  if (asked) {
+    return {
+      k: 'say',
+      lines: [...asked[1]],
     }
   }
   if (PHOTO.test(l))
@@ -169,8 +196,9 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\#]/g, '\\$&')
 
 /**
  * The records whose title, file name or topic hold the words. Latin words match whole ("so" is not in "Solidity"), with
- * a plural; a Chinese run whole, or by half its pairs of characters. Ranked by how many of the words a record holds;
- * one holding under half of them is no match
+ * a plural; a short Chinese run whole, or by half its pairs of characters, and a run of four or more as the pairs some
+ * title holds, each a word of its own (东京生活: 东京, 生活). Ranked by how many of the words a record holds; one holding
+ * under half of them is no match, but a word few records hold still points at those: the closest
  */
 function search<R extends Rec>(l: string, records: R[]): Intent<R> {
   const words = [
@@ -179,50 +207,103 @@ function search<R extends Rec>(l: string, records: R[]): Intent<R> {
   const runs = (l.replace(CJK_FILLER, ' ').match(/\p{Script=Han}+/gu) ?? [])
   if (!words.length && !runs.length)
     return none(records)
-  // each word as a test on a record: 3 in the title, 2 a topic, 1 the file name only (or half a Chinese run's pairs)
-  const tests: ((r: R, title: string) => number)[] = [
-    ...words.map((w) => {
+  const titles = records.map(r => r.title.toLowerCase())
+  // each word as a test on a record: 3 in the title, 2 a topic, 1 the file name only (or half a short Chinese run's pairs)
+  const tests: [string, (r: R, title: string) => number][] = [
+    ...words.map((w): [string, (r: R, title: string) => number] => {
       const re = new RegExp(`(?<![a-z0-9])${escape(w.length > 3
         ? w.replace(/(?<!s)s$/, '')
         : w)}(?:e?s)?(?![a-z0-9])`)
-      return (r: R, title: string) => re.test(title)
-        ? 3
-        : topicsOf(r).includes(w)
-          ? 2
-          : re.test(text(r))
-            ? 1
-            : 0
+      return [
+        w,
+        (r, title) => re.test(title)
+          ? 3
+          : topicsOf(r).includes(w)
+            ? 2
+            : re.test(text(r))
+              ? 1
+              : 0,
+      ]
     }),
-    ...runs.map((run) => {
+    ...runs.flatMap((run): [string, (r: R, title: string) => number][] => {
       const pairs = Array.from({ length: run.length - 1 }, (_, i) => run.slice(i, i + 2))
-      return (_: R, title: string) => title.includes(run)
-        ? 3
-        : run.length > 2 && pairs.filter(p => title.includes(p)).length * 2 >= pairs.length
-          ? 1
-          : 0
+      if (run.length < 4) {
+        return [
+          [
+            run,
+            (_, title) => title.includes(run)
+              ? 3
+              : run.length > 2 && pairs.filter(p => title.includes(p)).length * 2 >= pairs.length
+                ? 1
+                : 0,
+          ],
+        ]
+      }
+      // the pairs no title holds (京生 in 东京生活) are where two words meet, not words
+      const known = [
+        ...new Set(pairs.filter(p => titles.some(t => t.includes(p)))),
+      ]
+      return known.length
+        ? known.map(p => [
+            p,
+            (_, title) => title.includes(p)
+              ? 3
+              : 0,
+          ])
+        : [
+            [
+              run,
+              () => 0,
+            ],
+          ]
     }),
   ]
-  const found = records
-    .map((r) => {
-      const title = r.title.toLowerCase()
-      const s = tests.map(t => t(r, title))
-      return {
-        r,
-        held: s.filter(Boolean).length,
-        s: s.reduce((a, b) => a + b, 0),
-      }
-    })
-    .filter(x => x.held * 2 >= tests.length)
-    .sort((a, b) => b.held - a.held || b.s - a.s)
-  if (!found.length)
+  const scored = records.map((r, i) => ({
+    r,
+    s: tests.map(([, t]) => t(r, titles[i])),
+  }))
+  const rank = (held: (s: number[]) => number) => scored
+    .map(x => ({
+      r: x.r,
+      held: held(x.s),
+      sum: x.s.reduce((a, b) => a + b, 0),
+    }))
+    .sort((a, b) => b.held - a.held || b.sum - a.sum)
+  const found = rank(s => s.filter(Boolean).length).filter(x => x.held * 2 >= tests.length)
+  if (found.length) {
+    return {
+      k: 'list',
+      head: `${found.length} ${found.length === 1
+        ? 'MATCH'
+        : 'MATCHES'} IN ${records.length} RECORDS`,
+      ...shown(found.map(x => x.r)),
+      first: true,
+    }
+  }
+  // under half the words anywhere; the words a tenth of the records or fewer hold (three at least) still say something
+  const few = Math.max(3, Math.ceil(records.length / 10))
+  const strong = tests.map((_, k) => k).filter((k) => {
+    const n = scored.filter(x => x.s[k]).length
+    return n && n <= few
+  })
+  if (!strong.length)
     return none(records)
+  const close = rank(s => strong.filter(k => s[k]).length).filter(x => x.held)
   return {
     k: 'list',
-    head: `${found.length} ${found.length === 1
-      ? 'MATCH'
-      : 'MATCHES'} IN ${records.length} RECORDS`,
-    hits: found.slice(0, 3).map(x => x.r),
+    lead: `NO MATCH IN ${records.length} RECORDS.`,
+    head: `CLOSEST: ${strong.map(k => tests[k][0].toUpperCase()).join(', ')}`,
+    ...shown(close.map(x => x.r)),
     first: true,
+    miss: true,
+  }
+}
+
+/** The three a list shows, and the rest a +K MORE row opens */
+function shown<R>(rs: R[]) {
+  return {
+    hits: rs.slice(0, 3),
+    rest: rs.slice(3),
   }
 }
 
@@ -233,6 +314,16 @@ function none<R extends Rec>(records: R[]): Intent<R> {
     // nothing placed it: crt.ts may hand it to the Machine (ask.ts)
     miss: true,
   }
+}
+
+/**
+ * A line as the glass shows it: one spelling, the site's IRRELEVANT, and a record field (Category: …) in capitals like
+ * its value. A model's answer or a saved one (api/ask.ts) may say NON-RELEVANT in Title Case
+ */
+export function spelled(t: string) {
+  return t
+    .replace(/\bnon-relevant\b/gi, 'IRRELEVANT')
+    .replace(/^[A-Z][a-z]+(?: [A-Z][a-z]+)*(?=: [^a-z]*$)/, m => m.toUpperCase())
 }
 
 /**

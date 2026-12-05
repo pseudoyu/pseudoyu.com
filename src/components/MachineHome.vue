@@ -161,7 +161,7 @@ const stats = analysis(records)
               <HouseBlueprint />
             </div>
             <RouterLink class="plate" to="/house" data-lock="/house">
-              House <i>click a room</i>
+              House <i><span class="fine">click</span><span class="tap">tap</span> a room</i>
             </RouterLink>
             <span class="an mv-only">6 cameras · walks on request</span>
           </div>
@@ -170,7 +170,7 @@ const stats = analysis(records)
               <PhotoPrints />
             </div>
             <RouterLink class="plate" to="/photos" data-lock="/photos">
-              Photos <i>{{ photos.length }} · click to shuffle</i>
+              Photos <i>{{ photos.length }} · <span class="fine">click</span><span class="tap">tap</span> to shuffle</i>
             </RouterLink>
             <span class="an mv-only">{{ photos.length }} prints · shot by admin</span>
           </div>
@@ -276,6 +276,29 @@ const stats = analysis(records)
 }
 .hero h1 .said {
   text-decoration: underline 2px var(--edge-lo);
+}
+/* a finger taps: the plates say so on a touch screen, by CSS so the page the server rendered is the same */
+.plate .tap {
+  display: none;
+}
+@media (pointer: coarse) {
+  .plate .tap {
+    display: inline;
+  }
+  .plate .fine {
+    display: none;
+  }
+}
+/* a finger's height: on a phone a fact's line is 32px, so the button reaches 6px past it each way, over the margins */
+@media (pointer: coarse) {
+  .hero h1 button.u {
+    position: relative;
+  }
+  .hero h1 button.u::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
 }
 /* the word it takes back: a line drawn through it, left to right, then the word steps back */
 .hero h1 .x {
@@ -586,9 +609,22 @@ html.mv .nmv {
     min-height: 5lh;
   }
 }
-@media (max-width: 1100px) {
-  .hero > .obj {
-    max-width: 720px;
+/* 921 to 1100: still beside it, in two parts to three, so the set is up on the first screen with no empty column
+   beside it (its panel fits from 480px; it is as tall at any width, so its box holds it). Under that the set takes the
+   full width under the sentence */
+@media (min-width: 921px) and (max-width: 1100px) {
+  .hero {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 32px;
+  }
+  /* measured as above: four lines, five where the column is narrowest */
+  .hero h1 {
+    min-height: 4lh;
+  }
+}
+@media (min-width: 921px) and (width < 945px) {
+  .hero h1 {
+    min-height: 5lh;
   }
 }
 @media (max-width: 960px) {

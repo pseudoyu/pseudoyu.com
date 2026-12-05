@@ -7,6 +7,29 @@
 - 画板：`.artideck/artifacts/artboard/machine-blog/`（本地，不进 git），第 3 轮的 `pages/r3/mid.html` 和 `crt.html` 是本文的视觉依据，样式在 `pages/r3/r3.css`，行为在 `pages/r3/r3.js`。
 - 设计系统：`~/Developer/pseudoyu/poi-theme`（poi.pseudoyu.com）的 `DESIGN.md`、`themes/css/tokens.css`、`themes/css/poi.css`。
 
+## 2026-12-06 实现后的更新（和下文冲突时以这里为准）
+
+Yu 12-05 到 12-06 陆续加的要求，以及 4 轮「改、独立复核打分、再改」之后定下来的样子。
+
+- **剧集致敬**：剧里的名字（the Machine、Samaritan、Admin、asset、relevance、Bear 等）、一句以内的台词和它的决策方式可以用，界面尽量还原剧里 Machine 的 HUD 语言（四角框、标签、监控画面叠层、编号）。剧里的原始素材（截图、片段、音频、标志）不进仓库：`src/logics/show-manifest.json` 是留给它们的位置，空着时页脚不出现素材致谢。
+- **隐私**：永远不出现当前在职的公司和职位，工作经历只写到上一份；位置只到城市（Asakusa, Tokyo）。屏蔽词放在 Vercel 环境变量 `MACHINE_BLOCK`，不进仓库。Yu 的实时状态可以出现：在跑的 agent 数量和种类、在听的歌、设备在线，来自 heyanpo.com，晚 5 分钟，只给数量不给内容。
+- **外观**：窗口四周是浅草的天空，跟东京时间走（日出、黄昏、夜里），状态栏和书桌上的天空条可以手动切 LIVE / DAY / NIGHT，替代原来的 Paper / Screen。字体有按字宽对齐的本地替身，换字体不挪动任何东西。
+- **导航和合并**：状态栏 5 项 Blog · Daily · Photos · Projects · About。`/podcasts` 并进 `/talks`，`/sponsors-list` 并进 `/friends#backers`，都是 301。文章 URL 一个没变，新增路由仍然只有 `/house`。
+- **首页**：读数句是「pseudoyu, in Asakusa, Tokyo, is shipping ~~boring~~ projects.」，划掉的词是它自我纠正；实时状态到了以后加入「running ~~one~~ 6 agents」「keeping ~~a few~~ 111 songs」这类句子。旁边是城市轨迹 SUQ → HGH → HKG → BJS → TYO。
+- **CRT**：放大的整机（1440 宽时玻璃约 640px），YEAR、TOPIC 两个旋钮，频道 1 TERM、2 DAILY、3 CAMS、4 ASSETS，SIMULATE、FULL、PWR。用大白话提问，回答分几层：
+  1. 本地意图（命令、跳转、频道）立刻回；
+  2. LOCATE：问到一个对象（比如「捏捏在哪」），从本地实体索引找出它出现过的照片、次数、第一次和最后一次，配监控框；
+  3. 服务端 Gemini（flash 为主，「为什么、比较、变化」这类深问题自动用 Gemini 4 Neon，`simulate` / `深度` 用 Neon 的高思考档），引用记录 `[R-n]` 和照片 `[IMG id]`，超时退回下一层；
+  4. AI 不可用时用本地检索：整词匹配、按覆盖率排序，匹配不够就回 NO MATCH。
+     启动时的三条推荐问题用预存的回答，不调模型。问工作和雇主只拒绝一次。Machine 称 Yu 为 ADMIN，不用 he / she。
+- **记忆索引**：全部文章和图片做了 embedding（gemini-embedding-2，256 维 int8）加 BM25（中文按字对），RRF 融合；图片有模型写的说明和人物框。索引只在服务端（`api/_data/index/`），构建时检查它没有漏进前端。
+- **服务端问答**：`/api/ask`，key 只在 Vercel 环境变量里。每个 IP 10 分钟 8 次、全站每天 600 次，同一个问题 10 分钟内走缓存，日志只记数量。
+- **书桌**：three.js 场景，7 个物件（电话、记录磁带、户型图、小主机、小票机、照片、台灯），静止时不画帧。WebGL 不可用时退回 DOM 版的物件。
+- **监视区**：Admin 在不在、屏幕开没开、Assets（agent 数量和种类）、三台机器在线、在听的歌和歌单、浅草的天气和节气。
+- **探索**：42 个异常（彩蛋），每个都记进访客档案，页脚有计数。
+- **黄色的例外**：剧里 Machine 用黄框标 Admin 和 assets，所以监视区的 ADMIN 框、M 视角的 CLASS ADMIN 和 CRT 4 频道的 ASSET 标签静止时也是黄的。只有这几个身份框例外，其余仍然只在焦点上用黄。
+- **底线**：首页和文章页 CLS 为 0；文字不小于 10px；触屏点击区域 44px；首页首屏脚本不超过 107 KB gzip。
+
 ## 为什么
 
 原站是 antfu.me 的 fork，看不出是谁的站。Yu 的面板、portfolio、poi-theme 已经是一套 POI 语言，博客要说同一种话。整站藏青辉光读长文太累，也和 poi 主题站不协调；纸白读起来舒服，辉光收进一台 CRT 里反而更有意思。
@@ -27,7 +50,7 @@
 
 ## 绝对不要（anti-goals）
 
-- 不用剧名、标志、剧照和剧里的字体；新写的文案不冒充剧里原话。
+- 不放剧照、片段、音频、标志和剧里的字体（剧名、角色名和一句以内的台词可以用，见上面的更新）；新写的文案不冒充剧里原话。
 - 访客编号和阅读记录不上传，只存在浏览器 localStorage。
 - 红色只给威胁：Samaritan 和 CRT 监控频道的 REC。
 - 动效不挡阅读：「减少动效」时全部关掉。
@@ -64,7 +87,7 @@
 
 ### 状态栏（每页都有，28px，黑底）
 
-从左到右：标识 `▣ PSEUDOYU`（黄，回首页）；分区 Blog、Daily、Projects、Talks、Media、Photos、Chat、House；通知格（线路 4 在响、记忆清除、Samaritan 之后那句）；文章页的 `READ 42%`；`VISITOR 4471 · IRRELEVANT`；`⌘K >#`；`Paper / Screen` 切换（背后仍是 `isDark`）。窄于 1100px 时分区收起，只留标识、⌘K 和切换；手机上的分区入口是首页的 `ls` 按钮行和 `>#` 按钮打开的命令面板。
+从左到右：标识 `▣ PSEUDOYU`（黄，回首页）；分区 Blog、Daily、Photos、Projects、About；通知格（线路 4 在响、记忆清除、Samaritan 之后那句）；文章页的 `READ 42%`；`VISITOR 4471 · IRRELEVANT`；`⌘K >#`；`Paper / Screen` 切换（背后仍是 `isDark`）。窄于 1100px 时分区收起，只留标识、⌘K 和切换；手机上的分区入口是首页的 `ls` 按钮行和 `>#` 按钮打开的命令面板。
 
 ### 窗口
 
@@ -72,7 +95,7 @@
 
 ### 首页 `/`
 
-1. **读数句**：「pseudoyu is building AI agents in Hangzhou.」下划线的词点一下换下一个事实，悬停显示来源。下面是读数行：最近一条 Daily 和最近一篇文章，再下面一行快捷键提示。
+1. **读数句**：「pseudoyu, in Asakusa, Tokyo, is shipping ~~boring~~ projects.」（不写在职的事和公司所在城市）下划线的词点一下换下一个事实，悬停显示来源。下面是读数行：最近一条 Daily 和最近一篇文章，再下面一行快捷键提示。
 2. **CRT**（右边）：米色外壳、深色边框、弧面藏青玻璃。
    - 亮度旋钮和行同步旋钮：拖、滚轮或方向键。行同步拧偏了画面会滚。
    - 4 个频道：1 终端；2 截获的 Daily（从 `/api/daily` 取）；3 房间监控（heyanpo 的画面，灰度加藏青，框出亮着的工作间，「ADMIN: NOT DETECTED」）；4 雪花屏，雪花里闪那句台词。

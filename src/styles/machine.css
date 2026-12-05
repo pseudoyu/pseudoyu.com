@@ -1629,9 +1629,9 @@ img.acq {
   html {
     scroll-padding-top: 56px;
   }
-  /* phones: a strip of sky over the window tells the time, and the skyline closes the page under it */
+  /* phones: the window meets the bar (the theme's margin 0), and the skyline closes the page under it */
   .win {
-    margin: 10px 0 96px;
+    margin: 0 0 96px;
     max-width: none;
     border-width: 1px 0;
     box-shadow: none;

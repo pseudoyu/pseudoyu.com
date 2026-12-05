@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { DailyPost } from '../../api/daily/_shared'
 import { useHead } from '@unhead/vue'
-import { isDark } from '~/logics'
 import { jst } from '~/logics/jst'
 import { CHANNEL } from '../../api/daily/_shared'
 
@@ -26,26 +25,9 @@ const sent = computed(() => {
     : ''
 })
 
-// Telegram's discussion widget replaces this script with the comments iframe; rebuilt on theme change
-const comments = ref<HTMLElement>()
-watch([data, comments, isDark], () => {
-  if (!data.value || !comments.value)
-    return
-  const script = document.createElement('script')
-  script.async = true
-  script.src = 'https://telegram.org/js/telegram-widget.js?22'
-  script.dataset.telegramDiscussion = `${CHANNEL}/${data.value.id}`
-  script.dataset.commentsLimit = '50'
-  script.dataset.colorful = '1'
-  if (isDark.value)
-    script.dataset.dark = '1'
-  comments.value.replaceChildren(script)
-})
-
+// named by its number, as the head of the page is
 useHead({
-  title: () => data.value?.title
-    ? `${data.value.title} - Daily - pseudoyu`
-    : 'Daily - pseudoyu',
+  title: () => `Intercept #${route.params.id} - pseudoyu`,
 })
 </script>
 
@@ -85,10 +67,10 @@ useHead({
           All of daily
         </RouterLink>
       </p>
-      <div class="group comments">
-        <h3>Comments · Telegram</h3>
-        <div ref="comments" />
-      </div>
+      <!-- the comments live under the post on Telegram; its widget is an iframe in Telegram's own blue, so a link instead -->
+      <p class="comments">
+        <a class="a" :href="`https://t.me/${CHANNEL}/${data.id}?comment=1`" target="_blank" rel="noopener">Comments on Telegram</a>
+      </p>
     </template>
   </section>
 </template>
@@ -108,8 +90,12 @@ useHead({
   gap: 8px;
 }
 .comments {
-  margin-top: 36px;
-  max-width: 704px;
-  padding-top: 24px;
+  margin-top: 20px;
+}
+@media (pointer: coarse) {
+  .comments .a {
+    display: inline-block;
+    padding: 12px 0;
+  }
 }
 </style>

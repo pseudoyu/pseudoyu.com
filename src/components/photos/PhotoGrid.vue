@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import raw from '../../../photos/data'
 import { galleryView } from '../../logics'
+import { framed } from '../../logics/boxes'
 
 const props = defineProps<{
   limit?: number
@@ -16,13 +17,34 @@ const photos = computed(() => {
 function setView(v: 'cover' | 'contain') {
   galleryView.value = v
 }
+// each print's own shape, once it has loaded: its boxes are placed on the whole image, so a cropped frame moves them
+const ratio = reactive<Record<string, number>>({})
+function measure(e: Event, name: string) {
+  const img = e.target as HTMLImageElement
+  if (img.naturalHeight)
+    ratio[name] = img.naturalWidth / img.naturalHeight
+}
+// a print already loaded before the page came alive fired its load unheard
+const root = ref<HTMLElement>()
+onMounted(() => root.value?.querySelectorAll<HTMLImageElement>('img[data-name]').forEach((img) => {
+  if (img.complete && img.naturalHeight)
+    ratio[img.dataset.name!] = img.naturalWidth / img.naturalHeight
+}))
+function boxesOf(photo: typeof raw[number]) {
+  const r = ratio[photo.name]
+  return r
+    ? framed(photo.boxes, r, galleryView.value === 'cover'
+        ? 1
+        : r)
+    : []
+}
 function label(name: string) {
   return name.replace(/\.[^.]+$/, '')
 }
 </script>
 
 <template>
-  <section class="sect">
+  <section ref="root" class="sect">
     <SectHead v-if="!limit" :no="1" title="Prints" glyph="photos" :status="`${photos.length} prints`" />
     <div class="head" :class="{ solo: !limit }">
       <span v-if="limit" class="lbl">{{ photos.length }} prints</span>
@@ -38,11 +60,17 @@ function label(name: string) {
             :src="photo.url"
             :alt="photo.text || photo.name"
             :data-photo-index="idx"
+            :data-name="photo.name"
             loading="lazy"
             :class="galleryView === 'cover' ? 'crop' : 'whole'"
+            @load="measure($event, photo.name)"
           >
-          <!-- in its view (M) each print is acquired: a box inside the frame, numbered in the order they hang -->
-          <span class="bx mv-only" aria-hidden="true"><b>PRINT {{ String(idx + 1).padStart(3, '0') }}</b></span>
+          <!-- in its view (M) the Machine boxes who it sees in each print, hand-placed, an asset in yellow; a label near the
+               top goes inside, one on the right hangs from the box's right edge -->
+          <span
+            v-for="(b, k) in boxesOf(photo)" :key="k" class="bx mv-only" :class="{ y: b.label?.startsWith('ASSET'), in: b.in || b.y < 6, r: b.x > 55 }" aria-hidden="true"
+            :style="{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }"
+          ><b>{{ b.label ?? 'IRRELEVANT' }}</b></span>
         </span>
         <figcaption class="lbl">
           {{ label(photo.name) }}
@@ -77,8 +105,13 @@ figure {
   position: relative;
   display: block;
 }
-.shot .bx {
-  inset: 10%;
+.shot .bx.in b {
+  bottom: auto;
+  top: -1px;
+}
+.shot .bx.r b {
+  left: auto;
+  right: -1px;
 }
 img {
   display: block;

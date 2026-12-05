@@ -4,7 +4,8 @@ import { corners, jstDay, reducedMotion } from '~/logics/machine'
 
 // Where pseudoyu has lived, city level only: the stops on one dotted line in the order lived, a small landmark over
 // each, a pointer travelling it, the last stop (now) in the theme's corner marks. After Yu's portfolio
-// (yu-portfolio components/trace-map.tsx). Decorative: the sentence beside it says the city in words
+// (yu-portfolio components/trace-map.tsx). Decorative: the sentence beside it says the city in words, so it takes no
+// keyboard focus of its own
 const W = 400
 const H = 96
 const STOPS = [
@@ -156,19 +157,29 @@ svg :deep(*) {
   fill: var(--color-text);
   stroke: none;
 }
-/* the one thing in focus: the theme's yellow corners with their dark key */
+/* the corners hold the last stop in ink; they take the theme's yellow, with its dark key, only while the trace is the
+   one thing pointed at */
 .lock,
 .lock-o {
   stroke-linecap: square;
   stroke-linejoin: miter;
+  transition: stroke 120ms;
 }
 .lock-o {
-  stroke: var(--mark-key);
+  stroke: transparent;
   stroke-width: 3.5;
 }
 .lock {
-  stroke: var(--mark);
+  stroke: var(--color-text);
   stroke-width: 1.5;
+}
+@media (hover: hover) {
+  .trace:hover .lock-o {
+    stroke: var(--mark-key);
+  }
+  .trace:hover .lock {
+    stroke: var(--mark);
+  }
 }
 .fix {
   position: absolute;

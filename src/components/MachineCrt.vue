@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import type { TermLine } from '~/logics/crt'
 import { blockOf, createTerminal } from '~/logics/crt'
 import { bootLines, isPhrase, openLines } from '~/logics/crt-extras'
-import { topTopics, yearsOf } from '~/logics/crt-intent'
+import { spelled, topTopics, yearsOf } from '~/logics/crt-intent'
 import { morse } from '~/logics/eggs'
 import { complete, isFound } from '~/logics/finds'
 import { CAMS } from '~/logics/house'
+import { openAt } from '~/logics/locate'
 import { crtFocus, crtRun, dailyText, jst, machineRecords, onCrt, reducedMotion, terminalOpen, useDaily, useVisitor } from '~/logics/machine'
 import { firstBoot } from '~/logics/show'
 
@@ -122,7 +124,37 @@ function toEnd() {
     cut.value = s.scrollTop > 0
   })
 }
-watch([lines, cmd, picks], () => stuck && toEnd(), { deep: true, flush: 'post' })
+// a LOCATE answer taller than the glass opens on its question and subject line, the frames under them, once; the rows
+// below are a scroll away (openAt). Anything asked after it follows the foot again
+let opened: TermLine | null = null
+function follow() {
+  const ls = lines.value
+  if (ls.at(-1)?.p)
+    stuck = true
+  const at = openAt(ls)
+  const s = scroller.value
+  if (!stuck || !s)
+    return
+  if (at < 0 || ls[at] === opened)
+    return toEnd()
+  const heads = s.querySelectorAll<HTMLElement>('.ln.locus')
+  const head = heads[heads.length - 1]
+  const el = ls[at].p
+    ? head?.previousElementSibling as HTMLElement | null
+    : head
+  if (!el)
+    return toEnd()
+  opened = ls[at]
+  if (el.offsetTop < s.scrollHeight - s.clientHeight) {
+    stuck = false
+    s.scrollTop = el.offsetTop
+    cut.value = s.scrollTop > 0
+  }
+  else {
+    toEnd()
+  }
+}
+watch([lines, cmd, picks], follow, { deep: true, flush: 'post' })
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Tab' && !cmd.value && !e.shiftKey) {
     e.preventDefault()
@@ -662,10 +694,13 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
                     <RouterLink v-if="l.to" :to="l.to" class="ln hit" @click.stop>
                       {{ l.t }}
                     </RouterLink>
+                    <button v-else-if="l.more" class="ln hit unshown" @click.stop="term.more(l)">
+                      {{ l.t }}
+                    </button>
                     <LocateStrip v-else-if="l.strip" :frames="l.strip" :name="l.t" />
                     <component :is="blockOf(l.block.kind)" v-else-if="l.block && blockOf(l.block.kind)" :data="l.block.data" />
-                    <div v-else class="ln" :class="l.c">
-                      <span v-if="l.p" class="p">&gt;# </span>{{ l.t }}<span v-if="l.bar" class="d">  {{ l.bar }}</span>
+                    <div v-else class="ln" :class="[l.c, { locus: l.head }]">
+                      <span v-if="l.p" class="p">&gt;# </span>{{ l.p ? l.t : spelled(l.t) }}<span v-if="l.bar" class="d">  {{ l.bar }}</span>
                     </div>
                   </template>
                 </div>
@@ -1462,6 +1497,18 @@ html.sam .glass {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* +K MORE: a row that shows the rest of a list where it stands */
+.unshown {
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  color: var(--color-term-dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 .hit:hover,
 .hit:focus-visible,

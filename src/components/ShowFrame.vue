@@ -181,7 +181,6 @@ const px = BEAR.flatMap((row, y) => [...row].flatMap((c, x) => c === '.'
   left: auto;
   width: 38%;
   pointer-events: none;
-  opacity: 0.2;
   color: var(--color-text);
 }
 @media (max-width: 720px) {
@@ -204,10 +203,12 @@ const px = BEAR.flatMap((row, y) => [...row].flatMap((c, x) => c === '.'
   aspect-ratio: 3.2;
   margin: auto;
 }
+/* the drawing is faint; its labels are type, in the muted ink, so they still read (4.5:1 and up in both looks) */
 .irrelevant svg {
   display: block;
   width: 100%;
   height: 100%;
+  opacity: 0.2;
 }
 .irrelevant path {
   fill: none;
@@ -227,19 +228,21 @@ const px = BEAR.flatMap((row, y) => [...row].flatMap((c, x) => c === '.'
   position: absolute;
   font: 600 10px/14px var(--font-mono);
   white-space: nowrap;
+  color: var(--color-text-muted);
 }
 .irrelevant .hud {
   left: 1.9%;
   top: 2%;
 }
-/* under the left one's box, centred on it (x 250, y 156 of the drawing) */
+/* under the left one's box, centred on it (x 250, y 156 of the drawing): a line label, so the number's solid tag
+   stays the page's one */
 .irrelevant .tag {
   left: 39.06%;
   top: 78%;
   padding: 0 4px;
   transform: translateX(-50%);
-  background: var(--color-text);
-  color: var(--color-bg);
+  border: 1px solid var(--color-text-muted);
+  background: var(--color-bg);
 }
 
 /* Samaritan takes the screen: white, black type, a bar filling */

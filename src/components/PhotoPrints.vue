@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { framed } from '~/logics/boxes'
 import { reducedMotion } from '~/logics/machine'
 import photos from '../../photos/data'
 
@@ -8,25 +9,13 @@ const POS = [
   [66, 0, 3.5],
   [32, 46, -1.5],
 ] as const
-// who the Machine sees in them, hand-placed in % of the frame; shown only in its view (M)
-const BOXES: Record<string, { x: number, y: number, w: number, h: number }[]> = {
-  DSCF1823: [
-    { x: 32, y: 40, w: 17, h: 52 },
-    { x: 17, y: 66, w: 10, h: 29 },
-  ],
-  DSCF1822: [
-    { x: 41, y: 14, w: 19, h: 76 },
-    { x: 15, y: 52, w: 13, h: 32 },
-  ],
-  DSCF1704: [
-    { x: 29, y: 20, w: 25, h: 76 },
-  ],
-  DSCF1655: [
-    { x: 45, y: 44, w: 10, h: 46 },
-    { x: 78, y: 20, w: 21, h: 76 },
-  ],
-}
-const prints = ref(photos.slice(0, 3).map((p, i) => ({ ...p, z: i + 1, raw: true })))
+// who the Machine sees in them, shown only in its view (M): the boxes placed on /photos, in a 3:2 frame (the camera's own)
+const prints = ref(photos.slice(0, 3).map((p, i) => ({
+  ...p,
+  seen: framed(p.boxes, 1.5),
+  z: i + 1,
+  raw: true,
+})))
 
 onMounted(() => {
   prints.value.forEach((p, i) => setTimeout(() => p.raw = false, reducedMotion()
@@ -51,9 +40,9 @@ function under(i: number) {
       <span class="frame">
         <img :src="p.url" :alt="p.text || p.name" loading="lazy" class="no-preview">
         <span
-          v-for="(b, k) in BOXES[p.name] || []" :key="k" class="bx mv-only"
+          v-for="(b, k) in p.seen" :key="k" class="bx mv-only" :class="{ y: b.label?.startsWith('ASSET') }"
           :style="{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }"
-        ><b>IRRELEVANT</b></span>
+        ><b>{{ b.label ?? 'IRRELEVANT' }}</b></span>
       </span>
       <span class="cap">{{ p.name.toUpperCase() }}</span>
     </button>
@@ -86,8 +75,8 @@ function under(i: number) {
 .frame .bx b {
   bottom: auto;
   top: 100%;
-  font-size: 8px;
-  line-height: 11px;
+  font-size: 10px;
+  line-height: 13px;
 }
 .print img {
   display: block;

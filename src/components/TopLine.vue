@@ -10,8 +10,21 @@ defineProps<{ read?: number }>()
 const route = useRoute()
 const { no, cls } = useVisitor()
 
+// a section is current on its own pages and on the pages it holds: Blog has notes, talks and every article; About its
+// hub (media, friends, house, chat)
+const UNDER: Record<string, RegExp> = {
+  '/posts': /^\/(?:zh|notes|talks)(?:\/|$)/,
+  '/about': /^\/(?:media|friends|house|chat)(?:\/|$)/,
+}
 function on(to: string) {
-  return route.path === to || route.path.startsWith(`${to}/`) || (to === '/posts' && /^\/(?:zh|notes)\//.test(route.path))
+  return route.path === to || route.path.startsWith(`${to}/`) || !!UNDER[to]?.test(route.path)
+}
+function current(to: string) {
+  return route.path === to
+    ? 'page'
+    : on(to)
+      ? 'true'
+      : undefined
 }
 
 function openPalette() {
@@ -43,7 +56,7 @@ const FindNotice = later(() => import('./FindNotice.vue'))
       <span v-else>PSEUDOYU</span>
     </RouterLink>
     <nav class="navs" aria-label="Sections">
-      <RouterLink v-for="[name, to] in SECTIONS" :key="to" :to="to" class="nav" :class="{ on: on(to) }">
+      <RouterLink v-for="[name, to] in SECTIONS" :key="to" :to="to" class="nav" :class="{ on: on(to) }" :aria-current="current(to)">
         {{ name }}
       </RouterLink>
     </nav>
@@ -84,7 +97,7 @@ const FindNotice = later(() => import('./FindNotice.vue'))
     <details ref="menu" class="menu">
       <summary>Menu</summary>
       <nav class="menu-items" aria-label="Sections">
-        <RouterLink v-for="[name, to] in SECTIONS" :key="to" :to="to" class="nav" :class="{ on: on(to) }">
+        <RouterLink v-for="[name, to] in SECTIONS" :key="to" :to="to" class="nav" :class="{ on: on(to) }" :aria-current="current(to)">
           <img class="ico" :src="iconFor(to)" alt="" width="16" height="16">{{ name }}
         </RouterLink>
       </nav>
@@ -172,6 +185,13 @@ a.nl:hover {
 }
 /* uptime: only where the strip has room to spare; tabular, so the count never moves the cells beside it */
 .bar .cell.up b {
+  font-variant-numeric: tabular-nums;
+}
+/* read: the width of 100% from 0% on, so the number grows inside its box and nothing beside it moves */
+.bar .cell.read b {
+  display: inline-block;
+  min-width: calc(4 * (1ch + 0.06em));
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 /* the admin's cell is in its own chunk: when the script draws the page anew over the prerendered one (it is not

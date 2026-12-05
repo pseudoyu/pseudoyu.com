@@ -69,10 +69,13 @@ function toTerminal() {
   })
   crt?.querySelector('input')?.focus({ preventScroll: true })
 }
+// how to start it, said once under the desk: R where there is a keyboard, the phone where there is a finger
+const coarse = ref(false)
 const labels = reactive<Record<string, string>>({})
 const mk = ref<{ id: string, x: number, y: number, w: number, h: number } | null>(null)
+// a finger taps: the room hint says so until the plan names a room of its own
 const mkLabel = computed(() => mk.value
-  ? labels[mk.value.id] || ITEMS[mk.value.id as DeskId].say
+  ? labels[mk.value.id] || ITEMS[mk.value.id as DeskId].say.replace('CLICK', coarse.value ? 'TAP' : 'CLICK')
   : '')
 // the line stays one line inside the picture: from the box's left where there is room, else ending at its right
 const mkLine = computed((): Record<string, string> => {
@@ -191,8 +194,6 @@ function release() {
   }
   peak = 0
 }
-// how to start it, said once under the desk: R where there is a keyboard, the phone where there is a finger
-const coarse = ref(false)
 const inView = ref(false)
 function onKey(e: KeyboardEvent) {
   const t = e.target as Element | null

@@ -36,6 +36,12 @@ const progress = computed(() => {
 
 const imageModel = ref<HTMLImageElement>()
 const imageAlt = ref<string>()
+// what the open image steps through (arrows, or ‹ › in its bar for a finger): the photos in the order they hang, or
+// the figures of the post it is in
+const imageSet = ref<HTMLImageElement[]>([])
+const imageAt = computed(() => imageModel.value
+  ? imageSet.value.indexOf(imageModel.value)
+  : -1)
 
 function setImageModel(img: HTMLImageElement) {
   imageModel.value = img
@@ -47,6 +53,19 @@ function setImageModel(img: HTMLImageElement) {
     if (caption?.textContent)
       imageAlt.value ||= caption.textContent
   }
+}
+function openImage(img: HTMLImageElement) {
+  imageSet.value = img.dataset.photoIndex != null
+    ? Array.from(document.querySelectorAll<HTMLImageElement>('img[data-photo-index]'))
+    : Array.from(img.closest('.prose')?.querySelectorAll<HTMLImageElement>('img') ?? [img])
+        .filter(i => !i.classList.contains('no-preview') && !i.closest('a, button'))
+  setImageModel(img)
+}
+function step(d: number) {
+  const next = imageSet.value[imageAt.value + d]
+  if (next)
+    setImageModel(next)
+  return !!next
 }
 
 useEventListener('click', async (e) => {
@@ -70,33 +89,17 @@ useEventListener('click', async (e) => {
   if (pos.left !== newPos.left || pos.top !== newPos.top)
     return
 
-  setImageModel(first)
+  openImage(first)
 })
 
 onKeyStroke('ArrowRight', (e) => {
-  if (!imageModel.value || imageModel.value.dataset.photoIndex == null)
-    return
-
-  const index = Number.parseInt(imageModel.value.dataset.photoIndex)
-  const nextIndex = index + 1
-  const nextImg = document.querySelector(`img[data-photo-index="${nextIndex}"]`) as HTMLImageElement | null
-  if (nextImg) {
-    setImageModel(nextImg)
+  if (imageModel.value && step(1))
     e.preventDefault()
-  }
 })
 
 onKeyStroke('ArrowLeft', (e) => {
-  if (!imageModel.value || imageModel.value.dataset.photoIndex == null)
-    return
-
-  const index = Number.parseInt(imageModel.value.dataset.photoIndex)
-  const prevIndex = index - 1
-  const prevImg = document.querySelector(`img[data-photo-index="${prevIndex}"]`) as HTMLImageElement | null
-  if (prevImg) {
-    setImageModel(prevImg)
+  if (imageModel.value && step(-1))
     e.preventDefault()
-  }
 })
 
 onKeyStroke('Escape', (e) => {
@@ -129,6 +132,15 @@ onKeyStroke('Escape', (e) => {
       <figure class="win lb">
         <div class="wbar">
           <span class="ell">{{ imageAlt || 'Image' }}</span><span class="grow" />
+          <template v-if="imageSet.length > 1">
+            <button class="x" aria-label="Previous image" :disabled="imageAt <= 0" @click.stop="step(-1)">
+              <span i-carbon-chevron-left />
+            </button>
+            <span class="at">{{ imageAt + 1 }} / {{ imageSet.length }}</span>
+            <button class="x" aria-label="Next image" :disabled="imageAt >= imageSet.length - 1" @click.stop="step(1)">
+              <span i-carbon-chevron-right />
+            </button>
+          </template>
           <button class="x" aria-label="Close">
             <span i-carbon-close />
           </button>
@@ -178,6 +190,17 @@ onKeyStroke('Escape', (e) => {
   color: var(--color-title-dim);
   cursor: pointer;
 }
+.lb .x:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.lb .at {
+  padding: 0 4px;
+  font: 400 11px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-title-dim);
+  white-space: nowrap;
+}
 .lb img {
   display: block;
   max-width: calc(100vw - 50px);
@@ -185,10 +208,8 @@ onKeyStroke('Escape', (e) => {
   object-fit: contain;
   background: var(--desk);
 }
-@media (max-width: 720px) {
-  .viewer {
-    padding: 8px;
-  }
+/* a finger needs 44px, and the window keeps one size from image to image, so ‹ › stay under the finger */
+@media (max-width: 720px), (pointer: coarse) {
   .lb .x {
     width: 44px;
     height: 44px;
@@ -197,8 +218,19 @@ onKeyStroke('Escape', (e) => {
     height: 44px;
   }
   .lb img {
+    width: calc(100vw - 50px);
+    height: calc(100dvh - 96px);
+    max-height: none;
+  }
+}
+@media (max-width: 720px) {
+  .viewer {
+    padding: 8px;
+  }
+  .lb img {
+    width: calc(100vw - 18px);
     max-width: calc(100vw - 18px);
-    max-height: calc(100dvh - 70px);
+    height: calc(100dvh - 70px);
   }
 }
 </style>

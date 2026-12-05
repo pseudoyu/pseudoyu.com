@@ -92,7 +92,8 @@ watch(room, (r) => {
           <HouseBlueprint v-model="room" v-model:at="here" play />
         </div>
         <div class="capline">
-          Click a room · the admin walks there · click the admin to play a turn
+          <!-- a finger taps: the hint says so on a touch screen, by CSS so the page the server rendered is the same -->
+          <span class="fine">Click</span><span class="tap">Tap</span> a room · the admin walks there · <span class="fine">click</span><span class="tap">tap</span> the admin to play a turn
         </div>
       </div>
     </div>
@@ -170,6 +171,17 @@ watch(room, (r) => {
 }
 .capline {
   margin-top: 10px;
+}
+.capline .tap {
+  display: none;
+}
+@media (pointer: coarse) {
+  .capline .tap {
+    display: inline;
+  }
+  .capline .fine {
+    display: none;
+  }
 }
 /* the rooms to send it to: the theme's buttons, the one it is sent to pressed in with the yellow square */
 .go {

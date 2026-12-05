@@ -244,22 +244,28 @@ useEventListener(document, 'contextmenu', (e: Event) => {
     e.preventDefault()
 })
 
-// ---- F10: the layout changes width under a resize ----
+// ---- F10: the layout changes width under a resize: once a visit, only after the visitor has done something here,
+// and only when the width comes to rest past a breakpoint (a drag there and back, or a window the browser sizes as it
+// opens, is not one) ----
 let lastBand = typeof window === 'undefined'
   ? 0
   : band(innerWidth)
-let flashed = false
+let acted = false
+for (const ev of ['pointerdown', 'keydown'] as const)
+  useEventListener(window, ev, () => acted = true, { capture: true, passive: true })
 let resizeT: ReturnType<typeof setTimeout> | undefined
 useEventListener(window, 'resize', () => {
-  const b = band(innerWidth)
-  if (b !== lastBand && !flashed) {
-    flashed = true
+  clearTimeout(resizeT)
+  resizeT = setTimeout(() => {
+    const b = band(innerWidth)
+    const crossed = b !== lastBand
+    lastBand = b
+    if (!crossed || !acted || sessionStorage.getItem('poi-optics'))
+      return
+    sessionStorage.setItem('poi-optics', '1')
     found('recalibrating')
     say('RECALIBRATING OPTICS', 1600)
-  }
-  lastBand = b
-  clearTimeout(resizeT)
-  resizeT = setTimeout(() => flashed = false, 600)
+  }, 400)
 }, { passive: true })
 
 // ---- F4: the network goes, the records stay ----

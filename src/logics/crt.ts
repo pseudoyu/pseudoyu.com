@@ -22,6 +22,10 @@ export interface TermLine {
   block?: { kind: string, data: unknown }
   /** LOCATE's photos, drawn as camera frames (LocateStrip.vue); `t` is the subject's name */
   strip?: Located['photos']
+  /** a LOCATE answer's first line: the glass opens on it, not on the foot (openAt in locate.ts) */
+  head?: boolean
+  /** the records a list did not show: the line is a +K MORE row that shows them */
+  more?: MachineRecord[]
 }
 
 export interface TermHost {
@@ -250,22 +254,38 @@ export function createTerminal(host: TermHost) {
     }
   }
 
-  /** A heading, then each record as a line that opens it */
-  function list(head: string, hits: MachineRecord[]) {
+  const row = (r: MachineRecord): TermLine => ({ t: `${recordNo(r.no)} · ${r.date.slice(0, 10)} · ${r.title}`, to: r.path })
+  const moreRow = (rest: MachineRecord[]): TermLine => ({ t: `+${rest.length} MORE`, c: 'd', more: rest })
+  /** A heading, then each record as a line that opens it; the ones not shown behind a +K MORE row */
+  function list(head: string, hits: MachineRecord[], rest: MachineRecord[] = []) {
     type([head], 'ok')
     enqueue((next) => {
       for (const r of hits)
-        push({ t: `${recordNo(r.no)} · ${r.date.slice(0, 10)} · ${r.title}`, to: r.path })
+        push(row(r))
+      if (rest.length)
+        push(moreRow(rest))
       if (!hits.length)
         push({ t: 'NOTHING ON THIS FREQUENCY.', c: 'd' })
       next()
     })
   }
+  /** A +K MORE row, tapped: in its place the next twenty, and a row for any still left */
+  function more(l: TermLine) {
+    const i = lines.value.indexOf(l)
+    if (i < 0 || !l.more)
+      return
+    const rows = l.more.slice(0, 20).map(row)
+    if (l.more.length > 20)
+      rows.push(moreRow(l.more.slice(20)))
+    lines.value.splice(i, 1, ...rows)
+    if (lines.value.length > 160)
+      lines.value.splice(0, lines.value.length - 160)
+  }
   /** The knobs: a year and a topic, either of them all */
   function tune(year: number | null, topic: string | null) {
     pending = null
     const t = tuned(records, year, topic)
-    list(`TUNED ${t.head}`, t.hits)
+    list(`TUNED ${t.head}`, t.hits, t.rest)
   }
 
   function open(r: MachineRecord) {
@@ -513,6 +533,8 @@ export function createTerminal(host: TermHost) {
           `${l.sightings} SIGHTINGS · FIRST ${l.first ?? '?'} · LAST ${l.last ?? '?'}`,
         ], 'ok')
         enqueue((done) => {
+          // the two lines just typed: the glass opens on the first (MachineCrt.vue)
+          lines.value[lines.value.length - 2].head = true
           if (l.photos.length)
             push({ t: l.entity, strip: l.photos })
           for (const r of l.records)
@@ -530,9 +552,12 @@ export function createTerminal(host: TermHost) {
   /** Plain words (crt-intent.ts): the right channel, page or record, or the records that hold them */
   function plain(s: string, ask = false) {
     const a = intent(s, records)
-    // nothing placed it, and it reads as a question (two words or more, or any CJK): the Machine answers
-    if (a.k === 'say' && a.miss && (ask || /\S\s+\S|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(s))) {
-      machine(s, () => type(a.lines))
+    // nothing placed it (or only the closest records), and it reads as a question (two words or more, or any CJK): the
+    // Machine answers
+    if ((a.k === 'say' || a.k === 'list') && a.miss && (ask || /\S\s+\S|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(s))) {
+      machine(s, () => a.k === 'say'
+        ? type(a.lines)
+        : listed(a.head, a.hits, a.first, a.rest, a.lead))
     }
     else if (a.k === 'random') {
       simulate()
@@ -555,14 +580,16 @@ export function createTerminal(host: TermHost) {
     else if (a.k === 'list' && (tierOf(s).tier !== 'flash' || LOOKS.test(s))) {
       // why, compare, how it changed, what it looks like (api/_lib/tier.ts): the records holding its words are no
       // answer, only the fallback
-      machine(s, () => listed(a.head, a.hits, a.first))
+      machine(s, () => listed(a.head, a.hits, a.first, a.rest, a.lead))
     }
     else if (a.k === 'list') {
-      listed(a.head, a.hits, a.first)
+      listed(a.head, a.hits, a.first, a.rest, a.lead)
     }
   }
-  function listed(head: string, hits: MachineRecord[], first?: boolean) {
-    list(head, hits)
+  function listed(head: string, hits: MachineRecord[], first?: boolean, rest?: MachineRecord[], lead?: string) {
+    if (lead)
+      type([lead])
+    list(head, hits, rest)
     if (first) {
       say('PRESS ENTER TO OPEN THE FIRST.', 'd')
       pending = hits[0]
@@ -808,6 +835,7 @@ export function createTerminal(host: TermHost) {
     type,
     skip,
     heard,
+    more,
     renderBlock,
     clear: () => {
       lines.value = []

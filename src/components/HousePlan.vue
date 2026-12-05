@@ -699,7 +699,7 @@ const plannedPts = computed(() => planned.value.map(c => toPx(cmOf(c)).join(',')
   animation: rise 1200ms steps(6) both;
 }
 .z {
-  font: 600 9px var(--font-mono);
+  font: 600 10px var(--font-mono);
   fill: #0a0a0a;
   stroke: #f4f4f2;
   stroke-width: 2px;

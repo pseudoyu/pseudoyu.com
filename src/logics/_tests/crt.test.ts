@@ -2,8 +2,8 @@ import type { Rec } from '../crt-intent.js'
 import assert from 'node:assert/strict'
 // eslint-disable-next-line test/no-import-node-test
 import { describe, it } from 'node:test'
-import { intent, REFUSAL, SELF_LINES, topTopics, tune, typingLine, WHERE, yearsOf } from '../crt-intent.js'
-import { isLocate } from '../locate.js'
+import { ASKED, intent, REFUSAL, SELF_LINES, spelled, topTopics, tune, typingLine, WHERE, yearsOf } from '../crt-intent.js'
+import { isLocate, openAt } from '../locate.js'
 
 // newest first, as machineRecords gives them
 const T: [string, string, string][] = [
@@ -120,11 +120,59 @@ describe('the CRT in plain words', () => {
       '工作',
       '你在哪家公司上班',
       'where is your office',
+      // "living" is no living room here, and no word of it opens a camera
+      'what does pseudoyu do for a living',
+      'what do you do for a living?',
+      'what is his day job',
+      'what does yu do for work',
+      'what do you do for money',
+      'how does the admin make money',
+      'what does pseudoyu do?',
+      'pseudoyu 做什么工作',
+      'pseudoyu 是干什么的',
+      '他在哪上班',
+      '靠什么赚钱',
     ]) {
       assert.deepEqual(ask(q), {
         k: 'say',
         lines: [REFUSAL],
       }, q)
+    }
+  })
+
+  it('still opens the living room, and the admin\'s doings that are not work', () => {
+    assert.deepEqual(ask('living room'), { k: 'channel', n: 3, cam: 1 })
+    assert.notDeepEqual(ask('what does pseudoyu do for fun'), {
+      k: 'say',
+      lines: [REFUSAL],
+    })
+  })
+
+  it('answers questions put to the Machine in its own voice, never a search miss', () => {
+    const cases: [string, number][] = [
+      ['why do you watch me', 0],
+      ['why does it watch me so closely', 0],
+      ['are you watching me?', 0],
+      ['can you see me', 0],
+      ['why am i being watched', 0],
+      ['你为什么看着我', 0],
+      ['你在看我吗', 0],
+      ['are you alive', 1],
+      ['are you real?', 1],
+      ['你是活的吗', 1],
+      ['machine, can you hear me', 2],
+      ['你听得到我吗', 2],
+    ]
+    for (const [q, k] of cases)
+      assert.deepEqual(ask(q), { k: 'say', lines: ASKED[k][1] }, q)
+    for (const q of ['what are you', '你是谁'])
+      assert.deepEqual(ask(q), { k: 'say', lines: SELF_LINES }, q)
+    // terse capitals, each line one short sentence or two
+    for (const [, lines] of ASKED) {
+      for (const l of lines) {
+        assert.equal(l, l.toUpperCase(), l)
+        assert.ok(l.length <= 40, l)
+      }
     }
   })
 
@@ -202,16 +250,22 @@ describe('the search behind a question', () => {
   }
 
   it('matches whole words, so "so" is not in Solidity', () => {
-    const a = q('why does it watch me so closely')
+    const a = q('so closely')
     assert.ok(!(a.k === 'list' && a.hits.some(r => /solidity/i.test(r.title))))
-    nomatch('why does it watch me so closely')
+    nomatch('so closely')
   })
 
-  it('does not take "move" for mover.io', () => {
+  it('does not take "move" for mover.io, and offers the closest by the one rare word', () => {
     const a = q('how did pseudoyu decide to move to tokyo')
     assert.ok(!(a.k === 'list' && /mover/.test(a.hits[0].title)))
-    // one word of three (tokyo) is under half: no match, and the hints
-    nomatch('how did pseudoyu decide to move to tokyo')
+    // one word of three (tokyo) is under half: no match, but tokyo is rare and strong, so its record is the closest
+    assert.equal(a.k, 'list')
+    assert.ok(a.k === 'list' && a.miss)
+    assert.equal(a.k === 'list' && a.lead, 'NO MATCH IN 6 RECORDS.')
+    assert.equal(a.k === 'list' && a.head, 'CLOSEST: TOKYO')
+    assert.deepEqual(a.k === 'list' && a.hits.map(r => r.no), [6])
+    // no rare word: still no match
+    nomatch('how did they decide to go there')
   })
 
   it('drops stopwords and Latin words under three letters', () => {
@@ -231,12 +285,84 @@ describe('the search behind a question', () => {
     assert.equal((q('tokyo') as any).hits?.[0]?.no, 6)
   })
 
+  it('splits a long Chinese run into the words the titles hold, ranked by coverage', () => {
+    const cn: Rec[] = [
+      ['/a', '周报 #40 - 东京'],
+      ['/b', '周报 #68 - 关于写博客这件事与我生活的色彩'],
+      ['/c', '在东京的生活'],
+      ['/d', '稳定币是什么？'],
+    ].map(([path, title], i) => ({
+      path,
+      title,
+      date: '2023-01-01T12:00:00+09:00',
+      no: i + 1,
+    }))
+    const a = intent('东京生活', cn, 2026)
+    assert.equal(a.k, 'list')
+    assert.equal(a.k === 'list' && a.head, '3 MATCHES IN 4 RECORDS')
+    // the record holding both first, then each holding one
+    assert.deepEqual(a.k === 'list' && a.hits.map(r => r.no), [3, 1, 2])
+  })
+
   it('finds a long Chinese phrase by half its pairs of characters', () => {
     const a = q('智能合约的开发框架')
     assert.equal(a.k, 'list')
     assert.match(a.k === 'list'
       ? a.hits[0].title
       : '', /智能合约开发/)
+  })
+})
+
+describe('lists longer than they show', () => {
+  const many: Rec[] = Array.from({ length: 30 }, (_, i) => ({
+    path: `/zh/2023/01/${i}/weekly_review_${i}`,
+    title: `周报 #${i}`,
+    date: '2023-01-01T12:00:00+09:00',
+    no: 30 - i,
+  }))
+  it('keeps the matches past the three shown for a +K MORE row', () => {
+    const a = intent('weekly', many, 2026)
+    assert.equal(a.k === 'list' && a.head, '30 MATCHES IN 30 RECORDS')
+    assert.equal(a.k === 'list' && a.hits.length, 3)
+    assert.equal(a.k === 'list' && a.rest?.length, 27)
+  })
+  it('and a year\'s records past the five', () => {
+    const a = intent('2023', many, 2026)
+    assert.equal(a.k === 'list' && a.hits.length, 5)
+    assert.equal(a.k === 'list' && a.rest?.length, 25)
+  })
+})
+
+describe('one spelling on the glass', () => {
+  it('says IRRELEVANT, and a field in capitals like its value', () => {
+    assert.equal(spelled('Category: NON-RELEVANT'), 'CATEGORY: IRRELEVANT')
+    assert.equal(spelled('Probability: 81%'), 'PROBABILITY: 81%')
+    assert.equal(spelled('Time Frame: 2020–2026'), 'TIME FRAME: 2020–2026')
+    assert.equal(spelled('CLASS: non-relevant'), 'CLASS: IRRELEVANT')
+    // a line that is not a record field keeps its case
+    assert.equal(spelled('ls [-a]     every section; -a, the rest'), 'ls [-a]     every section; -a, the rest')
+    assert.equal(spelled('Hyperledger Fabric: notes on it'), 'Hyperledger Fabric: notes on it')
+  })
+})
+
+describe('LOCATE on a short glass', () => {
+  it('opens on the question over the subject line until anything else is asked', () => {
+    const answer = [
+      { t: 'help', p: true },
+      { t: 'ASK IN PLAIN WORDS' },
+      { t: 'locate 捏捏', p: true },
+      { t: 'SUBJECT: 捏捏 · CLASS: ASSET · CAT', head: true },
+      { t: '12 SIGHTINGS' },
+      { t: '捏捏' },
+      { t: '[R-195] …' },
+    ]
+    assert.equal(openAt(answer), 2)
+    assert.equal(openAt([
+      ...answer,
+      { t: 'ls', p: true },
+      { t: 'posts/' },
+    ]), -1)
+    assert.equal(openAt(answer.slice(0, 2)), -1)
   })
 })
 

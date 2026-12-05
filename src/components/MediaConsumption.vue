@@ -68,7 +68,8 @@ const hasNote = computed(() => rows.value.some(m => m.note))
   font-size: 12px;
 }
 @media (max-width: 720px) {
-  /* one row that scrolls sideways, the page's edges as its ends */
+  /* one row across the page, all five kinds in sight: their counts stay off (the head counts the open one); on a
+     screen too narrow even so it scrolls sideways, the page's edges as its ends */
   .seg {
     margin: 0 -16px;
     padding: 0 16px;
@@ -76,8 +77,11 @@ const hasNote = computed(() => rows.value.some(m => m.note))
     scrollbar-width: none;
   }
   .seg > * {
-    flex: none;
-    padding: 0 14px;
+    flex: 1 0 auto;
+    padding: 0 8px;
+  }
+  .seg i {
+    display: none;
   }
   .tr:not(.head) {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -11,7 +11,8 @@ const props = defineProps<{ ringing?: boolean, listed?: boolean }>()
 const { no } = useVisitor()
 const ringing = computed(() => props.ringing || called.value)
 
-const up = ref(false)
+// off the hook or on it; the page around the phone may follow it (v-model:up)
+const up = defineModel<boolean>('up', { default: false })
 const dialed = ref('')
 // a key pressed with the handset down: the LCD says so for a moment
 const onHook = ref(false)
@@ -236,17 +237,19 @@ function coil(ax: number, ay: number, cx: number, cy: number, bx: number, by: nu
   }
   return `M${pts.join('L')}`
 }
-// the handset fills the cradle, so where its mouthpiece ends up depends on the phone's height (taller on a phone, for 44px keys)
+// the handset fills the cradle, so where its mouthpiece ends up depends on the phone's height (taller on a phone, for 44px keys);
+// on a phone it is lifted less far to the left, so it stays on the screen
 const small = useMediaQuery('(max-width: 720px)')
 const size = computed(() => small.value
-  ? [260, 372]
-  : [224, 296])
+  ? [260, 372, 48]
+  : [224, 296, 64])
 const cord = computed(() => {
-  const [, h] = size.value
+  const [, h, out] = size.value
   const half = (h - 36) / 2
-  const mx = 38 + half * Math.sin(Math.PI / 10) - 64
+  const mx = 38 + half * Math.sin(Math.PI / 10) - out
   const my = 18 + half + half * Math.cos(Math.PI / 10) - 26
-  return coil(mx, my, mx - 40, h + 56, 38, h - 16)
+  // it sags to the foot of the case and no further, so it stays clear of what sits under the phone
+  return coil(mx, my, mx - 40, h + 20, 38, h - 16)
 })
 </script>
 
@@ -656,6 +659,9 @@ html.dark :is(.ear, .mouth)::after {
   }
   .call .tr {
     min-height: 48px;
+  }
+  .up .handset {
+    transform: translate(-48px, -26px) rotate(-18deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {

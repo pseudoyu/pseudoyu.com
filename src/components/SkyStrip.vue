@@ -32,6 +32,8 @@ const pct = (v: number, of: number) => `${(v / of * 100).toFixed(2)}%`
 const top = (y: number) => `${Math.max(0, Math.min(100, (y - Y0) / VH * 100)).toFixed(2)}%`
 
 const strip = ref<HTMLElement>()
+// held: pressed or dragged, the sun takes the yellow until it is let go
+const held = ref(false)
 function fromPointer(e: PointerEvent) {
   const r = strip.value!.getBoundingClientRect()
   // five-minute detents
@@ -40,6 +42,7 @@ function fromPointer(e: PointerEvent) {
 // a press eases the light to where it lands; once it drags, the light follows the sun closely until it is let go
 function down(e: PointerEvent) {
   strip.value!.setPointerCapture(e.pointerId)
+  held.value = true
   fromPointer(e)
 }
 function move(e: PointerEvent) {
@@ -49,6 +52,7 @@ function move(e: PointerEvent) {
   }
 }
 function up() {
+  held.value = false
   skyHeld.value = false
 }
 function key(e: KeyboardEvent) {
@@ -76,7 +80,7 @@ function key(e: KeyboardEvent) {
 
 <template>
   <div
-    ref="strip" class="strip" :class="{ compact: props.compact }" tabindex="0" role="slider" aria-label="Time in Tokyo"
+    ref="strip" class="strip" :class="{ compact: props.compact, held }" tabindex="0" role="slider" aria-label="Time in Tokyo"
     aria-valuemin="0" aria-valuemax="1439" :aria-valuenow="mx * 5" :aria-valuetext="`${sky.jst} JST, ${sky.phase}`"
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up" @keydown="key"
   >
@@ -156,13 +160,28 @@ svg * {
 .sun-path {
   stroke: var(--color-text);
 }
-/* the chosen time: the theme's yellow, keyed dark so it holds on the pale well */
+/* the chosen time: ink at rest; the theme's yellow, keyed dark so it holds on the pale well, only while the strip is
+   pointed at, held or has the keyboard */
+.strip {
+  --sun: var(--color-text);
+  --sun-key: var(--color-surface);
+}
+.strip:is(.held, :focus-visible) {
+  --sun: var(--mark);
+  --sun-key: var(--mark-key);
+}
+@media (hover: hover) {
+  .strip:hover {
+    --sun: var(--mark);
+    --sun-key: var(--mark-key);
+  }
+}
 .mk {
-  stroke: var(--mark);
+  stroke: var(--sun);
   stroke-width: 1.5;
 }
 .mk-o {
-  stroke: var(--mark-key);
+  stroke: var(--sun-key);
   stroke-width: 3.5;
 }
 .sun {
@@ -170,16 +189,16 @@ svg * {
   width: 8px;
   height: 8px;
   margin: -4px 0 0 -4px;
-  background: var(--mark);
-  box-shadow: 0 0 0 1px var(--mark-key);
+  background: var(--sun);
+  box-shadow: 0 0 0 1px var(--sun-key);
   pointer-events: none;
 }
 /* below the horizon the sun is only drawn, not filled */
 .sun.down {
   background: var(--color-surface);
   box-shadow:
-    inset 0 0 0 1.5px var(--mark),
-    0 0 0 1px var(--mark-key);
+    inset 0 0 0 1.5px var(--sun),
+    0 0 0 1px var(--sun-key);
 }
 .compact .sun {
   width: 10px;
