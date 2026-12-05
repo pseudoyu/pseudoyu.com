@@ -4,6 +4,9 @@ import { machineRecords, samaritanOn } from '~/logics/machine'
 
 const route = useRoute()
 const records = machineRecords(useRouter().getRoutes())
+const since = records.reduce((a, r) => r.date < a
+  ? r.date
+  : a, records[0]?.date ?? '').slice(0, 4)
 const where = computed(() => route.path === '/'
   ? '~/'
   : `~${decodeURIComponent(route.path).replace(/\/$/, '')}`)
@@ -105,7 +108,7 @@ onKeyStroke('Escape', (e) => {
     <div class="wstatus" print:hidden>
       <span class="cell">{{ samaritanOn ? 'Overridden' : 'Ready' }}</span>
       <span class="cell"><b>{{ records.length }}</b> records</span>
-      <span class="cell lt-sm:hidden">since 2019</span>
+      <span class="cell since">since {{ since }}</span>
       <span class="grow" />
       <span class="cell mono">{{ clock }}</span>
     </div>
@@ -164,6 +167,9 @@ onKeyStroke('Escape', (e) => {
   }
   .paper {
     margin: 4px;
+  }
+  .wstatus .cell.since {
+    display: none;
   }
 }
 </style>

@@ -55,7 +55,7 @@ function under(i: number) {
           :style="{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }"
         ><b>IRRELEVANT</b></span>
       </span>
-      <span>{{ p.name.toUpperCase() }}</span>
+      <span class="cap">{{ p.name.toUpperCase() }}</span>
     </button>
   </div>
 </template>
@@ -97,7 +97,7 @@ function under(i: number) {
 .print.raw img {
   filter: brightness(2.1) contrast(0.35) sepia(0.6);
 }
-.print span {
+.print .cap {
   position: absolute;
   left: 10px;
   bottom: 6px;

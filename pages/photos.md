@@ -8,7 +8,7 @@ cmdNote: 'taken · ← → to flip, M to see them its way'
 
 <!-- @layout-full-width -->
 
-<PhotoGrid mt--10 />
+<PhotoGrid mt-6 />
 
 <div class="prose mx-auto mt-10">
   <div>

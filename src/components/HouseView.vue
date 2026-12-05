@@ -16,7 +16,7 @@ const notes: Record<string, string> = { bedB: 'Where the work happens. Its light
 </script>
 
 <template>
-  <div class="pr head">
+  <div class="pr top">
     <span class="p">&gt;#</span><span class="c">open house/</span><span class="w">heyanpo, the 2LDK pseudoyu lives in</span>
   </div>
   <div class="house not-prose">
@@ -56,7 +56,7 @@ const notes: Record<string, string> = { bedB: 'Where the work happens. Its light
 </template>
 
 <style scoped>
-.head {
+.top {
   margin-bottom: 28px;
 }
 .house {

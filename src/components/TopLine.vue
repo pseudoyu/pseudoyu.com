@@ -14,13 +14,14 @@ function on(to: string) {
 const isPost = computed(() => /^\/(?:posts|notes)\/.+|^\/zh\/\d{4}\//.test(route.path))
 const { y } = useWindowScroll()
 const { height } = useWindowSize()
-const progress = ref(0)
-watchEffect(() => {
+const progress = computed(() => {
+  // read the scroll first: the page is still short on the first run, and this must keep tracking it
+  const top = y.value
   if (typeof document === 'undefined' || !isPost.value)
-    return
+    return 0
   const total = document.documentElement.scrollHeight - height.value
-  progress.value = total > 0
-    ? Math.min(100, Math.round(y.value / total * 100))
+  return total > 0
+    ? Math.min(100, Math.round(top / total * 100))
     : 0
 })
 function setDark(v: boolean) {
@@ -54,8 +55,8 @@ function openPalette() {
     >
       {{ notice.text }}
     </component>
-    <span v-if="isPost" class="cell lt-md:hidden">READ <b>{{ progress }}%</b></span>
-    <span class="cell lt-lg:hidden">VISITOR <b>{{ no }}</b> · {{ cls }}</span>
+    <span v-if="isPost" class="cell read">READ <b>{{ progress }}%</b></span>
+    <span class="cell vis">VISITOR <b>{{ no }}</b> · {{ cls }}</span>
     <button class="cell" title="Search and commands (⌘K)" @click="openPalette">
       <span class="lt-sm:hidden">⌘K</span> <b>&gt;#</b>
     </button>
@@ -136,6 +137,12 @@ button.cell:hover {
   color: var(--bar-text);
 }
 .notice {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+  line-height: 18px;
   background: var(--color-sel);
   color: var(--color-on-sel);
   border-color: var(--color-sel);
@@ -194,6 +201,17 @@ html.sam .looks button.on {
 }
 @media (max-width: 1100px) {
   .secs {
+    display: none;
+  }
+}
+/* the status line keeps the brand, the notice, ># and the look switch on a phone */
+@media (max-width: 1023px) {
+  .vis {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .read {
     display: none;
   }
 }

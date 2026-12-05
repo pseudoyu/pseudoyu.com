@@ -280,7 +280,10 @@ body {
   color: var(--color-title-text);
   font-weight: 600;
 }
+/* when the line is short, the note gives way first, then the command */
 .pr .c {
+  flex: 0 1 auto;
+  min-width: 0;
   color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -291,6 +294,10 @@ body {
   color: var(--color-text-muted);
 }
 .pr .w {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font: 400 13px/20px var(--font-body);
   color: var(--color-text-muted);
   white-space: nowrap;
