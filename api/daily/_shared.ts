@@ -113,7 +113,12 @@ const partsFormat = new Intl.DateTimeFormat('en-US', {
 export function dailyDateParts(datetime: string): DailyDateParts {
   const parts = partsFormat.formatToParts(new Date(datetime))
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)?.value ?? ''
-  return { year: part('year'), month: part('month'), day: part('day'), time: `${part('hour')}:${part('minute')}` }
+  return {
+    year: part('year'),
+    month: part('month'),
+    day: part('day'),
+    time: `${part('hour')}:${part('minute')}`,
+  }
 }
 
 export function formatDailyDate(datetime: string): string {

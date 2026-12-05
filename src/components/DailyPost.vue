@@ -10,7 +10,9 @@ const { data, error, statusCode, isFetching, execute } = useFetch(() => `/api/da
   immediate: false,
   refetch: true,
   // Navigating mid-load aborts the old request, which VueUse would otherwise report as an error
-  onFetchError: ctx => ctx.error?.name === 'AbortError' ? { error: null } : ctx,
+  onFetchError: ctx => ctx.error?.name === 'AbortError'
+    ? { error: null }
+    : ctx,
 }).json<DailyPost>()
 onMounted(execute)
 
@@ -18,7 +20,9 @@ const missing = computed(() => statusCode.value === 400 || statusCode.value === 
 // The day column only shows the day, so the month and year go above the post
 const month = computed(() => {
   const date = data.value && dailyDateParts(data.value.datetime)
-  return date ? `${date.month} ${date.year}` : ''
+  return date
+    ? `${date.month} ${date.year}`
+    : ''
 })
 
 // Telegram's discussion widget replaces this script with the comments iframe; rebuilt on theme change
@@ -38,7 +42,9 @@ watch([data, comments, isDark], () => {
 })
 
 useHead({
-  title: () => data.value?.title ? `${data.value.title} - Daily - pseudoyu` : 'Daily - pseudoyu',
+  title: () => data.value?.title
+    ? `${data.value.title} - Daily - pseudoyu`
+    : 'Daily - pseudoyu',
 })
 </script>
 

@@ -15,23 +15,30 @@ export async function GET(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams
   const [id, before, after] = ['id', 'before', 'after'].map(name => params.get(name))
   const tag = params.get('tag')
-  if ([...params.keys()].some(name => !PARAMS.has(name))
-    || [id, before, after].some(value => value !== null && !POST_ID.test(value))
-    || (tag !== null && !TAG.test(tag))) {
+  if ([
+    ...params.keys(),
+  ].some(name => !PARAMS.has(name))
+  || [id, before, after].some(value => value !== null && !POST_ID.test(value))
+  || (tag !== null && !TAG.test(tag))) {
     return Response.json({ error: 'Bad request' }, { status: 400 })
   }
 
   try {
     if (id) {
       const post = await fetchPost(Number(id))
-      return Response.json(post ?? { error: 'Not found' }, { status: post ? 200 : 404, headers: { 'cache-control': CACHE } })
+      return Response.json(post ?? { error: 'Not found' }, {
+        status: post ? 200 : 404,
+        headers: { 'cache-control': CACHE },
+      })
     }
     const page = await fetchChannel({
       before: Number(before) || undefined,
       after: Number(after) || undefined,
       tag: tag ?? undefined,
     })
-    return Response.json(page, { headers: { 'cache-control': CACHE } })
+    return Response.json(page, {
+      headers: { 'cache-control': CACHE },
+    })
   }
   catch (error) {
     console.error(error)

@@ -17,7 +17,9 @@ export async function compressSharp(image: sharp.Sharp, inBuffer: Buffer, inFile
     image = image.resize(maxSize)
 
   image = image[format]({
-    quality: format === 'png' ? 100 : 80,
+    quality: format === 'png'
+      ? 100
+      : 80,
     compressionLevel: 9,
   })
 

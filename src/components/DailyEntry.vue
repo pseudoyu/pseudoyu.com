@@ -9,7 +9,9 @@ const { post, photoIndex = 0 } = defineProps<{
 }>()
 
 const date = computed(() => dailyDateParts(post.datetime))
-const columns = computed(() => [2, 4].includes(post.images.length) ? 2 : 3)
+const columns = computed(() => [2, 4].includes(post.images.length)
+  ? 2
+  : 3)
 
 // Telegram separates paragraphs with a blank line (two <br>); use the blog's paragraph gap instead
 const html = computed(() => post.html.replace(/(?:<br>\s*){2,}/g, '<span class="paragraph-break"></span>'))

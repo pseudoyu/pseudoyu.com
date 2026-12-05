@@ -16,8 +16,13 @@ const timelines = reactive(new Map<string, Timeline>())
 
 /** Newest first, one copy of each post; `incoming` wins over `kept` */
 function merge(kept: DailyPost[], incoming: DailyPost[]): DailyPost[] {
-  const byId = new Map([...kept, ...incoming].map(post => [post.id, post]))
-  return [...byId.values()].sort((a, b) => b.id - a.id)
+  const byId = new Map([
+    ...kept,
+    ...incoming,
+  ].map(post => [post.id, post]))
+  return [
+    ...byId.values(),
+  ].sort((a, b) => b.id - a.id)
 }
 </script>
 
@@ -25,7 +30,9 @@ function merge(kept: DailyPost[], incoming: DailyPost[]): DailyPost[] {
 const route = useRoute()
 const mounted = useMounted()
 
-const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : '')
+const tag = computed(() => typeof route.query.tag === 'string'
+  ? route.query.tag
+  : '')
 const paged = computed(() => Boolean(route.query.before || route.query.after))
 
 const apiUrl = computed(() => {
@@ -33,11 +40,16 @@ const apiUrl = computed(() => {
   for (const name of ['tag', 'before', 'after']) {
     const value = route.query[name]
     // Telegram's hashtag search ignores case, so one spelling keeps one cache entry
-    if (typeof value === 'string' && value)
-      params.set(name, name === 'tag' ? value.toLowerCase() : value)
+    if (typeof value === 'string' && value) {
+      params.set(name, name === 'tag'
+        ? value.toLowerCase()
+        : value)
+    }
   }
   const query = params.toString()
-  return `/api/daily${query ? `?${query}` : ''}`
+  return `/api/daily${query
+    ? `?${query}`
+    : ''}`
 })
 
 // The newest posts come from Telegram at visit time, so the prerendered page only holds the loading state
@@ -45,7 +57,9 @@ const { data, error, execute } = useFetch(apiUrl, {
   immediate: false,
   refetch: true,
   // Navigating mid-load aborts the old request, which VueUse would otherwise report as an error
-  onFetchError: ctx => ctx.error?.name === 'AbortError' ? { error: null } : ctx,
+  onFetchError: ctx => ctx.error?.name === 'AbortError'
+    ? { error: null }
+    : ctx,
 }).json<DailyPage>()
 onMounted(execute)
 
@@ -55,7 +69,10 @@ watch(data, (page) => {
   const current = timelines.get(apiUrl.value)
   // A refresh puts new posts on top and keeps the older ones already loaded below
   timelines.set(apiUrl.value, current
-    ? { posts: merge(current.posts, page.posts), before: current.before }
+    ? {
+        posts: merge(current.posts, page.posts),
+        before: current.before,
+      }
     : { posts: page.posts, before: page.before })
 })
 
@@ -86,8 +103,13 @@ async function loadOlder() {
     const page: DailyPage = await response.json()
     const latest = timelines.get(key) ?? current
     // A cursor that does not move back would load the same page forever
-    const before = page.before && page.before < current.before ? page.before : undefined
-    timelines.set(key, { posts: merge(latest.posts, page.posts), before })
+    const before = page.before && page.before < current.before
+      ? page.before
+      : undefined
+    timelines.set(key, {
+      posts: merge(latest.posts, page.posts),
+      before,
+    })
   }
   catch {
     olderError.value = true
@@ -108,12 +130,16 @@ const rows = computed(() => {
   let photos = 0
   return posts.value.map((post, index) => {
     const date = dailyDateParts(post.datetime)
-    const previous = index ? dailyDateParts(posts.value[index - 1].datetime) : undefined
+    const previous = index
+      ? dailyDateParts(posts.value[index - 1].datetime)
+      : undefined
     const newYear = date.year !== previous?.year
     const row = {
       post,
       year: newYear ? date.year : undefined,
-      month: newYear || date.month !== previous?.month ? date.month : undefined,
+      month: newYear || date.month !== previous?.month
+        ? date.month
+        : undefined,
       // Photos are numbered across the whole page so the image preview steps from one post into the next
       photoIndex: photos,
     }
@@ -123,7 +149,14 @@ const rows = computed(() => {
 })
 
 useHead({
-  link: [{ rel: 'alternate', type: 'application/rss+xml', title: 'Daily - pseudoyu', href: '/daily/feed.xml' }],
+  link: [
+    {
+      rel: 'alternate',
+      type: 'application/rss+xml',
+      title: 'Daily - pseudoyu',
+      href: '/daily/feed.xml',
+    },
+  ],
 })
 </script>
 
