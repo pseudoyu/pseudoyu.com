@@ -2,11 +2,11 @@
 // voice from the site's records, streamed. Two tiers (api/_lib/tier.ts): flash for most, deep for why, compare and
 // change, falling back to flash when it runs out of time. The question and the asker's address are never logged or
 // kept beyond the 10-minute answer cache; logs hold counts only
-import type { Hit } from './_lib/memory'
-import type { Tier } from './_lib/tier'
+import type { Hit } from './_lib/memory.js'
+import type { Tier } from './_lib/tier.js'
 import boot from './_data/boot-answers.json' with { type: 'json' }
 import data from './_data/records.json' with { type: 'json' }
-import { norm, tierOf } from './_lib/tier'
+import { norm, tierOf } from './_lib/tier.js'
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models'
 /** Exported for the tests, which shorten the timeouts */
@@ -275,7 +275,7 @@ export function useSearch(s: Search | null) {
 }
 async function passages(q: string) {
   try {
-    searcher ??= import('./_lib/memory').then(m => m.search, () => null)
+    searcher ??= import('./_lib/memory.js').then(m => m.search, () => null)
     const search = await searcher
     return search
       ? await search(q, { k: 8 })

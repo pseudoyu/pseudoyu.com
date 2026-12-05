@@ -1,7 +1,7 @@
 // The Machine's memory at run time: search and LOCATE over the index scripts/machine-index.ts writes to api/_data/index.
 // Loaded once per cold start. The only network call is the query's vector (embedQuery); without a key, or if it is slow
 // or fails, search answers from BM25 alone
-import type { Bm25, Entities, RecordRef } from './memory-core'
+import type { Bm25, Entities, RecordRef } from './memory-core.js'
 import { readFileSync } from 'node:fs'
 import bm25 from '../_data/index/bm25.json' with { type: 'json' }
 import chunks from '../_data/index/chunks.json' with { type: 'json' }
@@ -9,7 +9,7 @@ import entities from '../_data/index/entities.json' with { type: 'json' }
 import images from '../_data/index/images.json' with { type: 'json' }
 import vec from '../_data/index/vec.json' with { type: 'json' }
 import data from '../_data/records.json' with { type: 'json' }
-import { asked, bm25Top, dot8, hasName, locateIn, rrf, tokens } from './memory-core'
+import { asked, bm25Top, dot8, hasName, locateIn, rrf, tokens } from './memory-core.js'
 
 export { tokens }
 
