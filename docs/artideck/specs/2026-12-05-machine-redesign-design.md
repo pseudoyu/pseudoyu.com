@@ -64,7 +64,7 @@
 
 ### 状态栏（每页都有，28px，黑底）
 
-从左到右：标识 `▣ PSEUDOYU`（黄，回首页）；分区 Blog、Daily、Projects、Talks、Media、Photos、Chat、House；通知格（线路 4 在响、记忆清除、Samaritan 之后那句）；文章页的 `READ 42%`；`VISITOR 4471 · IRRELEVANT`；`⌘K >#`；`Paper / Screen` 切换（背后仍是 `isDark`）。手机上分区收起，只留标识、⌘K 和切换。
+从左到右：标识 `▣ PSEUDOYU`（黄，回首页）；分区 Blog、Daily、Projects、Talks、Media、Photos、Chat、House；通知格（线路 4 在响、记忆清除、Samaritan 之后那句）；文章页的 `READ 42%`；`VISITOR 4471 · IRRELEVANT`；`⌘K >#`；`Paper / Screen` 切换（背后仍是 `isDark`）。窄于 1100px 时分区收起，只留标识、⌘K 和切换；手机上的分区入口是首页的 `ls` 按钮行和 `>#` 按钮打开的命令面板。
 
 ### 窗口
 
@@ -116,18 +116,18 @@ Daily、Projects、Media、Photos、Friends、Sponsors、Chat、About 的逻辑�
 
 ## 彩蛋（全部做）
 
-| 触发                     | 效果                                                                                                      | 退出                        |
-| ------------------------ | --------------------------------------------------------------------------------------------------------- | --------------------------- |
-| ⌘K / Ctrl K / 状态栏按钮 | 首页：跳到 CRT 终端。其他页：POI 窗口样式的命令面板，搜文章和页面，也能输命令                             | Esc                         |
-| `can you hear me?`       | 在 CRT 里一行行打出；从命令面板触发时全屏黑底白字                                                         | Esc 或点一下                |
-| `random`                 | 模拟条闪动「RUNNING SIMULATIONS 833,333」，留下一篇，写出概率，回车打开                                   | —                           |
-| `god`，或按住 G          | 每个链接标出去哪                                                                                          | 松开 G；命令触发的 2.6 秒后 |
-| `samaritan`              | 10 秒换成 poi-theme 的 Samaritan 配色，标识变 SAMARITAN；之后「RESTORED. THOSE TEN SECONDS WERE NOT ME.」 | 自动                        |
-| 无操作 90 秒             | 状态栏「LINE 4 · RINGING」，点了去 /chat                                                                  | 点击或继续操作              |
-| 页面开着跨过本地 00:00   | 「MEMORY WIPE」，换访客编号，然后「I DON'T REMEMBER YOU. I KEPT THE N RECORDS YOU READ.」                 | 自动，8 秒                  |
-| 404                      | 路径算成号码 `088-17-6284`，框「IRRELEVANT」，保留 Nice to meet you tho!，列最近几篇                      | —                           |
-| devtools                 | 控制台一行 `>#` 招呼，`machine.help()`                                                                    | —                           |
-| 访客证                   | 读完一篇打一个孔，三个孔变 RELEVANT，CRT 报一句                                                           | —                           |
+| 触发                     | 效果                                                                                                                                | 退出                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| ⌘K / Ctrl K / 状态栏按钮 | ⌘K：首页上 CRT 在屏幕里就把键盘交给它，否则打开命令面板。状态栏 `>#` 按钮总是打开命令面板（POI 窗口样式，搜文章和页面，也能输命令） | Esc                         |
+| `can you hear me?`       | 在 CRT 里一行行打出；从命令面板触发时全屏黑底白字                                                                                   | Esc 或点一下                |
+| `random`                 | 模拟条闪动「RUNNING SIMULATIONS 833,333」，留下一篇，写出概率，回车打开                                                             | —                           |
+| `god`，或按住 G          | 每个链接标出去哪                                                                                                                    | 松开 G；命令触发的 2.6 秒后 |
+| `samaritan`              | 10 秒换成 poi-theme 的 Samaritan 配色，标识变 SAMARITAN；之后「RESTORED. THOSE TEN SECONDS WERE NOT ME.」                           | 自动                        |
+| 无操作 90 秒             | 状态栏「LINE 4 · RINGING」，点了去 /chat                                                                                            | 点击或继续操作              |
+| 页面开着跨过本地 00:00   | 「MEMORY WIPE」，换访客编号，然后「I DON'T REMEMBER YOU. I KEPT THE N RECORDS YOU READ.」                                           | 自动，8 秒                  |
+| 404                      | 路径算成号码 `088-17-6284`，框「IRRELEVANT」，保留 Nice to meet you tho!，列最近几篇                                                | —                           |
+| devtools                 | 控制台一行 `>#` 招呼，`machine.help()`                                                                                              | —                           |
+| 访客证                   | 读完一篇打一个孔，三个孔变 RELEVANT，CRT 报一句                                                                                     | —                           |
 
 ## 动效
 

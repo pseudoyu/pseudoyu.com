@@ -1,0 +1,722 @@
+/* pseudoyu.com in POI Machine light (design: docs/artideck/specs/2026-12-05-machine-redesign-design.md).
+   A beige window on a black desk, the page printed on paper inside it. Colours are POI roles from poi.css only.
+   Rules (poi-theme DESIGN.md): yellow is the one thing in focus; red only for a threat; square corners and
+   one-pixel edges, raised = press, sunken = type. The glow lives in the CRT and nowhere else. */
+:root {
+  --font-body:
+    'IBM Plex Sans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, Consolas, 'PingFang SC', monospace;
+  --c-bg: var(--desk);
+  --c-scrollbar: #3c3c3a;
+  --c-scrollbar-hover: #8b8b88;
+  --row-line: rgba(59, 54, 45, 0.15);
+  --ease-mark: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+html.dark {
+  --c-bg: var(--desk);
+  --row-line: rgba(226, 226, 223, 0.1);
+}
+html.sam {
+  --row-line: rgba(223, 226, 220, 0.12);
+}
+
+html,
+body {
+  background: var(--desk);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 2px;
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.lbl {
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+#nprogress .bar {
+  background: var(--color-sel) !important;
+  height: 2px !important;
+  opacity: 1 !important;
+}
+
+/* ---------- the site window: a black title bar, paper sunk into the beige frame, status cells ---------- */
+.win {
+  position: relative;
+  background: var(--color-bg);
+  border: 1px solid var(--edge-k);
+  box-shadow: var(--raise);
+}
+.wbar {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  background: var(--color-title);
+  color: var(--color-title-text);
+  font: 600 12px/1 var(--font-body);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wbar .meta {
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-title-dim);
+}
+.wbar .box {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 1px solid var(--color-title-dim);
+}
+.paper {
+  margin: 6px;
+  background: var(--color-surface);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: var(--well);
+}
+.wstatus {
+  display: flex;
+  gap: 2px;
+  padding: 0 6px 5px;
+  font: 400 12px/16px var(--font-body);
+  color: var(--color-text-secondary);
+}
+.wstatus .cell {
+  height: 22px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid;
+  border-color: var(--well-edge);
+  white-space: nowrap;
+}
+.wstatus .cell b {
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+/* ---------- controls: poi.css recipes ---------- */
+.btn {
+  height: 28px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 13px/18px var(--font-body);
+  color: var(--color-text) !important;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none !important;
+  border: 1px solid var(--edge-k) !important;
+  background-color: var(--color-face);
+  background-image: linear-gradient(var(--face-a), var(--face-b));
+  box-shadow: var(--raise);
+}
+.btn:hover {
+  background-image: linear-gradient(var(--face-hover-a), var(--face-hover-b));
+}
+.btn:active,
+.btn.down {
+  background-image: none;
+  background-color: var(--face-press);
+  box-shadow: var(--press);
+}
+.btn.primary {
+  background-image: linear-gradient(var(--color-primary-a), var(--color-primary-b));
+  color: var(--color-primary-text) !important;
+  border-color: var(--color-primary-edge) !important;
+  box-shadow: var(--primary-raise);
+  font-weight: 600;
+}
+.btn.sm {
+  height: 22px;
+  padding: 0 8px;
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+.seg > * {
+  height: 26px;
+  padding: 0 10px;
+  margin-left: -1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text) !important;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none !important;
+  border: 1px solid var(--edge-k) !important;
+  background-color: var(--color-face);
+  background-image: linear-gradient(var(--face-a), var(--face-b));
+  box-shadow: var(--raise);
+}
+.seg > :first-child {
+  margin-left: 0;
+}
+.seg > :hover {
+  background-image: linear-gradient(var(--face-hover-a), var(--face-hover-b));
+}
+.seg > .on {
+  background-image: none;
+  background-color: var(--face-press);
+  box-shadow: var(--press);
+  font-weight: 600;
+}
+.seg > .on::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--color-sel);
+  box-shadow: 0 0 0 1px var(--mark-key);
+}
+.seg i {
+  font-style: normal;
+  color: var(--color-text-muted);
+}
+.kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  text-align: center;
+  font: 500 11px/16px var(--font-mono);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--edge-lo);
+  background: var(--color-surface);
+  box-shadow: 0 1px var(--edge-lo);
+}
+.tag {
+  display: inline-block;
+  padding: 0 6px;
+  font: 600 10px/16px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: var(--color-title);
+  color: var(--color-title-text);
+  white-space: nowrap;
+}
+.tag.quiet {
+  background: transparent;
+  color: var(--color-text-muted);
+  box-shadow: inset 0 0 0 1px var(--edge-lo);
+}
+.plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 8px;
+  background: linear-gradient(var(--face-a), var(--face-b));
+  border: 1px solid var(--edge-k) !important;
+  box-shadow: var(--raise);
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text) !important;
+  text-decoration: none !important;
+  white-space: nowrap;
+}
+.plate i {
+  font-style: normal;
+  color: var(--color-text-muted);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.plate:hover {
+  background: var(--color-sel);
+  color: var(--color-on-sel) !important;
+}
+.plate:hover i {
+  color: inherit;
+}
+/* objects stand on the paper: the one place things cast a shadow */
+.obj {
+  position: relative;
+  filter: drop-shadow(0 10px 14px rgba(5, 5, 5, 0.22)) drop-shadow(0 2px 2px rgba(5, 5, 5, 0.25));
+}
+
+/* ---------- section heads: a command line, the prompt in a black chip ---------- */
+.pr {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font: 500 13px/20px var(--font-mono);
+  color: var(--color-text);
+}
+.pr .p {
+  flex: none;
+  display: inline-block;
+  padding: 0 5px;
+  background: var(--color-title);
+  color: var(--color-title-text);
+  font-weight: 600;
+}
+.pr .c {
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pr .c i {
+  font-style: normal;
+  color: var(--color-text-muted);
+}
+.pr .w {
+  font: 400 13px/20px var(--font-body);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.pr .w a {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--edge-lo);
+  text-underline-offset: 3px;
+}
+.pr .w a:hover {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+.pr .rule {
+  flex: 1;
+  height: 1px;
+  min-width: 24px;
+  align-self: center;
+  background: var(--edge-lo);
+  opacity: 0.5;
+}
+
+/* ---------- records: a sunken table, the row under the pointer turns yellow ---------- */
+.tbl {
+  padding: 1px;
+  background: var(--color-surface);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: var(--well);
+  font: 400 14px/20px var(--font-body);
+}
+.tr {
+  display: grid;
+  grid-template-columns: 64px 92px 1fr 64px;
+  gap: 14px;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 12px;
+  color: var(--color-text);
+  text-decoration: none !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--row-line) !important;
+}
+.tr:last-child {
+  border-bottom: 0 !important;
+}
+.tr.head {
+  min-height: 24px;
+  padding: 0 12px;
+  font: 600 12px/16px var(--font-body);
+  background: linear-gradient(var(--face-a), var(--face-b));
+  border-bottom: 1px solid var(--edge-k) !important;
+  box-shadow: var(--raise);
+}
+.tr :is(.no, time, .u) {
+  font: 400 12px/20px var(--font-mono);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.tr .u {
+  text-align: right;
+}
+.tr .t {
+  min-width: 0;
+}
+.tr .t .en {
+  margin-left: 8px;
+  font: 500 10px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+.tr .rd {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  vertical-align: 2px;
+  background: var(--color-text);
+}
+a.tr:hover,
+a.tr:focus-visible {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+  outline: none;
+}
+a.tr:hover :is(.no, time, .u, .en),
+a.tr:focus-visible :is(.no, time, .u, .en) {
+  color: inherit;
+}
+a.tr:hover .rd {
+  background: var(--color-on-sel);
+}
+
+/* ---------- the follow frame: four corners that slide to whatever the pointer or Tab is on ---------- */
+.lockf {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 140ms var(--ease-mark),
+    width 140ms var(--ease-mark),
+    height 140ms var(--ease-mark),
+    opacity 120ms;
+  --m: var(--mark);
+  --o: var(--mark-key);
+  background:
+    linear-gradient(var(--m), var(--m)) 1px 1px / 10px 2px,
+    linear-gradient(var(--m), var(--m)) 1px 1px / 2px 10px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) 1px / 10px 2px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) 1px / 2px 10px,
+    linear-gradient(var(--m), var(--m)) 1px calc(100% - 1px) / 10px 2px,
+    linear-gradient(var(--m), var(--m)) 1px calc(100% - 1px) / 2px 10px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) calc(100% - 1px) / 10px 2px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) calc(100% - 1px) / 2px 10px,
+    linear-gradient(var(--o), var(--o)) 0 0 / 12px 4px,
+    linear-gradient(var(--o), var(--o)) 0 0 / 4px 12px,
+    linear-gradient(var(--o), var(--o)) 100% 0 / 12px 4px,
+    linear-gradient(var(--o), var(--o)) 100% 0 / 4px 12px,
+    linear-gradient(var(--o), var(--o)) 0 100% / 12px 4px,
+    linear-gradient(var(--o), var(--o)) 0 100% / 4px 12px,
+    linear-gradient(var(--o), var(--o)) 100% 100% / 12px 4px,
+    linear-gradient(var(--o), var(--o)) 100% 100% / 4px 12px;
+  background-repeat: no-repeat;
+}
+.lockf.on {
+  opacity: 1;
+}
+.lockf b {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 3px);
+  padding: 2px 6px;
+  background: var(--color-title);
+  color: var(--color-title-text);
+  font: 500 10px/12px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.lockf b:empty {
+  display: none;
+}
+@media (hover: none) {
+  .lockf {
+    display: none;
+  }
+}
+
+/* ---------- the Machine's view: a second layer over the same page (M). Reading never needs it ---------- */
+html:not(.mv) .mv-only {
+  display: none !important;
+}
+.ph {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-surface-2);
+  border: 1px solid var(--edge-k);
+}
+.ph img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+html.mv :is(.ph, .photos, .print) img {
+  filter: grayscale(1) contrast(1.15) brightness(0.9) !important;
+}
+html.mv .ph::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, transparent 0 2px, rgba(0, 0, 0, 0.25) 2px 3px);
+}
+/* boxes: white = irrelevant, yellow = Admin and assets. Square corners, 1px, the label above the box */
+.bx {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid #f4f4f2;
+  pointer-events: none;
+}
+.bx b {
+  position: absolute;
+  left: -1px;
+  bottom: calc(100% + 2px);
+  padding: 0 4px;
+  font: 600 10px/14px var(--font-mono);
+  letter-spacing: 0.08em;
+  background: #f4f4f2;
+  color: #0a0a0a;
+  white-space: nowrap;
+}
+.bx.y {
+  border: 0;
+}
+.bx.y::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  --m: #f2e02a;
+  --l: 12px;
+  --t: 2px;
+  background:
+    linear-gradient(var(--m), var(--m)) 0 0 / var(--l) var(--t),
+    linear-gradient(var(--m), var(--m)) 0 0 / var(--t) var(--l),
+    linear-gradient(var(--m), var(--m)) 100% 0 / var(--l) var(--t),
+    linear-gradient(var(--m), var(--m)) 100% 0 / var(--t) var(--l),
+    linear-gradient(var(--m), var(--m)) 0 100% / var(--l) var(--t),
+    linear-gradient(var(--m), var(--m)) 0 100% / var(--t) var(--l),
+    linear-gradient(var(--m), var(--m)) 100% 100% / var(--l) var(--t),
+    linear-gradient(var(--m), var(--m)) 100% 100% / var(--t) var(--l);
+  background-repeat: no-repeat;
+}
+.bx.y b {
+  background: #f2e02a;
+}
+/* in the Machine's view every link is framed; holding G labels where each one goes */
+html:is(.mv, .god) main a[href]:not(.header-anchor) {
+  position: relative;
+}
+html.mv main a[href]:not(.header-anchor)::after {
+  content: '';
+  position: absolute;
+  inset: -3px -5px;
+  pointer-events: none;
+  border: 1px solid var(--edge-lo);
+}
+html.god main a[href]:not(.header-anchor) {
+  outline: 1px solid var(--mark-key);
+  outline-offset: 1px;
+}
+html.god main a[data-to]::before {
+  content: attr(data-to);
+  position: absolute;
+  left: -2px;
+  bottom: calc(100% + 3px);
+  z-index: 70;
+  padding: 1px 5px;
+  font: 500 10px/12px var(--font-mono);
+  background: var(--color-title);
+  color: var(--color-title-text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.mv-sweep {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  z-index: 950;
+  pointer-events: none;
+  background: var(--color-sel);
+  box-shadow: 0 0 0 1px var(--mark-key);
+  animation: mv-sweep 240ms linear forwards;
+}
+@keyframes mv-sweep {
+  to {
+    transform: translateY(100vh);
+  }
+}
+
+/* ---------- prose on paper ---------- */
+html .prose {
+  --fg-light: var(--color-text-muted);
+  --fg: var(--color-text-secondary);
+  --fg-deep: var(--color-text);
+  --fg-deeper: var(--color-text);
+  --prose-max-width: 704px;
+  font-family: var(--font-body);
+  color: var(--color-text-secondary);
+}
+.prose {
+  font-size: 16px;
+  line-height: 30px;
+}
+.prose :is(h1, h2, h3, h4) {
+  color: var(--color-text);
+  font-family: var(--font-body);
+  letter-spacing: -0.01em;
+}
+.prose h2 {
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 600;
+}
+.prose h2::before {
+  content: '## ';
+  font-family: var(--font-mono);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+.prose h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.prose a:not(.header-anchor):not(.tr):not(.btn):not(.plate):not(.ph):not(.no-underline) {
+  color: var(--color-text);
+  text-decoration: none;
+  border-bottom: 1px solid var(--edge-lo);
+  transition: background-color 120ms;
+}
+.prose a:not(.header-anchor):not(.tr):not(.btn):not(.plate):not(.ph):not(.no-underline):hover {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+  border-bottom-color: var(--mark-key);
+}
+.prose blockquote {
+  margin-left: 0;
+  padding: 2px 0 2px 18px;
+  border-left: 2px solid var(--edge-k) !important;
+  color: var(--color-text);
+}
+.prose :is(code):not(pre code) {
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--color-surface-2);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  border-radius: 0;
+}
+.prose ul > li::before {
+  background-color: var(--color-text-muted);
+  border-radius: 0;
+  width: 5px;
+  height: 5px;
+}
+.prose ol > li::before {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+.prose hr {
+  border-color: var(--groove-a);
+  box-shadow: 0 1px var(--groove-b);
+}
+.prose em {
+  font-family: inherit;
+  font-style: italic;
+}
+.prose :is(p > img, img) {
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+.prose figcaption {
+  font: 400 12px/18px var(--font-mono);
+  color: var(--color-text-muted);
+}
+.prose table {
+  font-size: 14px;
+}
+.prose :is(th, td) {
+  border-color: var(--row-line);
+}
+.prose th {
+  background: linear-gradient(var(--face-a), var(--face-b));
+}
+.shiki,
+.prose pre {
+  border-radius: 0 !important;
+}
+html:not(.dark) .shiki {
+  background-color: var(--color-surface-2) !important;
+}
+html.dark .shiki {
+  background-color: #0b0b0b !important;
+}
+.prose .shiki {
+  font-family: var(--font-mono);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: var(--well);
+}
+a.item {
+  opacity: 1;
+}
+
+/* the screen cuts, it doesn't slide */
+html [slide-enter],
+html .slide-enter,
+html .slide-enter-content > * {
+  animation: none !important;
+}
+
+.mark {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  flex: none;
+  font-style: normal;
+  background:
+    linear-gradient(currentColor, currentColor) 0 0 / 5px 2px,
+    linear-gradient(currentColor, currentColor) 0 0 / 2px 5px,
+    linear-gradient(currentColor, currentColor) 100% 0 / 5px 2px,
+    linear-gradient(currentColor, currentColor) 100% 0 / 2px 5px,
+    linear-gradient(currentColor, currentColor) 0 100% / 5px 2px,
+    linear-gradient(currentColor, currentColor) 0 100% / 2px 5px,
+    linear-gradient(currentColor, currentColor) 100% 100% / 5px 2px,
+    linear-gradient(currentColor, currentColor) 100% 100% / 2px 5px,
+    linear-gradient(currentColor, currentColor) 50% 50% / 4px 4px;
+  background-repeat: no-repeat;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mv-sweep {
+    display: none;
+  }
+  .lockf {
+    transition: none;
+  }
+}
+@media print {
+  .lockf,
+  .sl {
+    display: none !important;
+  }
+}

@@ -2,8 +2,6 @@
 title: Projects - pseudoyu
 display: Projects
 description: List of projects that I am proud of
-wrapperClass: 'text-center'
-art: dots
 projects:
   Current Focus:
     - name: 'Web3Insight'
@@ -91,6 +89,8 @@ projects:
       link: 'https://guide.pseudoyu.com'
       desc: 'Blockchain/Web3 fundamentals'
 
+cmd: 'ls projects/'
+cmdNote: 'built'
 ---
 
 <!-- @layout-full-width -->

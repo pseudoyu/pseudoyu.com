@@ -16,11 +16,10 @@ function slug(name: string) {
         <a
           href="https://github.com/pseudoyu"
           target="_blank"
-          class="group btn-blue inline-block"
+          class="btn"
         >
           <div
             i-ph-github-logo-duotone
-            group-hover="i-ph-github-logo-fill text-blue"
           />
           GitHub
         </a>
@@ -31,7 +30,6 @@ function slug(name: string) {
         >
           <div
             i-ph-rocket-launch-duotone
-            group-hover="i-ph-rocket-launch-fill text-amber"
           />
           Recent Releases
         </a>
@@ -42,7 +40,6 @@ function slug(name: string) {
         >
           <div
             i-ph-cow-duotone
-            group-hover="i-ph-cow-duotone-fill text-lime"
           />
           Yak Map
         </a> -->

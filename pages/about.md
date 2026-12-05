@@ -2,7 +2,8 @@
 title: About - pseudoyu
 description: About pseudoyu
 image: https://www.pseudoyu.com/og.png
-art: random
+cmd: 'cat about.md'
+cmdNote: 'about'
 ---
 
 ## ✋ Hi，我是 [pseudoyu](https://www.pseudoyu.com)

@@ -2,6 +2,8 @@
 title: Photos - pseudoyu
 description: Photos by pseudoyu
 display: ''
+cmd: 'open photos/'
+cmdNote: 'taken · ← → to flip, M to see them its way'
 ---
 
 <!-- @layout-full-width -->

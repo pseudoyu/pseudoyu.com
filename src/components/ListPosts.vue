@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Post } from '~/types'
 import { useRouter } from 'vue-router/auto'
-import { englishOnly, formatDate } from '~/logics'
+import { englishOnly } from '~/logics'
+import { isRead, machineRecords, recordNo } from '~/logics/machine'
 
 const props = defineProps<{
   type?: string
@@ -34,46 +35,60 @@ const posts = computed(() =>
 
 const getYear = (a: Date | string | number) => new Date(a).getFullYear()
 const isFuture = (a?: Date | string | number) => a && new Date(a) > new Date()
-const isSameYear = (a?: Date | string | number, b?: Date | string | number) => a && b && getYear(a) === getYear(b)
-function isSameGroup(a: Post, b?: Post) {
-  return (isFuture(a.date) === isFuture(b?.date)) && isSameYear(a.date, b?.date)
-}
+
+// R-numbers come from the whole archive, so a record keeps its number on every list
+const numbers = new Map(machineRecords(router.getRoutes()).map(r => [r.path, r.no]))
+const mounted = useMounted()
 
 function getGroupName(p: Post) {
   if (isFuture(p.date))
     return 'Upcoming'
   return getYear(p.date)
 }
+// one sunken table per year, with twelve month bars for how much was written
+const groups = computed(() => {
+  const out: { name: string | number, posts: Post[], months: number[] }[] = []
+  for (const p of posts.value) {
+    const name = getGroupName(p)
+    let g = out[out.length - 1]
+    if (!g || g.name !== name) {
+      g = { name, posts: [], months: Array.from({ length: 12 }).fill(0) }
+      out.push(g)
+    }
+    g.posts.push(p)
+    g.months[new Date(p.date).getMonth()]++
+  }
+  return out
+})
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+function md(d: string) {
+  const date = new Date(d)
+  return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
 </script>
 
 <template>
-  <ul>
-    <template v-if="!posts.length">
-      <div py2 op50>
-        { nothing here yet }
-      </div>
-    </template>
+  <div class="list-posts">
+    <div v-if="!posts.length" py2 class="lbl">
+      No records.
+    </div>
 
-    <template v-for="route, idx in posts" :key="route.path">
-      <div
-        v-if="!isSameGroup(route, posts[idx - 1])"
-        select-none relative h20 pointer-events-none slide-enter
-        :style="{
-          '--enter-stage': idx - 2,
-          '--enter-step': '60ms',
-        }"
-      >
-        <span text-8em color-transparent absolute left--3rem top--2rem font-bold text-stroke-2 text-stroke-hex-aaa op10>{{ getGroupName(route) }}</span>
+    <section v-for="g in groups" :key="g.name">
+      <div class="yh">
+        <b>{{ g.name }}</b>
+        <span class="n">{{ g.posts.length }} {{ g.posts.length === 1 ? 'record' : 'records' }}</span>
+        <span class="mo" aria-hidden="true">
+          <i
+            v-for="(c, m) in g.months" :key="m" :class="{ z: !c }"
+            :style="{ height: `${c ? Math.max(3, Math.round(c / Math.max(...g.months) * 24)) : 1}px` }"
+            :title="`${MONTHS[m]}: ${c}`"
+          />
+        </span>
       </div>
-      <div
-        class="slide-enter"
-        :style="{
-          '--enter-stage': idx,
-          '--enter-step': '60ms',
-        }"
-      >
+      <div class="tbl">
         <component
           :is="route.path.includes('://') ? 'a' : 'RouterLink'"
+          v-for="route in g.posts" :key="route.path"
           v-bind="
             route.path.includes('://') ? {
               href: route.path,
@@ -83,62 +98,71 @@ function getGroupName(p: Post) {
               to: route.path,
             }
           "
-          class="item block font-normal mb-6 mt-2 no-underline"
+          class="tr item"
+          :data-lock="numbers.has(route.path) ? recordNo(numbers.get(route.path)!) : ''"
         >
-          <li class="no-underline" flex="~ col md:row gap-2 md:items-center">
-            <div class="title text-lg leading-1.2em" flex="~ gap-2">
-              <span
-                v-if="route.lang === 'zh'"
-                align-middle flex-none
-                class="text-xs bg-zinc:15 text-zinc5 rounded px-1 py-0.5 ml--12 mr2 my-auto hidden md:block"
-              >中文</span>
-              <span align-middle>{{ route.title }}</span>
-              <span
-                v-if="route.redirect"
-                align-middle op50 flex-none text-xs ml--1.5
-                i-carbon-arrow-up-right
-                title="External"
-              />
-            </div>
-
-            <div flex="~ gap-2 items-center">
-              <span
-                v-if="route.inperson"
-                align-middle op50 flex-none
-                i-ri:group-2-line
-                title="In person"
-              />
-              <span
-                v-if="route.recording || route.video"
-                align-middle op50 flex-none
-                i-ri:film-line
-                title="Provided in video"
-              />
-              <span
-                v-if="route.radio"
-                align-middle op50 flex-none
-                i-ri:radio-line
-                title="Provided in radio"
-              />
-
-              <span text-sm op50 ws-nowrap>
-                {{ formatDate(route.date, true) }}
-              </span>
-              <span v-if="route.duration" text-sm op40 ws-nowrap>· {{ route.duration }}</span>
-              <span v-if="route.platform" text-sm op40 ws-nowrap>· {{ route.platform }}</span>
-              <span v-if="route.place" text-sm op40 ws-nowrap md:hidden>· {{ route.place }}</span>
-              <span
-                v-if="route.lang === 'zh'"
-                align-middle flex-none
-                class="text-xs bg-zinc:15 text-zinc5 rounded px-1 py-0.5 my-auto md:hidden"
-              >中文</span>
-            </div>
-          </li>
-          <div v-if="route.place" op50 text-sm hidden mt--2 md:block>
-            {{ route.place }}
-          </div>
+          <span class="no">{{ numbers.has(route.path) ? recordNo(numbers.get(route.path)!) : '' }}</span>
+          <time>{{ md(route.date) }}</time>
+          <span class="t">
+            {{ route.title }}
+            <span v-if="route.lang && route.lang !== 'zh'" class="en">EN</span>
+            <span v-if="route.redirect || route.path.includes('://')" class="en">↗</span>
+            <i v-if="mounted && isRead(route.path)" class="rd" title="Finished" />
+            <span v-if="route.place" class="en">{{ route.place }}</span>
+          </span>
+          <span class="u">{{ route.duration || route.platform || '' }}</span>
         </component>
       </div>
-    </template>
-  </ul>
+    </section>
+  </div>
 </template>
+
+<style scoped>
+.list-posts {
+  margin-top: 8px;
+}
+.yh {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  margin: 44px 0 10px;
+}
+.yh b {
+  font: 600 30px/34px var(--font-mono);
+  color: var(--color-text);
+}
+.yh .n {
+  font: 400 12px/18px var(--font-mono);
+  color: var(--color-text-muted);
+}
+.yh .mo {
+  margin-left: auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 24px;
+}
+.yh .mo i {
+  width: 10px;
+  min-height: 1px;
+  background: var(--color-text-secondary);
+}
+.yh .mo i.z {
+  background: var(--edge-lo);
+  opacity: 0.5;
+}
+.tr {
+  grid-template-columns: 56px 48px 1fr auto;
+}
+@media (max-width: 640px) {
+  .tr {
+    grid-template-columns: 44px 1fr;
+    gap: 2px 12px;
+  }
+  .tr .no,
+  .tr .u,
+  .yh .mo {
+    display: none;
+  }
+}
+</style>

@@ -19,6 +19,8 @@ import '@shikijs/magic-move/style.css'
 import './styles/main.css'
 import './styles/prose.css'
 import './styles/markdown.css'
+import './styles/poi.css'
+import './styles/machine.css'
 import 'uno.css'
 
 export const createApp = ViteSSG(

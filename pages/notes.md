@@ -1,7 +1,7 @@
 ---
 title: Notes - pseudoyu
-art: plum
 display: ''
+head: false
 ---
 
 <SubNav />

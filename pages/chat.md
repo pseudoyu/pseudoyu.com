@@ -3,8 +3,11 @@ title: 和 pseudoyu 聊聊天！
 display: 聊聊天！
 description: 和 pseudoyu 聊聊天
 image: https://pseudoyu.com/og/chat.png
-art: random
+cmd: 'pickup line-4'
+cmdNote: 'line 4'
 ---
+
+<Payphone />
 
 2022 年，我开始在 <a href="https://x.com/pseudo_yu" target="_blank"><span op75 i-ri-twitter-x-fill /> Twitter</a> 上更新动态、创建了一个记录自己信息流输入输出的 <a href="https://t.me/s/pseudoyulife" target="_blank"><span op75 i-simple-icons-telegram /> Yu's Life</a> 频道并持续地写博客。从技术教程、效率工具、博客搭建到生活周报，不知不觉已经三年了；在这期间也非常幸运能够参与到 {RSSHub}、{Folo} 等开源社区中，做出一些微小的贡献。
 

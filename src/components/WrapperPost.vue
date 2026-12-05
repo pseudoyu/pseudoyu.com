@@ -1,5 +1,6 @@
 <script setup lang='ts'>
-import { formatDate } from '~/logics'
+import dayjs from 'dayjs'
+import { markRead } from '~/logics/machine'
 
 // Add TypeScript declarations for window properties
 declare global {
@@ -249,17 +250,21 @@ watch(currentTheme, () => {
   setTimeout(refreshCommentCounter, 300)
 })
 
-const ArtComponent = computed(() => {
-  let art = frontmatter.art
-  if (art === 'random')
-    art = Math.random() > 0.5 ? 'plum' : 'dots'
-  if (typeof window !== 'undefined') {
-    if (art === 'plum')
-      return defineAsyncComponent(() => import('./ArtPlum.vue'))
-    else if (art === 'dots')
-      return defineAsyncComponent(() => import('./ArtDots.vue'))
-  }
-  return undefined
+// The prompt over every page: the command that would print it, and a few plain words on the right
+const command = computed(() => {
+  if (frontmatter.cmd)
+    return String(frontmatter.cmd).replace('$id', String((route.params as Record<string, string>).id ?? ''))
+  const path = route.path.replace(/\/$/, '').slice(1) || 'index'
+  return `cat ${path}.md`
+})
+
+const isRecord = computed(() => shouldShowComments.value && !!frontmatter.date)
+
+// reaching the end of a record counts as reading it
+const end = ref<HTMLElement>()
+useIntersectionObserver(end, ([entry]) => {
+  if (entry?.isIntersecting && isRecord.value)
+    markRead(route.path)
 })
 
 // Add a computed property to determine parent route based on frontmatter type
@@ -275,43 +280,38 @@ const parentRoute = computed(() => {
 
 <template>
   <div>
-    <ClientOnly v-if="ArtComponent">
-      <component :is="ArtComponent" />
-    </ClientOnly>
     <div
-      v-if="frontmatter.display ?? frontmatter.title"
-      class="prose m-auto mb-8"
+      v-if="frontmatter.head !== false"
+      class="prose m-auto mb-8 post-head"
       :lang="frontmatter.lang"
       :class="[frontmatter.wrapperClass]"
     >
-      <h1 class="mb-0 slide-enter-50">
+      <div class="pr not-prose">
+        <span class="p">&gt;#</span><span class="c">{{ command }}</span><span v-if="frontmatter.cmdNote" class="w">{{ frontmatter.cmdNote }}</span>
+      </div>
+      <h1 v-if="frontmatter.display ?? frontmatter.title" class="title hot">
         {{ frontmatter.display ?? frontmatter.title }}
       </h1>
-      <p
-        v-if="frontmatter.date"
-        class="opacity-50 !-mt-6 slide-enter-50"
-      >
-        {{ formatDate(frontmatter.date, false) }} <span v-if="frontmatter.duration">· {{ frontmatter.duration }}</span>
-        <span v-if="shouldShowComments"> · <span class="remark42__counter" :data-url="normalizedUrl" /> comments</span>
+      <p v-if="frontmatter.date" class="meta line">
+        <span>{{ dayjs(frontmatter.date).format('YYYY-MM-DD') }}</span>
+        <span v-if="frontmatter.duration">{{ frontmatter.duration }}</span>
+        <span v-if="shouldShowComments"><span class="remark42__counter" :data-url="normalizedUrl" /> comments</span>
       </p>
-      <p v-if="frontmatter.place" class="mt--4!">
-        <span op50>at </span>
+      <p v-if="frontmatter.place" class="meta line">
+        <span>at </span>
         <a v-if="frontmatter.placeLink" :href="frontmatter.placeLink" target="_blank">
           {{ frontmatter.place }}
         </a>
-        <span v-else font-bold>
+        <span v-else>
           {{ frontmatter.place }}
         </span>
       </p>
-      <p
-        v-if="frontmatter.subtitle"
-        class="opacity-50 !-mt-6 italic slide-enter"
-      >
+      <p v-if="frontmatter.subtitle" class="lead">
         {{ frontmatter.subtitle }}
       </p>
       <p
         v-if="frontmatter.draft"
-        class="slide-enter" bg-orange-4:10 text-orange-4 border="l-3 orange-4" px4 py2
+        class="meta" border="l-2 solid" px4 py2
       >
         This is a draft post, the content may be incomplete. Please check back later.
       </p>
@@ -324,56 +324,84 @@ const parentRoute = computed(() => {
       <slot />
     </article>
 
-    <!-- Comments section with Remark42 - only shown on blog posts and notes -->
-    <div v-if="shouldShowComments" class="prose m-auto mt-8 mb-8 slide-enter animate-delay-500 print:hidden">
-      <div class="comments">
+    <ClientOnly v-if="isRecord">
+      <PostToc :key="route.path" />
+    </ClientOnly>
+
+    <div ref="end" class="prose m-auto mt-14 print:hidden">
+      <PostNext v-if="isRecord" :path="route.path" :type="frontmatter.type || 'blog'" />
+
+      <!-- Comments section with Remark42 - only shown on blog posts and notes -->
+      <div v-if="shouldShowComments" class="comments">
         <div class="title">
           <span>Comments</span>
-          <span class="counter"><span class="remark42__counter" :data-url="normalizedUrl" /></span>
+          <span class="counter">remark42 · <span class="remark42__counter" :data-url="normalizedUrl" /></span>
         </div>
         <div id="remark42" />
       </div>
 
-      <div class="mt-4">
-        <span font-mono op50>> </span>
-        <RouterLink
-          :to="parentRoute"
-          class="font-mono op50 hover:op75"
-        >
+      <div v-if="route.path !== '/'" class="pr not-prose mt-8">
+        <span class="p">&gt;#</span>
+        <RouterLink :to="parentRoute" class="c cd">
           cd ..
         </RouterLink>
       </div>
-    </div>
-
-    <!-- Just navigation for non-blog pages -->
-    <div v-else-if="route.path !== '/'" class="prose m-auto mt-8 mb-8 slide-enter animate-delay-500 print:hidden">
-      <span font-mono op50>> </span>
-      <RouterLink
-        :to="parentRoute"
-        class="font-mono op50 hover:op75"
-      >
-        cd ..
-      </RouterLink>
     </div>
   </div>
 </template>
 
 <style>
-.comments {
-  margin-top: 2rem;
+.post-head .pr {
+  margin-bottom: 18px;
 }
-
+.post-head .title {
+  margin: 0;
+  font: 600 32px/40px var(--font-body);
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  text-wrap: balance;
+}
+.post-head .meta.line {
+  margin: 14px 0 0;
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font: 400 12px/18px var(--font-mono);
+  color: var(--color-text-muted);
+}
+.post-head .meta a {
+  color: var(--color-text-secondary);
+}
+.post-head .lead {
+  margin-top: 12px;
+  color: var(--color-text-muted);
+}
+.comments {
+  margin-top: 48px;
+}
 .comments .title {
-  font-size: 1.25rem;
-  font-weight: bold;
-  margin-bottom: 1rem;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 12px;
+  height: 24px;
+  padding: 0 8px;
+  margin-bottom: 16px;
+  background: var(--color-title);
+  color: var(--color-title-text);
+  font: 600 12px/1 var(--font-body);
 }
-
 .comments .counter {
-  font-size: 0.875rem;
-  opacity: 0.5;
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--color-title-dim);
+}
+.cd {
+  text-decoration: none;
+  border: 0 !important;
+  color: var(--color-text-secondary) !important;
+}
+.cd:hover {
+  background: var(--color-sel);
+  color: var(--color-on-sel) !important;
 }
 </style>

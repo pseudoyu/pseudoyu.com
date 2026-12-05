@@ -1,7 +1,7 @@
 ---
 title: Talks - pseudoyu
 display: ''
-art: plum
+head: false
 ---
 
 <SubNav />

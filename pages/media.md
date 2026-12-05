@@ -2,6 +2,8 @@
 title: Media Consumption - pseudoyu
 display: Media Consumption
 description: pseudoyu's Media Consumption
+cmd: 'ls media/'
+cmdNote: 'watched'
 ---
 
 <MediaConsumption />

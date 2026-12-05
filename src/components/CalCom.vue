@@ -48,7 +48,7 @@ if (typeof window !== 'undefined') {
 </script>
 
 <template>
-  <button :data-cal-link="link" btn-gray text-sm>
+  <button :data-cal-link="link" class="btn">
     <div i-ri-calendar-event-fill />
     {{ title }}
   </button>

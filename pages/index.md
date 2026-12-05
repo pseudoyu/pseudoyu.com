@@ -2,8 +2,12 @@
 title: pseudoyu
 description: pseudoyu's Portfolio
 image: https://www.pseudoyu.com/og.png
-art: random
+head: false
 ---
+
+<!-- @layout-full-width -->
+
+<MachineHome>
 
 Hey, I am pseudoyu, an indie developer & AI enthusiast.
 
@@ -40,3 +44,5 @@ Or mail me at <span font-mono>pseudoyu<span i-carbon-at/>connect.hku.hk</span>
 ---
 
 <SponsorButtons />
+
+</MachineHome>

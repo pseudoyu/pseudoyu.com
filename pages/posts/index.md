@@ -1,7 +1,7 @@
 ---
 title: Blog - pseudoyu
 display: ''
-art: plum
+head: false
 ---
 
 <SubNav />

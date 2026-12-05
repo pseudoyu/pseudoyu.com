@@ -2,7 +2,8 @@
 title: 友链
 description: pseudoyu's Friends
 image: https://www.pseudoyu.com/og/friends.png
-art: random
+cmd: 'associates'
+cmdNote: 'associates'
 ---
 
 - [Boyi](https://www.boyilu.com) - EXPECTO PATRONUM
