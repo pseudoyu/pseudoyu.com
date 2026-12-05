@@ -2,10 +2,15 @@
 import { plan } from '~/logics/heyanpo-plan'
 import { camOf } from '~/logics/house'
 
+// /house plays the plan as a simulation: once one runs, the footer says so
+defineProps<{ play?: boolean }>()
 // heyanpo's pixel plan in a sheet of the terminal's navy. Click a room: the admin walks there, and the HUD names the
 // camera that covers it
 const room = defineModel<string>({ default: 'genkan' })
-const name = computed(() => plan.rooms.find(r => r.id === room.value)?.name)
+// the room the admin is in on its way, which the footer and the camera follow
+const at = defineModel<string>('at', { default: 'genkan' })
+const name = computed(() => plan.rooms.find(r => r.id === at.value)?.name)
+const sim = ref('')
 </script>
 
 <template>
@@ -14,10 +19,10 @@ const name = computed(() => plan.rooms.find(r => r.id === room.value)?.name)
       <span>HEYANPO · 2LDK</span><span>SHEET 1/1</span>
     </div>
     <div class="well">
-      <HousePlan :room="room" @select="room = $event" />
+      <HousePlan :room="room" :play="play" @select="room = $event" @at="at = $event" @sim="sim = $event" />
     </div>
-    <div class="ft" aria-live="polite">
-      <span>ADMIN · {{ name }}</span><span>CAM {{ String(camOf(room).n).padStart(2, '0') }}</span>
+    <div class="ft" :aria-live="sim ? 'off' : 'polite'">
+      <span>{{ sim || `ADMIN · ${name}` }}</span><span>CAM {{ String(camOf(at).n).padStart(2, '0') }}</span>
     </div>
   </div>
 </template>
@@ -57,6 +62,13 @@ const name = computed(() => plan.rooms.find(r => r.id === room.value)?.name)
 .well {
   border: 1px solid var(--color-term-edge);
   box-shadow: 0 0 0 1px var(--edge-k);
+}
+/* from 921 to 1100 the page's head gives the sheet a 420px column (machine.css), short of the 1.5x plan: the sheet
+   fills it, the plan a little under 1.5x, instead of running past the window */
+@media (min-width: 921px) and (max-width: 1100px) {
+  .well {
+    max-width: 394px;
+  }
 }
 html.dark .well :deep(.pic) {
   filter: brightness(0.62) contrast(1.08) saturate(0.7);

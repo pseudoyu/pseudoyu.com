@@ -8,7 +8,6 @@ export const isDark = computed<boolean>({
     skyMode.value = v ? 'screen' : 'paper'
   },
 })
-export const englishOnly = useLocalStorage('antfu-english-only', false)
 export const galleryView = useLocalStorage<'cover' | 'contain'>('antfu-gallery-view', 'contain')
 
 /**

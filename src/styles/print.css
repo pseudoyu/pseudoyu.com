@@ -1,0 +1,89 @@
+/* E5, a record on paper: a filed record. The header strip goes on top (EggsLayer adds it at print time, with the
+   record's number and date), the title sits in a corner box, and nothing of the window prints: no strips, no rail,
+   no footer, no comments. "PRINTED FOR VISITOR n" is in the page's own bottom margin where the browser has one */
+.dossier-head {
+  display: none;
+}
+@media print {
+  /* ink on white whatever the screen shows: Screen and Samaritan print as Paper */
+  html,
+  html.dark,
+  html.sam,
+  html.dark.sam {
+    color-scheme: light;
+    --desk: #fff;
+    --sky-top: #fff;
+    --sky-bottom: #fff;
+    --sky-glow: #fff;
+    --sky-line: transparent;
+    --win-drop: transparent;
+    --color-bg: #fff;
+    --color-face: #fff;
+    --color-surface: #fff;
+    --color-surface-2: #f4f4f4;
+    --color-fill: #eee;
+    --color-fill-strong: #ddd;
+    --color-text: #000;
+    --color-text-secondary: #222;
+    --color-text-muted: #555;
+    --color-link: #000;
+  }
+  html.dark .prose {
+    --fg: #333;
+    --fg-deep: #111;
+    --fg-deeper: #000;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .dossier-head {
+    display: block;
+    margin: 0 0 18px;
+    padding: 6px 10px;
+    font:
+      600 9pt/1.4 ui-monospace,
+      Menlo,
+      monospace;
+    letter-spacing: 0.08em;
+    color: #000;
+    border: 1px solid #000;
+  }
+  .bar,
+  .win > .wbar,
+  footer.foot,
+  .pend,
+  .rail,
+  .eggs,
+  .find-live,
+  .lockf {
+    display: none !important;
+  }
+  .win {
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+  .page.rec .phead h1 {
+    position: relative;
+    display: inline-block;
+    padding: 4px 12px;
+  }
+  .page.rec .phead h1::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    --m: #000;
+    background:
+      linear-gradient(var(--m), var(--m)) 0 0 / 14px 2px,
+      linear-gradient(var(--m), var(--m)) 0 0 / 2px 14px,
+      linear-gradient(var(--m), var(--m)) 100% 0 / 14px 2px,
+      linear-gradient(var(--m), var(--m)) 100% 0 / 2px 14px,
+      linear-gradient(var(--m), var(--m)) 0 100% / 14px 2px,
+      linear-gradient(var(--m), var(--m)) 0 100% / 2px 14px,
+      linear-gradient(var(--m), var(--m)) 100% 100% / 14px 2px,
+      linear-gradient(var(--m), var(--m)) 100% 100% / 2px 14px;
+    background-repeat: no-repeat;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

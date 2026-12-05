@@ -11,21 +11,6 @@ export function rbox(w: number, h: number, d: number, r: number, seg = 3) {
   return g
 }
 
-/** Narrows a geometry toward its back (-z): at the back it is `k` of its size across and up, about (0, `cy`) */
-export function taper(g: BufferGeometry, k: number, cy: number) {
-  g.computeBoundingBox()
-  const { min, max } = g.boundingBox!
-  const p = g.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const t = (max.z - p.getZ(i)) / (max.z - min.z)
-    const s = 1 - (1 - k) * t * t
-    p.setX(i, p.getX(i) * s)
-    p.setY(i, cy + (p.getY(i) - cy) * s)
-  }
-  g.computeVertexNormals()
-  return g
-}
-
 /** Parts of one material, placed with their own `at`, joined into one geometry */
 export function join(parts: { g: BufferGeometry, at?: [number, number, number], rot?: [number, number, number] }[]) {
   const gs = parts.map(({ g, at, rot }) => {

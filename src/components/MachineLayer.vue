@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import type { MachineRecord, Pick } from '~/logics/machine'
-import { CLASSES, crtFocus, god, iconFor, jstDay, machineRecords, machineView, notice, PAGES, paletteOpen, pickNext, recordNo, reducedMotion, ring, samaritan, samaritanOn, say, terminalOpen, toggleMachineView, useVisitor, wipeVisitor } from '~/logics/machine'
+import { found, openFile } from '~/logics/finds'
+import { CLASSES, crtFocus, god, iconFor, jstDay, machineRecords, machineView, notice, PAGES, paletteOpen, ring, SAM_MS, samaritan, samaritanOn, say, terminalOpen, toCrt, toggleMachineView, useVisitor, wipeVisitor } from '~/logics/machine'
+import { blip } from '~/logics/sound'
 
-// Everything the window does besides showing pages: ⌘K, the follow frame, its own terminal, the simulations,
-// Samaritan, the payphone, the midnight wipe, god mode, M. Client only.
+// the full CRT, only once "can you hear me?" is asked away from the home
+const MachineCrt = defineAsyncComponent(() => import('./MachineCrt.vue'))
+
+// Everything the window does besides showing pages: ⌘K, the follow frame, Samaritan, the payphone, the midnight wipe,
+// god mode, M. Client only. ⌘K searches; its commands run in the CRT, the only terminal
 const router = useRouter()
 const route = useRoute()
 const records = machineRecords(router.getRoutes())
@@ -13,18 +17,33 @@ const COMMANDS = [
   'help',
   'ls',
   'whoami',
+  'cat',
+  'cd',
   'random',
+  'daily',
+  'cam',
+  'ch',
   'god',
   'samaritan',
   'can you hear me?',
 ]
+/** The ones that take what follows ("cat 12", "cd posts") */
+const ARGS = ['cat', 'cd', 'cam', 'ch']
+/** The command typed, if it is one; anything else is a search */
+function command(typed: string) {
+  const t = typed.trim().toLowerCase().replace(/[?？]$/, '')
+  return COMMANDS.some(c => t === c.replace('?', '')) || ARGS.some(c => t.startsWith(`${c} `))
+    ? typed.trim()
+    : ''
+}
 
-interface Item { t: string, d: string, kind: 'page' | 'post' | 'cmd', to?: string }
+interface Item { t: string, d: string, kind: 'page' | 'post' | 'cmd' | 'file', to?: string, cmd?: string }
+/** The visitor's file: what it keeps on them, and the anomalies */
+const FILE: Item = { t: 'My file', d: 'anomalies', kind: 'file' }
 
 const q = ref('')
 const sel = ref(0)
 const narrow = useMediaQuery('(max-width: 720px)')
-const out = ref('')
 const input = ref<HTMLInputElement>()
 
 const items = computed<Item[]>(() => {
@@ -39,93 +58,104 @@ const items = computed<Item[]>(() => {
   if (!s) {
     return [
       ...pages.slice(0, 5),
+      FILE,
       ...posts.slice(0, 5),
     ]
   }
-  const cmds: Item[] = COMMANDS.filter(c => c.startsWith(s)).map(t => ({ t, d: 'command', kind: 'cmd' }))
-  return [
+  const cmds: Item[] = COMMANDS.filter(c => c.startsWith(s)).map(t => ({ t, d: 'in the CRT', kind: 'cmd' }))
+  const hits = [
     ...cmds,
     ...[
+      FILE,
       ...pages,
       ...posts,
     ].filter(x => x.t.toLowerCase().includes(s) || x.to?.toLowerCase().includes(s)),
   ].slice(0, 9)
+  // nothing here: the CRT asks the Machine (src/logics/ask.ts)
+  return hits.length
+    ? hits
+    : [
+        {
+          t: 'ASK THE MACHINE →',
+          d: 'in the CRT',
+          kind: 'cmd',
+          cmd: `ask ${q.value.trim()}`,
+        },
+      ]
 })
-const sim = ref<{ lit: Set<number>, pick: Pick, cur: MachineRecord, k: number, n: number, done: boolean } | null>(null)
 watch(q, () => {
   sel.value = 0
-  out.value = ''
-  sim.value = null
 })
 
+// whatever had the keyboard when ⌘K or the full CRT opened gets it back when they close without going anywhere
+let opener: HTMLElement | null = null
+function giveBack() {
+  if (opener?.isConnected)
+    opener.focus()
+  opener = null
+}
 function open() {
   q.value = ''
-  out.value = ''
-  sim.value = null
   sel.value = 0
+  opener = document.activeElement as HTMLElement | null
   paletteOpen.value = true
 }
 function close() {
   paletteOpen.value = false
 }
+/** Esc, the backdrop or the close button: nothing chosen */
+function dismiss() {
+  close()
+  giveBack()
+}
+watch(terminalOpen, (v) => {
+  if (v)
+    opener ??= document.activeElement as HTMLElement | null
+  else
+    giveBack()
+})
 watch(paletteOpen, (v) => {
   if (v)
     nextTick(() => input.value?.focus())
 })
 
+// what devtools' machine.help() and machine.whoami() print
 function help() {
   return [
     'ls                every section',
     'whoami            your number here',
     'random            let it pick a record for you',
-    'god               see where every link goes (or hold G)',
+    'god               every link, or hold G',
     'M                 its view',
     'can you hear me?  …',
     'samaritan         don\'t',
   ].join('\n')
 }
 function whoami() {
-  return `Visitor ${no.value}, classified ${cls.value.toLowerCase()}.\nFinish three records and you become relevant; a whole series, or three days back, and you are an asset. You have finished ${read.value.length}.\nThis number lives only in your browser.`
+  return `Visitor ${no.value}, classified ${cls.value.toLowerCase()}.\nFinish three records and you become relevant; ten, and you are an asset; break the book cipher and you are an analog interface. You have finished ${read.value.length}.\nThis number lives only in your browser.`
 }
 
+// a command goes to the CRT; anything else is a page or a record
 function run(item?: Item) {
-  const typed = q.value.trim().toLowerCase()
-  const cmd = COMMANDS.includes(typed)
-    ? typed
-    : item?.kind === 'cmd'
-      ? item.t
-      : ''
-  if (!cmd) {
-    if (item?.to) {
-      close()
-      router.push(item.to)
-    }
-    return
-  }
-  if (cmd === 'help') {
-    out.value = help()
-  }
-  else if (cmd === 'ls') {
-    out.value = PAGES.map(([, to]) => `${to.slice(1)}/`).join('   ')
-  }
-  else if (cmd === 'whoami') {
-    out.value = whoami()
-  }
-  else if (cmd === 'random') {
-    simulate()
-  }
-  else if (cmd === 'god') {
+  if (item?.kind === 'file' && !command(q.value)) {
     close()
-    god(true)
-    setTimeout(god, 2600, false)
+    opener = null
+    return openFile()
   }
-  else if (cmd === 'samaritan') {
+  const cmd = command(q.value) || (item?.kind === 'cmd'
+    ? item.cmd ?? item.t
+    : '')
+  if (cmd) {
     close()
-    samaritan()
+    toCrt(cmd)
+    // the full CRT hands the keyboard back when it closes; the home one keeps it
+    if (!terminalOpen.value)
+      opener = null
   }
-  else if (cmd === 'can you hear me?') {
+  else if (item?.to) {
     close()
-    terminalOpen.value = true
+    opener = null
+    router.push(item.to)
   }
 }
 
@@ -139,59 +169,11 @@ function onKey(e: KeyboardEvent) {
     e.preventDefault()
   }
   else if (e.key === 'Enter') {
-    if (sim.value?.done)
-      return go(sim.value.pick.record)
     run(items.value[sel.value])
   }
   else if (e.key === 'Escape') {
-    close()
+    dismiss()
   }
-}
-
-// ---- random: it runs its simulations over the unread records, best guesses first, and lands on pickNext() ----
-const RUNS = 4096
-function simulate() {
-  const pick = pickNext(records)
-  if (!pick) {
-    out.value = 'You have read every record. Nothing left to predict.'
-    return
-  }
-  const index = new Map(records.map((r, i) => [r.path, i]))
-  // the run looks at the likeliest records more often, the way its odds do
-  const pool = pick.ranked.slice(0, 40)
-  const state = reactive({
-    lit: new Set<number>(),
-    pick,
-    cur: pool[0],
-    k: index.get(pick.record.path) ?? -1,
-    n: 0,
-    done: false,
-  })
-  sim.value = state
-  const steps = reducedMotion()
-    ? 1
-    : 24
-  let i = 0
-  const tick = () => {
-    i++
-    const at = pool.slice(0, Math.max(1, Math.ceil(pool.length * (1 - i / steps))))
-    state.cur = at[i % at.length]
-    state.lit = new Set(at.map(r => index.get(r.path) ?? -1))
-    state.n = Math.round(RUNS * i / steps)
-    if (i < steps) {
-      setTimeout(tick, 60)
-    }
-    else {
-      state.cur = pick.record
-      state.lit = new Set()
-      state.done = true
-    }
-  }
-  tick()
-}
-function go(r: MachineRecord) {
-  close()
-  router.push(r.path)
 }
 
 // ---- keys: ⌘K, M, hold G, Esc ----
@@ -204,7 +186,7 @@ useEventListener('keydown', (e: KeyboardEvent) => {
     e.preventDefault()
     // on the home page the CRT takes the keyboard, if it is on screen
     if (paletteOpen.value)
-      close()
+      dismiss()
     else if (!crtFocus.value?.())
       open()
     return
@@ -258,6 +240,7 @@ useIntervalFn(() => {
     return
   day = now
   say('00:00 JST · MEMORY COMPRESSING', 4000)
+  found('memory-compression')
   setTimeout(() => {
     wipeVisitor()
     const n = read.value.length
@@ -278,11 +261,11 @@ onMounted(() => {
   }
 })
 
-const samLeft = ref(10)
+const samLeft = ref(SAM_MS / 1000)
 watch(samaritanOn, (on) => {
   if (!on)
     return
-  samLeft.value = 10
+  samLeft.value = SAM_MS / 1000
   const t = setInterval(() => {
     samLeft.value--
     if (samLeft.value <= 0)
@@ -292,11 +275,13 @@ watch(samaritanOn, (on) => {
 
 // ---- the follow frame: four yellow corners slide to whatever the pointer or Tab is on, and close in while it is
 // pressed. Marked things (data-lock) and the page's controls take it ----
-const LOCKS = '[data-lock], main :is(.btn, .seg > *, .chk, a.tr)'
+const LOCKS = '[data-lock], main :is(.btn, .seg > *, a.tr)'
 const frame = ref<HTMLElement>()
 const frameLabel = ref('')
+const labelAt = ref<[number, number] | null>(null)
 const frameOn = ref(false)
 let framed: Element | null = null
+let relabel: MutationObserver | undefined
 function place(t: Element, pad = 4) {
   const f = frame.value
   if (!f)
@@ -307,12 +292,63 @@ function place(t: Element, pad = 4) {
   f.style.height = `${r.height + pad * 2}px`
   frameLabel.value = t.getAttribute('data-lock') || ''
   frameOn.value = true
+  if (framed !== t) {
+    blip()
+    // the thing framed may change its own label while it is held (a fact button counting up): follow it
+    relabel?.disconnect()
+    relabel?.observe(t, {
+      attributes: true,
+      attributeFilter: ['data-lock'],
+    })
+  }
   framed = t
+  nextTick(() => labelAt.value = labelSpot(r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2))
+}
+onMounted(() => relabel = new MutationObserver(() => framed && place(framed)))
+/** Any text of the page under the box (x, y, w, h): a grid of points, each checked against the text it lands on */
+function textUnder(x: number, y: number, w: number, h: number) {
+  for (let i = 0; i <= 8; i++) {
+    for (let j = 0; j <= 2; j++) {
+      const px = x + w * i / 8
+      const py = y + h * j / 2
+      const el = document.elementsFromPoint(px, py).find(e => !frame.value?.contains(e))
+      for (const n of el?.childNodes ?? []) {
+        if (n.nodeType !== 3 || !n.textContent?.trim())
+          continue
+        const range = document.createRange()
+        range.selectNodeContents(n)
+        if ([
+          ...range.getClientRects(),
+        ].some(t => px >= t.left - 2 && px <= t.right + 2 && py >= t.top - 2 && py <= t.bottom + 2)) {
+          return true
+        }
+      }
+    }
+  }
+  return false
+}
+// the label goes where it covers no text: above the frame, out to its left or right, or below; nowhere if all are taken
+function labelSpot(x: number, y: number, w: number, h: number): [number, number] | null {
+  const b = frame.value?.querySelector('b')
+  if (!b || !frameLabel.value)
+    return null
+  const lw = b.offsetWidth
+  const lh = b.offsetHeight
+  const spots: [number, number][] = [
+    [0, -lh - 3],
+    [-lw - 6, 0],
+    [w + 6, 0],
+    [0, h + 3],
+    [w - lw, -lh - 3],
+  ]
+  return spots.find(([dx, dy]) => x + dx >= 0 && x + dx + lw <= innerWidth && y + dy >= 0 && !textUnder(x + dx, y + dy, lw, lh)) ?? null
 }
 function unframe() {
   frameOn.value = false
   framed = null
+  relabel?.disconnect()
 }
+onUnmounted(() => relabel?.disconnect())
 useEventListener(document, 'pointerover', (e: PointerEvent) => {
   const t = (e.target as Element | null)?.closest?.(LOCKS)
   if (t && t !== framed)
@@ -343,45 +379,30 @@ watch(() => route.path, unframe)
 
 <template>
   <div ref="frame" class="lockf" :class="{ on: frameOn }" aria-hidden="true">
-    <b>{{ frameLabel }}</b>
+    <b :class="{ off: !labelAt }" :style="labelAt && { left: `${labelAt[0]}px`, top: `${labelAt[1]}px` }">{{ frameLabel }}</b>
   </div>
 
-  <div v-if="paletteOpen" class="pal-wrap" @click.self="close">
+  <div v-if="paletteOpen" class="pal-wrap" @click.self="dismiss">
     <div class="pal win" role="dialog" aria-label="Search and commands">
       <div class="wbar">
         <span>Find</span><span class="meta">pseudoyu.com</span><span class="grow" /><span class="meta">{{ records.length }} records</span>
+        <button class="x" aria-label="Close" @click="dismiss">
+          <span i-carbon-close />
+        </button>
       </div>
       <label class="in">
         <span class="p">&gt;#</span>
         <input ref="input" v-model="q" :placeholder="narrow ? 'Search, or type help' : 'Search records, go to a page, or type help'" aria-label="Search" @keydown="onKey">
       </label>
-      <div v-if="sim" class="sim">
-        <div class="sub">
-          {{ sim.done ? 'Ran' : 'Running' }} {{ RUNS.toLocaleString('en-US') }} simulations · {{ sim.pick.ranked.length }} unread
-        </div>
-        <div class="count">
-          {{ sim.n.toLocaleString('en-US') }} <span class="no" :class="{ k: sim.done }">{{ recordNo(sim.cur.no) }}</span>
-        </div>
-        <div class="cells" aria-hidden="true">
-          <i v-for="(_, i) in records" :key="i" :class="{ x: sim.lit.has(i), k: sim.done && i === sim.k }" />
-        </div>
-        <button v-if="sim.done" class="pick" @click="go(sim.pick.record)">
-          <span class="sub">P(finish) <b>{{ sim.pick.p.toFixed(2) }}</b> · {{ sim.pick.reason }} · ↵ to open</span>
-          <span class="t">{{ sim.pick.record.title }}</span>
-        </button>
-      </div>
-      <ul v-else class="list">
+      <ul class="list">
         <li v-for="(r, i) in items" :key="r.kind + r.t + r.d" :class="{ on: i === sel }" @mouseenter="sel = i" @click="run(r)">
-          <img class="ico" :src="iconFor(r.kind === 'page' ? r.d : r.kind === 'post' ? 'record' : 'command')" alt="" width="16" height="16">
+          <img class="ico" :src="iconFor(r.kind === 'page' ? r.d : r.kind === 'post' ? 'record' : r.kind === 'file' ? '/about' : 'command')" alt="" width="16" height="16">
           <span class="t">{{ r.t }}</span><span class="d">{{ r.d }}</span>
         </li>
         <li v-if="!items.length">
           <span class="d">No such record.</span>
         </li>
       </ul>
-      <div v-if="out" class="out">
-        {{ out }}
-      </div>
       <div class="ft">
         <span><span class="kbd">↑↓</span> choose</span><span><span class="kbd">↵</span> open</span><span><span class="kbd">esc</span> close</span>
       </div>
@@ -391,6 +412,7 @@ watch(() => route.path, unframe)
   <!-- can you hear me?: the home CRT answers if it is there; any other page mounts one, already full -->
   <MachineCrt v-if="terminalOpen && !crtFocus" full />
 
+  <ShowFrame v-if="samaritanOn" moment="samaritan" :ms="300" />
   <div v-if="samaritanOn" class="sam-bar" role="status">
     <i class="tri" />SAMARITAN<span class="r">IN CONTROL · VISITOR {{ no }} FLAGGED</span><span class="cd">{{ String(samLeft).padStart(2, '0') }}</span>
   </div>
@@ -427,10 +449,11 @@ watch(() => route.path, unframe)
   box-shadow: var(--well);
   font: 400 14px/20px var(--font-mono);
 }
+/* the prompt and the close button stay grey: the one yellow here is the row you are on */
 .in .p {
   padding: 0 5px;
   background: var(--color-title);
-  color: var(--color-title-text);
+  color: var(--color-title-dim);
   font-weight: 600;
 }
 input {
@@ -483,15 +506,6 @@ li.on {
 li.on .d {
   color: inherit;
 }
-.out {
-  margin: 0 6px 6px;
-  padding: 8px 10px;
-  white-space: pre-wrap;
-  font: 400 13px/20px var(--font-mono);
-  background: var(--color-surface);
-  border: 1px solid;
-  border-color: var(--well-edge);
-}
 .ft {
   display: flex;
   gap: 14px;
@@ -501,64 +515,6 @@ li.on .d {
   font: 400 12px/1 var(--font-body);
   color: var(--color-text-secondary);
 }
-.sim {
-  margin: 6px;
-  padding: 14px;
-  background: var(--color-term);
-  color: var(--color-term-text);
-  border: 1px solid var(--edge-k);
-}
-.count {
-  display: flex;
-  justify-content: space-between;
-  font: 500 32px/40px var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-.count .no {
-  color: var(--color-term-dim);
-}
-.count .no.k,
-.pick b {
-  color: var(--color-term-accent);
-  font-weight: 500;
-}
-.sub {
-  font: 400 12px/18px var(--font-mono);
-  color: var(--color-term-dim);
-}
-.cells {
-  margin-top: 14px;
-  display: grid;
-  grid-template-columns: repeat(30, 1fr);
-  gap: 3px;
-}
-.cells i {
-  aspect-ratio: 1;
-  background: rgba(236, 228, 207, 0.14);
-}
-.cells i.x {
-  background: rgba(236, 228, 207, 0.5);
-}
-.cells i.k {
-  background: var(--color-term-accent);
-}
-.pick {
-  width: 100%;
-  margin-top: 14px;
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  color: inherit;
-  background: none;
-  border-top: 1px solid var(--color-term-edge);
-  cursor: pointer;
-}
-.pick .t {
-  font: 400 16px/26px var(--font-body);
-}
-
 .sam-bar {
   position: fixed;
   left: 0;
@@ -591,6 +547,35 @@ li.on .d {
   margin-left: auto;
   font-size: 20px;
   color: var(--color-sel);
+}
+/* the close button is for a thumb; a keyboard has esc, and the hints say so */
+.x {
+  display: none;
+}
+@media (pointer: coarse) {
+  .wbar {
+    height: 44px;
+    padding-right: 0;
+  }
+  .x {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    margin-left: 4px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--color-title-dim);
+    cursor: pointer;
+  }
+  .x span {
+    width: var(--ctl-icon);
+    height: var(--ctl-icon);
+  }
+  .ft {
+    display: none;
+  }
 }
 @media (max-width: 720px) {
   .pal-wrap {

@@ -166,20 +166,20 @@ useHead({
     <div class="acts daily-acts">
       <!-- The prerendered page has no query, so these only appear once the app runs -->
       <span v-if="tag && mounted" class="tag">#{{ tag }}</span>
-      <RouterLink v-if="tag && mounted" class="btn sm" to="/daily">
+      <RouterLink v-if="tag && mounted" class="btn" to="/daily">
         Show all
       </RouterLink>
-      <RouterLink v-if="paged && mounted" class="btn sm" :to="tag ? { path: '/daily', query: { tag } } : '/daily'">
+      <RouterLink v-if="paged && mounted" class="btn" :to="tag ? { path: '/daily', query: { tag } } : '/daily'">
         Show latest
       </RouterLink>
-      <a class="btn sm" :href="`https://t.me/${CHANNEL}`" target="_blank" rel="noopener">Telegram</a>
-      <a class="btn sm" href="/daily/feed.xml" target="_blank">RSS</a>
+      <a class="btn" :href="`https://t.me/${CHANNEL}`" target="_blank" rel="noopener">Telegram</a>
+      <a class="btn" href="/daily/feed.xml" target="_blank">RSS</a>
     </div>
 
     <div class="tbl daily">
       <div v-if="!timeline && error" class="tr state">
         <span class="sec">Couldn't load posts from Telegram.</span>
-        <button class="btn sm" @click="execute()">
+        <button class="btn" @click="execute()">
           Try again
         </button>
       </div>
@@ -188,7 +188,7 @@ useHead({
       </div>
       <div v-else-if="!posts.length" class="tr state">
         <span class="sec">Nothing here yet.</span>
-        <RouterLink v-if="paged || tag" class="btn sm" to="/daily">
+        <RouterLink v-if="paged || tag" class="btn" to="/daily">
           Back to latest
         </RouterLink>
       </div>
@@ -202,7 +202,7 @@ useHead({
         <div ref="end" class="tr state">
           <template v-if="olderError">
             <span class="sec">Couldn't load older posts.</span>
-            <button class="btn sm" @click="olderError = false">
+            <button class="btn" @click="olderError = false">
               Try again
             </button>
           </template>

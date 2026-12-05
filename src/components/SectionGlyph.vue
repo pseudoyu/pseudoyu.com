@@ -28,7 +28,6 @@ const GLYPHS: Record<string, string> = {
   // microphone and sound
   talks: `<rect x="27" y="8" width="10" height="17" rx="5"/><path d="M22 20 Q22 31 32 31 Q42 31 42 20 M32 31 V38 M25 38 H39"/><path ${T} d="M46 12 Q52 19 46 26 M50 8 Q59 19 50 30 M18 12 Q12 19 18 26"/>`,
   // headphones
-  podcasts: `<path d="M16 32 V27 Q16 9 32 9 Q48 9 48 27 V32"/><rect x="11" y="30" width="9" height="15" rx="2"/><rect x="44" y="30" width="9" height="15" rx="2"/><path ${T} d="M22 25 Q32 16 42 25 M14 34 V41 M50 34 V41"/>`,
   // the receiver off its hook, ringing
   chat: `<path d="M14 14 Q12 9 17 7 L22 6 L25 14 L20 16 Q22 27 30 34 L34 30 L41 35 L39 40 Q36 44 31 42 Q17 34 14 14 Z"/><path ${T} d="M38 8 Q45 11 46 19 M41 2 Q52 7 53 20 M31 14 Q35 15 36 19"/>`,
   // the house, in elevation, dimensioned
@@ -50,7 +49,7 @@ const lock = corners(2, -4, 60, 56, 6)
 
 <template>
   <svg
-    class="glyph" :height="size" :width="Math.round(size * 62 / 58)" viewBox="1 -5 62 58"
+    class="sect-glyph" :height="size" :width="Math.round(size * 62 / 58)" viewBox="1 -5 62 58"
     aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"
   >
     <g class="g-art" v-html="art" />

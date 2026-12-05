@@ -7,7 +7,7 @@ const sponsors = [
 
 <template>
   <section class="sect">
-    <SectHead :no="2" title="Sponsor tiers" glyph="sponsors" />
+    <SectHead id="backers" :no="2" title="Backers" glyph="sponsors" />
     <div class="tiers">
       <div class="group">
         <h3>Special Sponsor</h3>

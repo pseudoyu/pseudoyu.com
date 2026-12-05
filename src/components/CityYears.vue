@@ -2,10 +2,10 @@
 // The cities, in order, as the home trace runs them: one skyline each. Only the city and its place in the order: no
 // years, no employer, no title, nothing a reader could line up with a work history
 const CITIES = [
+  { city: 'suqian', name: 'Suqian' },
+  { city: 'hangzhou', name: 'Hangzhou' },
   { city: 'hku', name: 'Hong Kong' },
   { city: 'beijing', name: 'Beijing' },
-  { city: 'sf', name: 'San Francisco' },
-  { city: 'singapore', name: 'Singapore' },
   { city: 'tokyo', name: 'Tokyo' },
 ] as const
 </script>
@@ -65,29 +65,27 @@ p span {
   vertical-align: 2px;
   background: var(--color-text);
 }
+/* three then two, every row full: no city left alone on a row */
 @media (max-width: 1100px) {
   .cities {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  li:last-child {
-    grid-column: 1 / -1;
+  li {
+    grid-column: span 2;
   }
-  li:last-child .scene {
-    width: min(100%, 360px);
-    justify-self: end;
+  li:nth-child(n + 4) {
+    grid-column: span 3;
   }
 }
 @media (max-width: 720px) {
   .cities {
     grid-template-columns: minmax(0, 1fr);
   }
-  li {
+  li,
+  li:nth-child(n + 4) {
+    grid-column: auto;
     grid-template-columns: 104px minmax(0, 1fr);
     align-items: end;
-  }
-  li:last-child .scene {
-    width: auto;
-    justify-self: stretch;
   }
 }
 </style>

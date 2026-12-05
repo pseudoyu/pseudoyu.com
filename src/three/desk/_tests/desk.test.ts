@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { skyOf, sunAt, timeFor } from '../../../logics/sky.js'
 import { morningOf, nearest, rewoundAt, roomSun } from '../daylight.js'
-import { aim, detent, shake, spring, stepSpring, stopOf } from '../ease.js'
+import { aim, shake, spring, stepSpring } from '../ease.js'
 import { deskOrder, layoutFor, overlaps, TALL, WIDE } from '../layout.js'
 import { createWatchdog, deskMode, pickTier, QUALITY } from '../quality.js'
 import { HOLD_MS, offerOf, rewindAt, RUN_MS } from '../rewind.js'
@@ -35,19 +35,8 @@ describe('springs', () => {
   })
 })
 
-describe('knob detents', () => {
-  it('stops at the nearest of n stops and stays in range', () => {
-    assert.equal(detent(0.52, 11), 0.5)
-    assert.equal(detent(0.56, 11), 0.6)
-    assert.equal(detent(-3, 11), 0)
-    assert.equal(detent(9, 11), 1)
-    for (let v = -0.2; v <= 1.2; v += 0.013) {
-      const d = detent(v, 7)
-      assert.ok(Math.abs(d * 6 - Math.round(d * 6)) < 1e-9)
-      assert.equal(stopOf(d, 7), Math.round(d * 6))
-    }
-  })
-  it('a bell shake fades to nothing', () => {
+describe('the phone\'s bell', () => {
+  it('a shake fades to nothing', () => {
     assert.equal(shake(0, 900), 0)
     assert.equal(shake(900, 900), 0)
     assert.ok(Math.abs(shake(850, 900)) < 0.06)
@@ -167,7 +156,7 @@ describe('the sky in the room', () => {
     assert.equal(s.lamp, 0)
     assert.equal(s.dark, 0)
   })
-  it('morning is higher and paler, golden hour amber, dusk the screen\'s, night the lamp\'s', () => {
+  it('morning is higher and paler, golden hour amber, then the moon, navy, the lamp switched on, and at night full', () => {
     const am = at('10:00')
     const pm = at('15:30')
     const gold = at('16:00')
@@ -176,19 +165,25 @@ describe('the sky in the room', () => {
     assert.ok(am.dir[1] > pm.dir[1], 'higher')
     assert.ok(am.color[2] > pm.color[2] && pm.color[2] > gold.color[2], 'warmer as it sinks')
     assert.ok(gold.intensity > 0 && gold.dir[1] < pm.dir[1])
-    assert.equal(dusk.intensity, 0)
-    assert.ok(dusk.dark > 0.5 && dusk.lamp === 0)
+    assert.ok(dusk.dark > 0.5 && dusk.lamp === 0, 'blue hour, the lamp still off')
+    // on with the page's night (sky.ts: below -6°), off with its day
+    assert.equal(roomSun(-5.9, 230).lamp, 0)
+    assert.equal(roomSun(-6.1, 230).lamp, 1)
+    assert.ok(dusk.intensity > 0 && dusk.color[2] > dusk.color[0], 'moonlight')
     assert.equal(night.dark, 1)
     assert.equal(night.lamp, 1)
+    assert.ok(night.intensity > 0 && night.color[2] > night.color[1] && night.color[1] > night.color[0], 'navy')
+    assert.ok(night.dir[0] < -0.5 && night.dir[1] > pm.dir[1], 'from the same window, higher')
     assert.equal(skyOf(timeFor('at', '23:00', now)).phase, 'night')
   })
   it('the light moves without jumps through the whole day', () => {
     let last = at('00:00')
     for (let m = 5; m < 1440; m += 5) {
       const s = at(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
-      // where nothing lights it, the direction does not show
+      // where nothing lights it, the direction does not show; at dawn it sweeps from the moon's to the sun's in about
+      // half an hour, a fifth of a radian at most every five minutes
       if (s.intensity + last.intensity > 0)
-        assert.ok(Math.hypot(s.dir[0] - last.dir[0], s.dir[1] - last.dir[1], s.dir[2] - last.dir[2]) < 0.08)
+        assert.ok(Math.hypot(s.dir[0] - last.dir[0], s.dir[1] - last.dir[1], s.dir[2] - last.dir[2]) < 0.2)
       assert.ok(Math.abs(s.intensity - last.intensity) < 1.2)
       last = s
     }
@@ -213,6 +208,14 @@ describe('layout', () => {
     const order = deskOrder(WIDE)
     const xs = order.map(id => Math.round(WIDE[id].x / 6))
     assert.deepEqual(xs, [...xs].sort((a, b) => a - b))
-    assert.equal(order.length, 6)
+    // the buttons under the desk (DeskScene) carry these numbers on every screen
+    assert.deepEqual(order, [
+      'phone',
+      'tapes',
+      'plan',
+      'mini',
+      'printer',
+      'prints',
+    ])
   })
 })

@@ -68,11 +68,16 @@ const hasNote = computed(() => rows.value.some(m => m.note))
   font-size: 12px;
 }
 @media (max-width: 720px) {
+  /* one row that scrolls sideways, the page's edges as its ends */
   .seg {
-    flex-wrap: wrap;
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .seg > * {
-    flex: 1 0 30%;
+    flex: none;
+    padding: 0 14px;
   }
   .tr:not(.head) {
     grid-template-columns: minmax(0, 1fr) auto;

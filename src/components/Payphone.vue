@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // /chat: the payphone the Machine rings, laid out like a page of the theme site: what it is on the left, the one object on
 // the right. Each line is one of the Cal.com bookings further down
-import { useVisitor } from '~/logics/machine'
+import { contacted, useVisitor } from '~/logics/machine'
 
-withDefaults(defineProps<{ title?: string }>(), { title: '聊聊天！' })
+withDefaults(defineProps<{ title?: string }>(), { title: 'Let\'s talk' })
 const { no } = useVisitor()
 </script>
 
@@ -18,7 +18,7 @@ const { no } = useVisitor()
         </div>
         <h1>{{ title }}</h1>
         <p class="lead">
-          It rang, so you are here. Lift the handset, or pick a line below. Both are Cal.com bookings further down this page.
+          {{ contacted ? 'It rang, so you are here. ' : '' }}Lift the handset, or pick a line below. Both are Cal.com bookings further down this page.
         </p>
         <div class="tbl lines">
           <div class="tr head">
@@ -34,7 +34,7 @@ const { no } = useVisitor()
         </div>
       </div>
       <div class="stand">
-        <PhoneBooth ringing />
+        <PhoneBooth />
         <div class="capline">
           Pseudoyu · line 4 · lift the handset
         </div>

@@ -1,0 +1,328 @@
+<script setup lang="ts">
+import { reducedMotion } from '~/logics/machine'
+import { showFile } from '~/logics/show'
+
+// A moment drawn here in the site's own look: the boot card, the 404's irrelevant still, Samaritan's flash, the CRT's
+// camera grid, Bear's card on /house. A file Yu lists in the manifest goes over the drawing once it has loaded.
+// `ms` makes it a flash that takes itself away (skipped under reduced motion); `n` is the camera the grid lands on
+const props = defineProps<{ moment: 'boot' | 'irrelevant' | 'samaritan' | 'grid' | 'bear', ms?: number, n?: number }>()
+
+const src = showFile(props.moment)
+const loaded = ref(false)
+const shown = ref(!props.ms || !reducedMotion())
+onMounted(() => {
+  if (props.ms && shown.value)
+    setTimeout(() => shown.value = false, props.ms)
+})
+
+// our own dog, sitting, facing left, in pixels: B coat, D nose, collar and paws, E eye
+const BEAR = [
+  '....B...B.........',
+  '....BB.BB.........',
+  '....BBBBB.........',
+  '...BBEBBB.........',
+  'DBBBBBBBB.........',
+  '.BBBBBBBB.........',
+  '...BBBBBB.........',
+  '....DDDDD.........',
+  '....BBBBBB........',
+  '....BBBBBBB.......',
+  '....BBBBBBBB......',
+  '....BB.BBBBBB.....',
+  '....BB.BBBBBBB.BB.',
+  '....BB.BBBBBBBBB..',
+  '....BB..BBBBBB....',
+  '...DDD.DDDDDDD....',
+]
+const px = BEAR.flatMap((row, y) => [...row].flatMap((c, x) => c === '.'
+  ? []
+  : [
+      { x, y, c },
+    ]))
+</script>
+
+<template>
+  <figure v-if="moment === 'bear'" class="sf bear">
+    <div class="sunken pic">
+      <svg viewBox="-3 -2 24 20" aria-hidden="true" shape-rendering="crispEdges">
+        <rect v-for="p in px" :key="`${p.x}.${p.y}`" :x="p.x" :y="p.y" width="1" height="1" :class="p.c" />
+      </svg>
+      <img v-if="src" v-show="loaded" :src="src" alt="Bear" loading="lazy" decoding="async" @load="loaded = true">
+      <span class="tag">ASSET</span>
+    </div>
+    <figcaption><b>ASSET: BEAR</b><span>Keeps the house · status: on watch</span></figcaption>
+  </figure>
+
+  <div v-else-if="shown" class="sf" :class="moment" aria-hidden="true">
+    <template v-if="moment === 'boot'">
+      <span class="corner"><i /><i /><i /><i /></span>
+      <span class="t"><b>EVERY VISIT IS A RECORD.</b><span>PSEUDOYU · MODEL 4</span></span>
+    </template>
+
+    <svg v-else-if="moment === 'irrelevant'" viewBox="0 0 640 200">
+      <path d="M0 150 H640 M0 175 H640 M320 150 L120 200 M320 150 L520 200 M320 150 V200" />
+      <g class="who">
+        <circle cx="250" cy="62" r="14" /><path d="M226 150 Q228 92 250 88 Q272 92 274 150 Z" />
+        <circle cx="410" cy="72" r="12" /><path d="M390 150 Q392 102 410 98 Q428 102 430 150 Z" />
+      </g>
+      <g class="box">
+        <path d="M214 38 h12 M214 38 v12 M286 38 h-12 M286 38 v12 M214 152 h12 M214 152 v-12 M286 152 h-12 M286 152 v-12" />
+        <rect x="214" y="156" width="72" height="14" /><text x="250" y="166.5">IRRELEVANT</text>
+      </g>
+      <g class="box">
+        <path d="M380 52 h10 M380 52 v10 M440 52 h-10 M440 52 v10 M380 152 h10 M380 152 v-10 M440 152 h-10 M440 152 v-10" />
+      </g>
+      <text class="hud" x="12" y="18">CAM 404 · NOT IN THE RECORDS</text>
+    </svg>
+
+    <template v-else-if="moment === 'samaritan'">
+      <span class="t"><b>SAMARITAN</b><span>ASSESSING VISITOR</span><i /></span>
+    </template>
+
+    <template v-else-if="moment === 'grid'">
+      <span v-for="i in 6" :key="i" class="cell" :class="{ on: i === n }"><span>CAM 0{{ i }}</span></span>
+    </template>
+
+    <img v-if="src" v-show="loaded" :src="src" alt="" decoding="async" @load="loaded = true">
+  </div>
+</template>
+
+<style scoped>
+.sf {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.04em;
+}
+.sf > img,
+.pic > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* the CRT's first boot: a white corner box closing on one line, before the boot text */
+.boot {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #050505;
+  color: #ecebe4;
+}
+/* the box where it closes (22% 14% of the glass); each corner starts out at 8% 4% and moves in by transform, so
+   nothing is laid out again on the way (an animated inset counts as layout shift). In the box's own units: 10% of
+   the glass is 10/72 of the box's width, 14% is 14/56 of its height */
+.boot .corner {
+  position: absolute;
+  inset: 22% 14%;
+  container-type: size;
+}
+.boot .corner i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 0 solid currentColor;
+  animation: close 1.2s steps(6) both;
+}
+.boot .corner i:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-width: 1px 0 0 1px;
+  --x: -13.89cqw;
+  --y: -25cqh;
+}
+.boot .corner i:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-width: 1px 1px 0 0;
+  --x: 13.89cqw;
+  --y: -25cqh;
+}
+.boot .corner i:nth-child(3) {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 1px 1px;
+  --x: -13.89cqw;
+  --y: 25cqh;
+}
+.boot .corner i:nth-child(4) {
+  right: 0;
+  bottom: 0;
+  border-width: 0 1px 1px 0;
+  --x: 13.89cqw;
+  --y: 25cqh;
+}
+.boot .t {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+}
+.boot .t b {
+  font: 600 16px/20px var(--font-mono);
+}
+.boot .t span {
+  color: #8b8b88;
+}
+@keyframes close {
+  from {
+    transform: translate(var(--x), var(--y));
+  }
+}
+
+/* the 404: a still from a camera that has nothing on file, at a fifth, in the right of the panel where no text runs;
+   on phones a band of its own under the list */
+.irrelevant {
+  left: auto;
+  width: 38%;
+  pointer-events: none;
+  opacity: 0.2;
+  color: var(--color-text);
+}
+@media (max-width: 720px) {
+  .irrelevant {
+    position: relative;
+    inset: auto;
+    width: auto;
+    height: 120px;
+    margin-top: 12px;
+  }
+}
+.irrelevant svg {
+  width: 100%;
+  height: 100%;
+}
+.irrelevant path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+.irrelevant .who > * {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.5;
+}
+.irrelevant .box path {
+  stroke-width: 2;
+}
+.irrelevant .box rect {
+  fill: currentColor;
+}
+.irrelevant text {
+  font: 600 10px var(--font-mono);
+  text-anchor: middle;
+  fill: var(--color-bg);
+}
+.irrelevant text.hud {
+  text-anchor: start;
+  fill: currentColor;
+}
+
+/* Samaritan takes the screen: white, black type, a bar filling */
+.samaritan {
+  position: fixed;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(180deg, #fff 0 23px, #e4e4e0 23px 24px);
+  color: #000;
+}
+.samaritan .t {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.samaritan b {
+  font: 600 32px/40px var(--font-mono);
+  letter-spacing: 0.2em;
+}
+.samaritan i {
+  width: 240px;
+  height: 4px;
+  background:
+    linear-gradient(#000, #000) left / 0 100% no-repeat,
+    #d0d0cc;
+  animation: fill 0.3s linear forwards;
+}
+@keyframes fill {
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+/* the CRT between cameras: all six at once, the next one boxed */
+.grid {
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  background: #050505;
+}
+.grid .cell {
+  position: relative;
+  background: linear-gradient(160deg, #2b3238, #121518 70%);
+}
+.grid .cell span {
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  font-size: 10px;
+  color: #b5b5b1;
+}
+.grid .cell.on {
+  outline: 2px solid var(--color-sel);
+  outline-offset: -2px;
+}
+
+/* Bear's card on /house */
+.bear {
+  position: static;
+  overflow: visible;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.bear .pic {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.bear svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.bear rect.B {
+  fill: #b08a52;
+}
+.bear rect.D {
+  fill: #2a241c;
+}
+.bear rect.E {
+  fill: #0a0a0a;
+}
+.bear .tag {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 14px;
+  background: var(--color-title);
+  color: var(--color-title-dim);
+}
+.bear figcaption {
+  display: grid;
+  gap: 2px;
+  color: var(--color-text-muted);
+}
+.bear figcaption b {
+  font-weight: 600;
+  color: var(--color-text);
+}
+</style>

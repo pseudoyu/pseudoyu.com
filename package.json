@@ -3,12 +3,13 @@
   "private": true,
   "packageManager": "pnpm@12.26.0",
   "scripts": {
-    "build": "cross-env NODE_ENV=production vite-ssg build && tsx ./scripts/copy-fonts.ts && tsx ./scripts/rss.ts && cp _redirects dist/_redirects",
+    "build": "tsx ./scripts/records.ts && cross-env NODE_ENV=production vite-ssg build && tsx ./scripts/check-client-index.ts && tsx ./scripts/copy-fonts.ts && tsx ./scripts/rss.ts && cp _redirects dist/_redirects",
     "dev": "vite --port 3333",
     "preview": "vite preview",
     "lint": "eslint .",
     "compress": "tsx scripts/img-compress-staged.ts",
     "photos": "tsx scripts/photos-manage.ts",
+    "images:sizes": "tsx scripts/image-sizes.ts",
     "prepare": "simple-git-hooks",
     "test": "tsx --test \"api/**/*.test.ts\" \"src/**/*.test.ts\""
   },

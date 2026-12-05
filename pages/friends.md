@@ -3,8 +3,9 @@ title: 友链
 display: Friends
 description: pseudoyu's Friends
 image: https://www.pseudoyu.com/og/friends.png
+subtitle: Friends whose sites I keep reading. Each name goes to their site.
 cmd: 'associates'
-cmdNote: 'associates'
+cmdNote: 'on file'
 ---
 
 <!-- @layout-full-width -->
@@ -46,3 +47,5 @@ cmdNote: 'associates'
   <a class="tr" href="https://wsdjeg.net/" target="_blank" rel="noopener"><span class="n">Eric's Blog</span><span class="sec">时光荏苒，岁月如梭</span></a>
 </div>
 </div>
+
+<SponsorsView />

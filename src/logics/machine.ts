@@ -2,6 +2,10 @@
 // (localStorage) and are never sent anywhere.
 import type { RouteRecordNormalized } from 'vue-router'
 import type { DailyPage, DailyPost } from '../../api/daily/_shared'
+import { found, isFound } from './finds'
+import { jst, jstDay } from './jst'
+
+export { jst, jstDay }
 
 export interface MachineRecord {
   path: string
@@ -23,7 +27,8 @@ export function machineRecords(routes: RouteRecordNormalized[]): MachineRecord[]
     .map(({ r, fm }) => ({
       path: r.path,
       title: String(fm.title || '').trim(),
-      date: new Date(fm.date).toISOString(),
+      // in Tokyo's offset, so every list that cuts the date out of it prints the same day
+      date: jst(fm.date),
       type: String(fm.type || 'blog'),
       lang: fm.lang,
       duration: fm.duration,
@@ -38,29 +43,24 @@ export function recordNo(n: number) {
   return `R-${String(n).padStart(3, '0')}`
 }
 
-/** Every section, in the order the status line and `ls` show them */
+/** The top nav, on the desk and in the phone's menu; the rest is reached from home, About, the footer and ⌘K */
 export const SECTIONS = [
   ['Blog', '/posts'],
   ['Daily', '/daily'],
-  ['Projects', '/projects'],
-  ['Talks', '/talks'],
-  ['Media', '/media'],
   ['Photos', '/photos'],
-  ['Chat', '/chat'],
-  ['House', '/house'],
+  ['Projects', '/projects'],
+  ['About', '/about'],
 ] as const
 
 export const PAGES = [
   ['Blog', '/posts'],
   ['Notes', '/notes'],
   ['Talks', '/talks'],
-  ['Podcasts', '/podcasts'],
   ['Daily', '/daily'],
   ['Projects', '/projects'],
   ['Media', '/media'],
   ['Photos', '/photos'],
   ['Friends', '/friends'],
-  ['Sponsors', '/sponsors-list'],
   ['Chat', '/chat'],
   ['About', '/about'],
   ['House', '/house'],
@@ -80,13 +80,11 @@ const ICONS: Record<string, string> = {
   '/posts': 'folder-documents',
   '/notes': 'text-x-generic',
   '/talks': 'audio-input-microphone',
-  '/podcasts': 'audio-volume-high',
   '/daily': 'network-wireless-hotspot',
   '/projects': 'folder-development',
   '/media': 'folder-videos',
   '/photos': 'folder-pictures',
   '/friends': 'network-workgroup',
-  '/sponsors-list': 'preferences-desktop-effects',
   '/chat': 'preferences-desktop-feedback',
   '/about': 'preferences-desktop-user',
   '/house': 'go-home',
@@ -121,39 +119,26 @@ export function seriesOf(r: MachineRecord) {
   return r.title.match(/^([^#]+)#\d/)?.[1].trim().toLowerCase()
 }
 
-/** Its day turns over at midnight in Tokyo */
-export function jstDay(d = new Date()) {
-  return jst(d.toISOString()).slice(0, 10)
-}
+export const CLASSES = [
+  'IRRELEVANT',
+  'RELEVANT',
+  'ASSET',
+  'ANALOG INTERFACE',
+] as const
 
-export const CLASSES = ['IRRELEVANT', 'RELEVANT', 'ASSET'] as const
-
-/** 0 irrelevant; 1 relevant after three records read; 2 an asset after a whole series read or three days back */
-function levelOf(read: string[], days: string[], records: MachineRecord[]) {
-  const done = new Set(read)
-  const series = new Map<string, MachineRecord[]>()
-  for (const r of records) {
-    const s = seriesOf(r)
-    if (s) {
-      series.set(s, [
-        ...(series.get(s) || []),
-        r,
-      ])
-    }
-  }
-  if (days.length >= 3 || [
-    ...series.values(),
-  ].some(l => l.length > 1 && l.every(r => done.has(norm(r.path))))) {
-    return 2
-  }
-  return read.length >= 3
-    ? 1
-    : 0
+/** 0 irrelevant; 1 relevant after three records read; 2 an asset after ten; 3 an analog interface once the book cipher is broken */
+function levelOf(read: string[], solved: boolean) {
+  return solved
+    ? 3
+    : read.length >= 10
+      ? 2
+      : read.length >= 3
+        ? 1
+        : 0
 }
 
 export function useVisitor() {
   const mounted = useMounted()
-  const records = machineRecords(useRouter().getRoutes())
   onMounted(() => {
     if (!visitorNo.value)
       visitorNo.value = String(1000 + Math.floor(Math.random() * 9000))
@@ -166,7 +151,7 @@ export function useVisitor() {
     ? readPaths.value
     : [])
   const level = computed(() => mounted.value
-    ? levelOf(readPaths.value, visitDays.value, records)
+    ? levelOf(readPaths.value, isFound('cipher'))
     : 0)
   return {
     no: computed(() => (mounted.value && visitorNo.value) || '····'),
@@ -279,41 +264,6 @@ export function ring(here = '') {
   return true
 }
 
-/** 404: the records the asked path most likely meant, by how alike the path is to each slug and title */
-export function likelyMeant(path: string, records: MachineRecord[], n = 3) {
-  const grams = (s: string) => {
-    const t = s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-    const g = new Set<string>()
-    for (let i = 0; i < t.length - 1; i++)
-      g.add(t.slice(i, i + 2))
-    return g
-  }
-  // Dice coefficient: shared letter pairs over all letter pairs
-  const dice = (a: Set<string>, b: Set<string>) => {
-    let k = 0
-    a.forEach(x => b.has(x) && k++)
-    return a.size + b.size
-      ? 2 * k / (a.size + b.size)
-      : 0
-  }
-  const asked = grams(decodeURIComponent(path).replace(/^\/|\.html$/g, ''))
-  const top = records
-    .map(r => ({
-      record: r,
-      s: Math.max(dice(asked, grams(r.path.split('/').pop() || '')), dice(asked, grams(r.title))),
-    }))
-    .sort((a, b) => b.s - a.s)
-    .slice(0, n)
-  const sum = top.reduce((a, x) => a + x.s, 0)
-  // shares of the three, so they read as which one it meant; nothing alike at all leaves them even
-  return top.map(x => ({
-    record: x.record,
-    p: sum
-      ? x.s / sum
-      : 1 / top.length,
-  }))
-}
-
 /** The midnight wipe: a new number, the reading kept */
 export function wipeVisitor() {
   visitorNo.value = String(1000 + Math.floor(Math.random() * 9000))
@@ -338,16 +288,18 @@ export function dailyText(p: DailyPost) {
   return t.replace(/https?:\/\/\S+/g, '').replace(/#\S+/g, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\u{FE0F}?|\u{FE0F}/gu, '').replace(/\s+/g, ' ').trim()
     || (p.images.length ? '[image]' : '[link]')
 }
-/** Daily times are Yu's, in Tokyo */
-export function jst(dt: string) {
-  return new Date(+new Date(dt) + 9 * 3600e3).toISOString()
-}
 
 // ---- the channel rail beside long pages ----
 /** A page whose channels are not its section heads (media's kinds) lists them here while it is open */
 export const channels = shallowRef<{ label: string, to: string, on: boolean }[] | null>(null)
-/** The rail is on screen: the record's outline then keeps only its progress */
-export const railOn = ref(false)
+/** The sections the rail found on this page, and the one across the middle of the screen */
+export const railItems = shallowRef<{ id: string, label: string, no: string }[]>([])
+export const railCur = ref('')
+/**
+ * Rails beside a record's text that are mounted; while there is one, the desk's stays away (a count: the next
+ * record's mounts before the last one's unmount hook runs)
+ */
+export const railSide = ref(0)
 
 // ---- the layers ----
 export const machineView = ref(false)
@@ -355,6 +307,13 @@ export const paletteOpen = ref(false)
 export const terminalOpen = ref(false)
 /** The CRT on the home page registers here: ⌘K hands it the keyboard when it is on screen */
 export const crtFocus = shallowRef<(() => boolean) | null>(null)
+/** A command ⌘K hands to the CRT, the only terminal: the home one runs it, any other page opens one full to run it */
+export const crtRun = shallowRef<{ cmd: string } | null>(null)
+export function toCrt(cmd: string) {
+  crtRun.value = { cmd }
+  if (!crtFocus.value)
+    terminalOpen.value = true
+}
 /** One line the status line shows for a while: the payphone, the wipe, Samaritan's aftermath */
 export const notice = ref<{ text: string, to?: string, key: number } | null>(null)
 
@@ -393,44 +352,45 @@ export function toggleMachineView(on = !machineView.value) {
   document.documentElement.classList.toggle('mv', on)
 }
 
+// god mode: the page marked at once; its labels (god.ts, a layer of them over every link on screen) come with their file
+let godLabels: Promise<typeof import('./god')> | undefined
 export function god(on: boolean) {
   if (typeof document === 'undefined')
     return
-  if (on) {
-    document.querySelectorAll<HTMLAnchorElement>('main a[href]').forEach((a) => {
-      const href = a.getAttribute('href') || ''
-      a.dataset.to = /^https?:/.test(href)
-        ? href.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]
-        : href
-    })
-  }
   document.documentElement.classList.toggle('god', on)
+  if (on)
+    found('god')
+  ;(godLabels ??= import('./god')).then(m => m.labels(on))
 }
 
 let samTimer: ReturnType<typeof setTimeout> | undefined
+/** How long Samaritan holds the site (H4), unless ice-9 ends it sooner */
+export const SAM_MS = 6000
 export const samaritanOn = ref(false)
 export function samaritan() {
   samaritanOn.value = true
   document.documentElement.classList.add('sam')
   crtSay(['SAMARITAN ONLINE. THIS VISITOR IS FLAGGED.'])
+  say('SAMARITAN · ACTIVE', SAM_MS)
   clearTimeout(samTimer)
   samTimer = setTimeout(() => {
     document.documentElement.classList.remove('sam')
     samaritanOn.value = false
-    say('RESTORED. THOSE TEN SECONDS WERE NOT ME.', 12000)
-    crtSay(['RESTORED. THOSE TEN SECONDS WERE NOT ME.'], 'ok')
-  }, 10000)
+    say('THE MACHINE IS BACK ONLINE', 12000)
+    crtSay(['RESTORED. THOSE SIX SECONDS WERE NOT ME.'], 'ok')
+  }, SAM_MS)
 }
-
-/** 404: the path, hashed into a number the way the Machine hands them out */
-export function numberFor(path: string) {
-  let h = 2166136261
-  for (const c of path) {
-    h ^= c.charCodeAt(0)
-    h = Math.imul(h, 16777619) >>> 0
-  }
-  const s = String(h % 1e9).padStart(9, '0')
-  return `${s.slice(0, 3)}-${s.slice(3, 5)}-${s.slice(5)}`
+/** `ice-9` typed while Samaritan rules: it ends there; false when it was not running */
+export function iceNine() {
+  if (!samaritanOn.value)
+    return false
+  clearTimeout(samTimer)
+  document.documentElement.classList.remove('sam')
+  samaritanOn.value = false
+  found('ice-9')
+  say('ICE-9 · THE MACHINE IS BACK ONLINE', 8000)
+  crtSay(['ICE-9 DEPLOYED. THE MACHINE IS BACK ONLINE.'], 'ok')
+  return true
 }
 
 /** The archive, read the way the Machine would: real numbers only */

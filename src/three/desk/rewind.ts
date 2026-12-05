@@ -1,4 +1,4 @@
-// The rewind: hold R (or the CRT's power button on a phone) and the desk runs back to the morning through the same sky
+// The rewind: hold R (or a long press on the phone) and the desk runs back to the morning through the same sky
 // (daylight.ts); let go and it offers the record you read before. Timing and the record offered, as pure rules.
 
 /** A tap of R types nothing and rewinds nothing: the hold has to last this long first */

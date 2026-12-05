@@ -1,47 +1,42 @@
 <script setup lang="ts">
-import type { Desk, DeskId } from '~/three/desk'
-import { createTerminal } from '~/logics/crt'
-import { claimContact, machineRecords, onCrt, pickNext, recordNo, reducedMotion, ringing, useDaily, useVisitor } from '~/logics/machine'
-import { sky } from '~/logics/sky'
-import { deskOrder, WIDE } from '~/three/desk/layout'
-import { deskMode, pickTier } from '~/three/desk/quality'
-import { offerOf } from '~/three/desk/rewind'
+import type { Desk, DeskId, Reading } from '~/three/desk'
+import { found } from '~/logics/finds'
+import { later } from '~/logics/later'
+import { machineRecords, pickNext, recordNo, reducedMotion, ringing, toCrt, useDaily } from '~/logics/machine'
+import { useNow } from '~/logics/now'
+import { crossing, nextTurn, sky, skyHeld, skyMode, stepAt } from '~/logics/sky'
+import { deskMode } from '~/three/desk/quality'
 import photos from '../../photos/data'
 
-// The home's desk in three.js, over the DOM objects it grows out of: the slot (the DOM band) is what the server renders
-// and what stays without WebGL, on Save-Data, on a weak device. Once the page has its first picture the scene loads in
-// its own chunk and fades in over the band. Every object also has a real button below, in desk order.
+// what lies over the picture once the desk runs: its chunk is fetched with the scene's
+const overlay = () => import('./DeskOverlay.vue')
+const DeskOverlay = defineAsyncComponent(overlay)
+// the window bar's strip of the day's sun: out of the first script, its place held by a box its size (.bar-strip)
+const SkyStrip = later(() => import('./SkyStrip.vue'), { box: 'bar-strip', when: 'now' })
+
+// The home's desk in three.js, over the DOM objects it grows out of: the slot (the DOM band) is what stays without
+// WebGL, on Save-Data, on a weak device. Where the desk will run, index.html marks the page `desk3d` before the first
+// paint: the band is laid out at once with a still of the desk in it, and the DOM objects never show. Once the page
+// has its first picture the scene loads in its own chunk and fades in over the still. Every object also has a real
+// button below, and one more for the terminal, which is the CRT in the hero above.
 const router = useRouter()
 const records = machineRecords(router.getRoutes())
 const posts = records.filter(r => r.type.split('+').includes('blog'))
-const { no, cls, read } = useVisitor()
 const daily = useDaily()
 
 const root = ref<HTMLElement>()
 const canvas = ref<HTMLCanvasElement>()
-const ta = ref<HTMLTextAreaElement>()
 const mode = ref<'live' | 'still' | 'none' | ''>('')
 const live = ref(false)
 const gone = ref(false)
 let desk: Desk | null = null
+let scene: typeof import('~/three/desk') | null = null
 let reduce = false
-
-const term = createTerminal({
-  records,
-  no,
-  cls,
-  read,
-  go: p => router.push(p),
-  channel: (n, c) => desk?.crt.setCh(n, c),
-  reduce: () => reduce,
-  hear: lines => desk?.crt.hear(lines),
-})
-const typing = ref(false)
-watch([term.lines, term.cmd], () => desk?.crt.dirty(), { deep: true })
+// 0 by day, 1 at night: the film's warm leak is the sun's, and goes with it
+const night = ref(0)
 
 // ---- what the marks say, and where they are ----
 const ITEMS: Record<DeskId, { label: string, icon: string, say: string }> = {
-  crt: { label: 'Terminal', icon: 'com.mitchellh.ghostty', say: 'TERMINAL · CLICK, THEN TYPE help' },
   phone: { label: 'Line 4', icon: 'audio-input-microphone', say: 'PICK UP LINE 4' },
   printer: { label: 'Daily', icon: 'text-x-generic', say: 'FEED THE NEXT INTERCEPT' },
   prints: { label: 'Photos', icon: 'folder-pictures', say: 'PICK IT UP' },
@@ -53,18 +48,98 @@ const ITEMS: Record<DeskId, { label: string, icon: string, say: string }> = {
       : 'RECORDS',
   },
   plan: { label: 'House', icon: 'go-home', say: 'CLICK A ROOM' },
+  mini: { label: 'Assets', icon: 'user-desktop', say: 'ALL ASSETS IDLE' },
 }
-const order = ref<DeskId[]>(deskOrder(WIDE))
+// the buttons: the things as they stand on the wide desk, left to right, the same numbers on every screen; then the
+// terminal, which is not on the desk
+const keys = [
+  'phone',
+  'tapes',
+  'plan',
+  'mini',
+  'printer',
+  'prints',
+  'terminal',
+] as const
+function toTerminal() {
+  const crt = document.querySelector<HTMLElement>('.hero .crt')
+  crt?.scrollIntoView({
+    behavior: reduce ? 'auto' : 'smooth',
+    block: 'center',
+  })
+  crt?.querySelector('input')?.focus({ preventScroll: true })
+}
 const labels = reactive<Record<string, string>>({})
 const mk = ref<{ id: string, x: number, y: number, w: number, h: number } | null>(null)
 const mkLabel = computed(() => mk.value
   ? labels[mk.value.id] || ITEMS[mk.value.id as DeskId].say
   : '')
-const status = ref('')
+// the line stays one line inside the picture: from the box's left where there is room, else ending at its right
+const mkLine = computed((): Record<string, string> => {
+  const m = mk.value
+  const w = canvas.value?.clientWidth ?? 0
+  if (!m || !w)
+    return {}
+  return w - m.x >= 200
+    ? { left: `${Math.max(-5, 4 - m.x)}px`, maxWidth: `${Math.min(320, w - Math.max(m.x, 4) - 4)}px` }
+    : { left: 'auto', right: '-5px', maxWidth: `${Math.min(320, m.x + m.w - 4)}px` }
+})
+
+// ---- the mini's lights: one for each agent running, counts and kinds only. Each breathes here, over the picture, so
+// the desk draws nothing for it; a count that changes draws one picture ----
+const { now } = useNow(root)
+const agents = computed(() => now.value?.agents ?? null)
+const glows = shallowRef<{ x: number, y: number, r: number }[]>([])
+watch(() => agents.value?.n, () => desk?.draw())
+
+// ---- the window bar: the sky the desk is under, the next turn of it, and the dial's strip to move it ----
+const PHASE = computed(() => sky.value.phase.toUpperCase())
+const turn = computed(() => {
+  const n = nextTurn(sky.value.at)
+  return !n
+    ? ''
+    : n.min < 60
+      ? `${n.kind} IN ${n.min} MIN`
+      : `${n.kind} AT ${n.at}`
+})
+const LOOKS = [
+  ['live', 'Live'],
+  ['paper', 'Day'],
+  ['screen', 'Night'],
+] as const
 
 // ---- line 4, lifted ----
 const phoneUp = ref(false)
 const answered = ref<ReturnType<typeof pickNext>>()
+
+// ---- what a thing opened, to be read at full size: a print held up, the slip, a tape. Esc, a click outside or the
+// close button shut it; focus goes back where it was, or to the thing's button. The scrim shuts on a press, not a
+// click: a finger's click comes after the window is up, and lands on it ----
+const reading = shallowRef<Reading | null>(null)
+const OPENER = { print: 'prints', slip: 'printer', tape: 'tapes' } as const
+let opener: HTMLElement | null = null
+function read(r: Reading) {
+  const a = document.activeElement
+  // the next print in the pile opens over the last: it keeps the last one's opener
+  if (!reading.value) {
+    opener = a instanceof HTMLElement && a !== document.body
+      ? a
+      : null
+  }
+  reading.value = r
+  nextTick(() => root.value?.querySelector<HTMLElement>('.reading .wx')?.focus({ preventScroll: true }))
+}
+function shut() {
+  const r = reading.value
+  if (!r)
+    return
+  const inside = !document.activeElement || document.activeElement === document.body || !!root.value?.querySelector('.reading')?.contains(document.activeElement)
+  reading.value = null
+  desk?.shut()
+  // a click outside that landed on something focusable keeps it
+  if (inside)
+    (opener ?? root.value?.querySelector<HTMLElement>(`.keys [data-id="${OPENER[r.kind]}"]`))?.focus({ preventScroll: true })
+}
 
 // ---- the rewind ----
 const rew = ref(0)
@@ -77,7 +152,7 @@ const openedList = useLocalStorage<string[]>('machine.opened', [])
 function release() {
   desk?.hold(false)
   if (peak > 0.5) {
-    const r = offerOf(readList.value, openedList.value, records)
+    const r = scene?.offerOf(readList.value, openedList.value, records)
     offer.value = r
       ? {
           no: recordNo(r.no),
@@ -90,59 +165,37 @@ function release() {
   }
   peak = 0
 }
-let inView = false
+// how to start it, said once under the desk: R where there is a keyboard, the phone where there is a finger
+const coarse = ref(false)
+const inView = ref(false)
 function onKey(e: KeyboardEvent) {
   const t = e.target as Element | null
+  if (e.key === 'Escape' && e.type === 'keydown' && reading.value) {
+    e.preventDefault()
+    return shut()
+  }
+  // a print held up: the arrows go through the pile
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.type === 'keydown' && reading.value?.kind === 'print') {
+    e.preventDefault()
+    return desk?.turn(e.key === 'ArrowRight'
+      ? 1
+      : -1)
+  }
   if (e.key !== 'r' && e.key !== 'R')
     return
   if (e.metaKey || e.ctrlKey || e.altKey || t?.closest?.('input, textarea, select, [contenteditable]'))
     return
-  if (e.type === 'keydown' && !e.repeat && inView && desk)
+  if (e.type === 'keydown' && !e.repeat && inView.value && desk)
     desk.hold(true)
   else if (e.type === 'keyup')
     release()
 }
 
-// ---- the keyboard on the CRT: a hidden textarea while it is selected ----
-function focusTerm() {
-  ta.value?.focus({ preventScroll: true })
-}
-function onInput() {
-  // one line only: what was pasted with a newline runs up to it
-  const v = ta.value!.value
-  const nl = v.indexOf('\n')
-  term.cmd.value = nl < 0
-    ? v
-    : v.slice(0, nl)
-  if (nl >= 0) {
-    ta.value!.value = ''
-    term.run(term.cmd.value)
-    term.cmd.value = ''
-  }
-}
-function onTaKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
-    ta.value?.blur()
-    return
-  }
-  if (term.key(e))
-    ta.value!.value = term.cmd.value
-}
-// read aloud: the last lines once they are typed out
-const said = ref('')
-let sayTimer: ReturnType<typeof setTimeout> | undefined
-watch(() => term.lines.value.length, () => {
-  clearTimeout(sayTimer)
-  sayTimer = setTimeout(() => {
-    said.value = term.lines.value.slice(-4).map(l => (l.p
-      ? `> ${l.t}`
-      : l.t)).join('\n')
-  }, 700)
-})
-
-let offCrt: (() => void) | undefined
-let printTimer: ReturnType<typeof setTimeout> | undefined
 let seen: IntersectionObserver | undefined
+// no desk after all: the DOM objects come back
+function plain() {
+  document.documentElement.classList.remove('desk3d')
+}
 
 async function start() {
   const nav = navigator as Navigator & { deviceMemory?: number, connection?: { saveData?: boolean } }
@@ -158,31 +211,17 @@ async function start() {
   }
   mode.value = deskMode(env)
   if (mode.value === 'none')
-    return
+    return plain()
   await nextTick()
   await document.fonts?.ready
-  const { createDesk } = await import('~/three/desk')
+  overlay()
+  scene = await import('~/three/desk')
   if (!canvas.value)
     return
   try {
-    desk = createDesk(canvas.value, {
-      tier: pickTier(env),
+    desk = scene.createDesk(canvas.value, {
+      tier: scene.pickTier(env),
       still: mode.value === 'still',
-      crt: {
-        term,
-        daily,
-        focused: () => typing.value,
-        focus: focusTerm,
-        hold: on => (on
-          ? desk?.hold(true)
-          : release()),
-        status: (t) => {
-          status.value = t
-        },
-        label: (t) => {
-          labels.crt = t
-        },
-      },
       things: {
         posts,
         daily,
@@ -198,19 +237,32 @@ async function start() {
         label(id, t) {
           labels[id] = t
         },
+        hold: on => (on
+          ? desk?.hold(true)
+          : release()),
+        read,
+        agents,
+        assets: () => toCrt('ch 4'),
+        tap: coarse.value,
       },
       onMark(m) {
         mk.value = m
       },
+      onGlow(g) {
+        glows.value = g
+      },
       onReady() {
         live.value = true
-        setTimeout(() => (gone.value = true), reduce ? 0 : 420)
+        setTimeout(() => (gone.value = true), reduce ? 0 : 200)
       },
       sky: sky.value,
-      onRewind(k, jst) {
+      onRewind(k, jst, dark) {
         rew.value = k
+        if (k > 0)
+          found('rewind')
         peak = Math.max(peak, k)
         hour.value = jst
+        night.value = dark
       },
     })
   }
@@ -220,35 +272,22 @@ async function start() {
       (window as any).__deskErr = String((e as Error).stack)
     }
     mode.value = 'none'
-    return
+    return plain()
   }
-  order.value = desk.order() as DeskId[]
   if (import.meta.env.DEV)
     (window as any).__desk = desk
-  term.boot()
-  offCrt = onCrt((ls, c) => {
-    if (desk?.crt.isOn())
-      term.type(ls, c)
-  })
-  // the Machine prints by itself, once a visit, if nothing else has reached out first
-  printTimer = setTimeout(function attempt() {
-    if (document.hidden || !inView) {
-      printTimer = setTimeout(attempt, 4000)
-      return
-    }
-    const pick = pickNext(records)
-    if (pick && claimContact())
-      desk?.printer.print([`NEXT · ${recordNo(pick.record.no)} · P ${pick.p.toFixed(2)}`, pick.record.title, pick.reason], pick.record.path)
-  }, 26000)
 }
 
-// the light follows the sky over Asakusa: the dial, the minute, the pinned looks
-watch(sky, s => desk?.setSky(s))
+// the light follows the sky over Asakusa: the dial, the minute, the pinned looks; closely while the dial's sun is held
+watch([sky, skyHeld], ([s, held]) => desk?.setSky(s, held))
+// the live sky turned dark or light with the page open: the desk crossfades into its other optics, the lamp on or off
+watch(crossing, c => c && desk?.fade(2000))
 
 onMounted(() => {
   reduce = reducedMotion()
+  coarse.value = matchMedia('(pointer: coarse)').matches
   seen = new IntersectionObserver((es) => {
-    inView = es[es.length - 1].isIntersecting
+    inView.value = es[es.length - 1].isIntersecting
   })
   seen.observe(root.value!)
   addEventListener('keydown', onKey)
@@ -266,82 +305,54 @@ onUnmounted(() => {
   removeEventListener('keydown', onKey)
   removeEventListener('keyup', onKey)
   seen?.disconnect()
-  clearTimeout(printTimer)
   clearTimeout(offerTimer)
-  clearTimeout(sayTimer)
-  offCrt?.()
-  term.stop()
   desk?.dispose()
   desk = null
 })
 </script>
 
 <template>
-  <div ref="root" class="desk" :class="{ live, still: mode === 'still' }">
+  <div ref="root" class="desk" :class="{ live, still: mode === 'still', away: !inView }">
     <div v-if="!gone" class="dom" :aria-hidden="live || undefined">
       <slot />
     </div>
-    <div v-if="mode && mode !== 'none'" class="stage">
-      <canvas ref="canvas" aria-hidden="true" />
+    <div class="skybar" role="group" aria-label="The sky over the desk">
+      <span class="sky-now"><b>Sky over Asakusa</b> · {{ sky.jst }} JST · <span class="sky-ph">{{ PHASE }}</span><i>{{ turn }}</i></span>
+      <span class="steps">
+        <button class="btn" aria-label="15 minutes earlier" @click="stepAt(-1)">◀</button>
+        <button class="btn" aria-label="15 minutes later" @click="stepAt(1)">▶</button>
+      </span>
+      <SkyStrip compact class="bar-strip" />
+      <span class="seg looks" role="group" aria-label="Look">
+        <button v-for="[m, l] in LOOKS" :key="m" :class="{ on: skyMode === m }" :aria-pressed="skyMode === m" @click="skyMode = m">{{ l }}</button>
+      </span>
+    </div>
+    <div class="stage" :style="{ '--night': night.toFixed(2) }">
+      <i v-if="!gone" class="poster" aria-hidden="true" />
+      <canvas v-if="mode && mode !== 'none'" ref="canvas" aria-hidden="true" />
       <div class="film" aria-hidden="true">
         <i class="grain" /><i class="leak" />
       </div>
-      <div v-if="mk" class="cmk mk" :style="{ left: `${mk.x}px`, top: `${mk.y}px`, width: `${mk.w}px`, height: `${mk.h}px` }" aria-hidden="true">
-        <span class="mk-l" :class="{ up: mk.y > 40 }">{{ mkLabel }}</span>
-      </div>
-
-      <div v-if="rew > 0.02" class="rew" :style="{ '--k': rew.toFixed(3) }" aria-hidden="true">
-        <span class="tag">◀◀ REWIND</span><span class="tag dim">{{ hour }}</span>
-      </div>
-      <div v-if="offer" class="pop offer" role="status">
-        <template v-if="'none' in offer">
-          <span class="lbl">Rewind</span>
-          <span>Nothing read yet. Pick a tape.</span>
-        </template>
-        <template v-else>
-          <span class="lbl">Rewind · {{ offer.no }}</span>
-          <RouterLink :to="offer.path" class="t">
-            {{ offer.title }}
-          </RouterLink>
-          <span class="lbl dim">The last record you read</span>
-        </template>
-        <button class="btn sm x" aria-label="Close" @click="offer = null">
-          ×
-        </button>
-      </div>
-
-      <div v-if="phoneUp" class="pop call" role="dialog" aria-label="Line 4">
-        <span class="lbl">Line 4 · connected</span>
-        <RouterLink v-if="answered" :to="answered.record.path" class="next">
-          <b>NEXT</b><b>{{ recordNo(answered.record.no) }}</b><b>P {{ answered.p.toFixed(2) }}</b><span>{{ answered.record.title }}</span>
-        </RouterLink>
-        <div class="tbl">
-          <RouterLink class="tr" to="/chat#约个时间聊聊天">
-            <span>Chat</span><span class="u">10 min · free</span>
-          </RouterLink>
-          <RouterLink class="tr" to="/chat#预约咨询">
-            <span>Consulting</span><span class="u">40 min</span>
-          </RouterLink>
-        </div>
-      </div>
-
-      <textarea
-        ref="ta" class="ta" rows="1" aria-label="Type to the screen" spellcheck="false" autocomplete="off" autocapitalize="off"
-        @input="onInput" @keydown="onTaKey" @focus="typing = true; desk?.focus('crt'); desk?.lean(true); desk?.crt.dirty()" @blur="typing = false; desk?.focus(null); desk?.lean(false); desk?.crt.dirty()"
+      <DeskOverlay
+        v-if="live"
+        :mk="mk" :label="mkLabel" :line="mkLine" :glows="glows" :rew="rew" :hour="hour" :offer="offer"
+        :phone-up="phoneUp" :answered="answered" :reading="reading"
+        @shut="shut" @dismiss="offer = null"
       />
-      <div class="sr" aria-live="polite">
-        {{ said }}
-      </div>
-      <div class="sr" aria-live="polite">
-        {{ status }}
-      </div>
     </div>
-    <ol v-if="live" class="keys" aria-label="On the desk">
-      <li v-for="(id, i) in order" :key="id">
-        <button class="btn sm" @focus="desk?.focus(id)" @blur="desk?.focus(null)" @click="desk?.activate(id)">
+    <ol class="keys" aria-label="On the desk">
+      <li v-for="(id, i) in keys" :key="id">
+        <button v-if="id === 'terminal'" class="btn sm" @click="toTerminal">
+          <img src="/icons/machine/com.mitchellh.ghostty.svg" alt="" width="16" height="16">
+          <i>{{ String(i + 1).padStart(2, '0') }}</i>Terminal
+        </button>
+        <button v-else class="btn sm" :data-id="id" @focus="desk?.focus(id)" @blur="desk?.focus(null)" @click="desk?.activate(id)">
           <img :src="`/icons/machine/${ITEMS[id].icon}.svg`" alt="" width="16" height="16">
           <i>{{ String(i + 1).padStart(2, '0') }}</i>{{ ITEMS[id].label }}
         </button>
+      </li>
+      <li class="hint">
+        {{ coarse ? 'Hold the phone' : 'Hold R' }} · back to this morning
       </li>
     </ol>
   </div>
@@ -351,24 +362,34 @@ onUnmounted(() => {
 .desk {
   position: relative;
 }
-/* until the scene is ready it waits, unseen, over the DOM band; then the band fades out under it */
+/* scrolled off, the mini's lights hold their breath, and the fireworks theirs */
+.desk.away :deep(.glows i),
+.desk.away :deep(.fw i) {
+  animation-play-state: paused;
+}
+/* until the scene is ready it waits, unseen, over the DOM band; then the band fades out under it. Where index.html has
+   marked the page desk3d the band is never shown: the stage holds the place from the first paint, with a still of the
+   desk (one per light and framing) that the first frame fades in over */
 .stage {
   position: absolute;
   inset: 0 0 auto;
-  aspect-ratio: 2 / 1;
-  max-height: 600px;
-  opacity: 0;
+  aspect-ratio: 2.2 / 1;
+  max-height: 560px;
+  visibility: hidden;
   pointer-events: none;
   overflow: hidden;
   border: 1px solid;
   border-color: var(--well-edge);
   background: var(--desk);
-  transition: opacity 400ms;
 }
+html.desk3d .stage,
 .live .stage {
   position: relative;
-  opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+}
+html.desk3d .dom {
+  display: none;
 }
 .live .dom {
   position: absolute;
@@ -377,17 +398,33 @@ onUnmounted(() => {
   pointer-events: none;
   transition: opacity 400ms;
 }
-.still .stage,
-.still .dom {
-  transition: none;
+.poster {
+  position: absolute;
+  inset: 0;
+  background: #14110e url('/desk/day-wide.webp') center / cover no-repeat;
+}
+html.dark .poster {
+  background-color: #0a0f1c;
+  background-image: url('/desk/night-wide.webp');
 }
 canvas {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
   touch-action: pan-y;
+  opacity: 0;
+  transition: opacity 150ms;
 }
-/* the film: over the picture only, never the page; static, so a still desk draws nothing more */
+.live canvas {
+  opacity: 1;
+}
+.still canvas,
+.still .dom {
+  transition: none;
+}
+/* the film: over the picture only, never the page; static, so a still desk draws nothing more. Its leak is the sun's,
+   warm, and gone at night */
 .film,
 .film i {
   position: absolute;
@@ -397,7 +434,7 @@ canvas {
 .film {
   box-shadow:
     inset 0 0 0 1px var(--edge-k),
-    inset 0 0 120px rgba(8, 18, 40, 0.42);
+    inset 0 0 90px rgba(8, 18, 40, 0.22);
 }
 .grain {
   opacity: 0.035;
@@ -407,146 +444,96 @@ canvas {
 .leak {
   background: radial-gradient(40% 55% at 100% 0%, rgba(255, 170, 90, 0.16), transparent 70%);
   mix-blend-mode: screen;
+  opacity: calc(1 - var(--night, 0));
 }
-html.dark .leak {
-  opacity: 0.35;
-}
-/* the corner marks round what is in focus, and one mono line of what it does */
-.mk {
-  position: absolute;
-  pointer-events: none;
-}
-.mk-l {
-  position: absolute;
-  left: -5px;
-  top: calc(100% + 8px);
-  max-width: 320px;
-  padding: 0 6px;
-  font: 500 10px/16px var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  background: var(--color-title);
-  color: var(--color-title-text);
-}
-.mk-l.up {
-  top: auto;
-  bottom: calc(100% + 8px);
-}
-.rew {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 14px 16px;
-  background: repeating-linear-gradient(
-    180deg,
-    transparent 0 46px,
-    rgba(236, 228, 207, calc(0.08 * var(--k))) 46px 49px
-  );
-  animation: wind 0.6s linear infinite;
-}
-@keyframes wind {
-  to {
-    background-position: 0 -49px;
-  }
-}
-.tag {
-  padding: 0 6px;
-  font: 600 11px/18px var(--font-mono);
-  letter-spacing: 0.08em;
-  background: var(--color-title);
-  color: var(--color-title-text);
-}
-.tag.dim {
-  color: var(--color-title-dim);
-}
-/* floating things: the theme's hard offset shadow */
-.pop {
-  position: absolute;
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
+/* the window bar over the desk: what sky it is under and the strip to move it; with the desk, from the first paint */
+.skybar {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  border: 1px solid;
+  border-color: var(--well-edge);
+  border-bottom: 0;
   background: var(--color-bg);
-  border: 1px solid var(--edge-k);
-  box-shadow:
-    var(--raise),
-    3px 3px 0 var(--edge-k);
-  font: var(--type-data, 400 13px/18px var(--font-body));
-}
-.pop .lbl {
-  font: 500 10px/14px var(--font-mono);
-  letter-spacing: 0.08em;
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
-.offer {
-  right: 16px;
-  bottom: 16px;
-  max-width: 340px;
-  padding-right: 40px;
+html.desk3d .skybar,
+.live .skybar {
+  display: flex;
 }
-.offer .t {
+.sky-now {
+  flex: none;
+  white-space: nowrap;
+}
+.sky-now b {
   font-weight: 600;
   color: var(--color-text);
 }
-.x {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 24px;
+.sky-now i {
+  margin-left: 10px;
+  font-style: normal;
+  color: var(--color-text-muted);
+}
+/* the phase and the next turn hold the width of their longest, so the strip beside them never moves under a drag */
+.sky-ph,
+.sky-now i {
+  display: inline-block;
+}
+.sky-ph {
+  width: calc(6 * (1ch + 0.06em));
+}
+.sky-now i {
+  width: calc(17 * (1ch + 0.06em));
+}
+.bar-strip {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+}
+.steps {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.steps .btn {
+  width: 28px;
+  height: 26px;
   padding: 0;
   justify-content: center;
+  font-size: 9px;
 }
-.call {
-  left: 16px;
-  bottom: 16px;
-  width: 260px;
+.looks {
+  flex: none;
 }
-.call .tr {
-  grid-template-columns: minmax(0, 1fr) auto;
+.looks > * {
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
-.next {
-  display: grid;
-  grid-template-columns: auto auto auto;
-  justify-content: start;
-  gap: 4px;
-  font: 600 11px/16px var(--font-mono);
-}
-.next b {
-  padding: 0 4px;
-  background: var(--color-term);
-  color: var(--color-term-text);
-}
-.next span {
-  grid-column: 1 / -1;
-  font: 400 13px/18px var(--font-body);
-  color: var(--color-text);
-  text-decoration: underline;
-}
-.ta,
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: pre;
-  opacity: 0;
-  resize: none;
-}
-/* every object as a button, in the order they stand */
+/* every object as a button, in the order they stand; with the desk, from the first paint, so nothing below moves */
 .keys {
+  display: none;
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
-  display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+html.desk3d .keys,
+.live .keys {
+  display: flex;
+}
+.hint {
+  align-self: center;
+  margin-left: auto;
+  font: 500 10px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
 .keys .btn {
   font: 500 11px/16px var(--font-mono);
@@ -561,11 +548,53 @@ html.dark .leak {
   width: 16px;
   height: 16px;
 }
+/* too narrow for one line: what sky and the steps, then the strip and the looks */
+@media (max-width: 1000px) {
+  html.desk3d .skybar,
+  .live .skybar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 6px;
+  }
+  .sky-now {
+    white-space: normal;
+    align-self: center;
+  }
+  .sky-now i {
+    display: block;
+    margin: 0;
+  }
+  .looks {
+    display: flex;
+  }
+}
 @media (max-width: 720px) {
   .stage {
     aspect-ratio: 3 / 4;
   }
-  .keys {
+  .poster {
+    background-image: url('/desk/day-tall.webp');
+  }
+  html.dark .poster {
+    background-image: url('/desk/night-tall.webp');
+  }
+  /* every target in the bar a thumb's */
+  .steps .btn {
+    width: 44px;
+    height: 44px;
+    font-size: 11px;
+  }
+  .bar-strip {
+    height: 44px;
+  }
+  .looks > * {
+    height: 44px;
+    flex: none;
+    padding: 0 10px;
+  }
+  html.desk3d .keys,
+  .live .keys {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -574,13 +603,9 @@ html.dark .leak {
     height: 44px;
     justify-content: center;
   }
-  .call,
-  .offer {
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-    width: auto;
-    max-width: none;
+  .hint {
+    grid-column: 1 / -1;
+    margin: 0;
   }
 }
 </style>

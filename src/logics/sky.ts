@@ -105,6 +105,28 @@ export function timeFor(mode: SkyMode, at: string, now: Date) {
   return new Date(tokyoMidnight(now) + ((hh || 0) * 60 + (mm || 0)) * 6e4)
 }
 
+/** the next sunrise or sunset over Asakusa after `at`: which, at what time in Tokyo, and how many minutes off */
+export function nextTurn(at: Date) {
+  const day = tokyoMidnight(at)
+  for (const d of [day, day + DAY]) {
+    const t = sunTimes(new Date(d))
+    for (const [kind, hm] of [
+      ['SUNRISE', t.sunrise],
+      ['SUNSET', t.sunset],
+    ] as const) {
+      const when = d + (+hm.slice(0, 2) * 60 + +hm.slice(3, 5)) * 6e4
+      if (hm && when > +at) {
+        return {
+          kind,
+          at: hm,
+          min: Math.round((when - +at) / 6e4),
+        }
+      }
+    }
+  }
+  return null
+}
+
 export function skyOf(at: Date): Sky {
   const { elevation, azimuth } = sunAt(at)
   const rising = sunAt(new Date(+at + 6e4)).elevation > elevation
@@ -138,6 +160,22 @@ export const skyMode = useLocalStorage<SkyMode>(KEY, 'live')
 export const skyAt = useLocalStorage(`${KEY}-at`, '12:00')
 const now = shallowRef(new Date())
 export const sky = computed<Sky>(() => skyOf(timeFor(skyMode.value, skyAt.value, now.value)))
+/** the sun on a dial's strip is being dragged: the desk follows it closely, and eases once it is let go */
+export const skyHeld = ref(false)
+/** a time on today's dial, in minutes after Tokyo's midnight: the look follows it */
+export function pickAt(minutes: number) {
+  const v = Math.max(0, Math.min(1439, Math.round(minutes)))
+  skyAt.value = `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
+  skyMode.value = 'at'
+}
+/** a quarter of an hour on or back from the time shown, to whole quarters */
+export function stepAt(dir: 1 | -1) {
+  const [h, m] = sky.value.jst.split(':').map(Number)
+  const cur = h * 60 + m
+  pickAt(dir > 0
+    ? Math.floor(cur / 15) * 15 + 15
+    : Math.ceil(cur / 15) * 15 - 15)
+}
 /** live mode just crossed -6° with the page open: SkyDial says so */
 export const crossing = ref<{ kind: 'SUNSET' | 'SUNRISE', at: string, key: number } | null>(null)
 

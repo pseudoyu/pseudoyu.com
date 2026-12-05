@@ -5,13 +5,13 @@ import { SKYLINES, TARGET } from '~/logics/skylines'
 // A city, drawn: its skyline in thin lines on a ruled ground, a target frame round its landmark, the code and
 // coordinates over it. While a .glyph-host around it is under the pointer the line work is traced again
 // (machine.css .scene). City level only, never anything finer. Decorative: the text beside it names the place
-const props = defineProps<{ city: 'hku' | 'beijing' | 'sf' | 'singapore' | 'tokyo' }>()
+const props = defineProps<{ city: 'suqian' | 'hangzhou' | 'hku' | 'beijing' | 'tokyo' }>()
 
 const PLACES: Record<typeof props.city, { code: string, lat: number, lon: number }> = {
+  suqian: { code: 'SUQ', lat: 33.96, lon: 118.28 },
+  hangzhou: { code: 'HGH', lat: 30.27, lon: 120.15 },
   hku: { code: 'HKG', lat: 22.32, lon: 114.17 },
   beijing: { code: 'BJS', lat: 39.9, lon: 116.4 },
-  sf: { code: 'SFO', lat: 37.77, lon: -122.42 },
-  singapore: { code: 'SIN', lat: 1.35, lon: 103.82 },
   tokyo: { code: 'TYO', lat: 35.68, lon: 139.76 },
 }
 const GROUND = Array.from({ length: 21 }, (_, i) => `M${i * 24} 112 v${i % 5

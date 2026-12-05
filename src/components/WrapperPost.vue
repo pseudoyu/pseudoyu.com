@@ -1,6 +1,17 @@
 <script setup lang='ts'>
-import dayjs from 'dayjs'
-import { machineRecords, markOpened, markRead, pageName, recordNo } from '~/logics/machine'
+import { isDark } from '~/logics'
+import { found } from '~/logics/finds'
+import { jstDay, machineRecords, markOpened, markRead, pageName, recordNo } from '~/logics/machine'
+
+const { frontmatter } = defineProps({
+  frontmatter: {
+    type: Object,
+    required: true,
+  },
+})
+
+// only under a record, so not in the home's first script
+const RecordComplete = defineAsyncComponent(() => import('./RecordComplete.vue'))
 
 // Add TypeScript declarations for window properties
 declare global {
@@ -17,16 +28,10 @@ declare global {
     REMARK42?: {
       destroy: () => void
       createInstance: (config: any) => void
+      changeTheme: (theme: string) => void
     }
   }
 }
-
-const { frontmatter } = defineProps({
-  frontmatter: {
-    type: Object,
-    required: true,
-  },
-})
 
 const router = useRouter()
 const route = useRoute()
@@ -71,48 +76,15 @@ const normalizedUrl = computed(() => {
   return url
 })
 
-// Detect current theme
-const currentTheme = computed(() => {
-  if (typeof window === 'undefined')
-    return 'light'
-
-  // Check if dark mode is enabled
-  return document.documentElement.classList.contains('dark')
-    ? 'dark'
-    : 'light'
+// The comments follow the look; any other class on <html> (M, hold G, the sky's crossfade) leaves them alone
+const currentTheme = computed(() => isDark.value
+  ? 'dark'
+  : 'light')
+watch(currentTheme, (theme) => {
+  if (window.remark_config)
+    window.remark_config.theme = theme
+  window.REMARK42?.changeTheme(theme)
 })
-
-// Watch for manual theme changes in document
-function setupThemeObserver() {
-  if (typeof window === 'undefined')
-    return
-
-  // Create a MutationObserver to directly watch for class changes on document element
-  const observer = new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
-        // Force Remark42 to reinitialize with the new theme
-        const remark42 = window.REMARK42
-        if (remark42 && shouldShowComments.value) {
-          const newTheme = document.documentElement.classList.contains('dark')
-            ? 'dark'
-            : 'light'
-          window.remark_config.theme = newTheme
-          remark42.destroy()
-          remark42.createInstance(window.remark_config)
-        }
-      }
-    }
-  })
-
-  // Start observing document element for class attribute changes
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['class'],
-  })
-
-  return observer
-}
 
 // Function to initialize Remark42
 function initRemark42() {
@@ -137,8 +109,8 @@ function initRemark42() {
     remark42.destroy()
     remark42.createInstance(remark_config)
   }
-  else {
-    // Load each component as a module
+  else if (!document.querySelector('script[src$="/web/embed.mjs"]')) {
+    // Load each component as a module, once: a second route change before they arrive only updates the config they read
     for (const component of remark_config.components) {
       const script = document.createElement('script')
       script.src = `${remark_config.host}/web/${component}.mjs`
@@ -219,6 +191,22 @@ onMounted(() => {
 
   useEventListener(window, 'hashchange', navigate)
   useEventListener(content.value!, 'click', handleAnchors, { passive: false })
+  // a code window's Copy (the markdown builds the window): the code, then "Asset acquired" in its strip for a moment
+  useEventListener(content.value!, 'click', async (event: MouseEvent) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('.code-win .copy')
+    const code = btn?.closest('.code-win')?.querySelector('pre')?.textContent
+    if (!btn || code == null)
+      return
+    try {
+      await navigator.clipboard.writeText(code)
+      btn.textContent = 'Asset acquired'
+      found('asset-acquired')
+    }
+    catch {
+      btn.textContent = 'Select it'
+    }
+    setTimeout(() => btn.textContent = 'Copy', 1500)
+  })
 
   setTimeout(() => {
     if (!navigate())
@@ -231,14 +219,6 @@ onMounted(() => {
     // Refresh counter after initial render to ensure counters are loaded correctly
     setTimeout(refreshCommentCounter, 500)
   })
-
-  // Setup theme observer
-  const observer = setupThemeObserver()
-
-  // Clean up observer when component is unmounted
-  onUnmounted(() => {
-    observer?.disconnect()
-  })
 })
 
 // Re-initialize Remark42 when route changes
@@ -249,13 +229,6 @@ watch(() => route.path, () => {
     setTimeout(refreshCommentCounter, 300)
   })
 }, { immediate: true })
-
-// Add a watcher to reinitialize Remark42 when theme changes
-watch(currentTheme, () => {
-  initRemark42() // Immediately apply theme change
-  // Also refresh counter after theme change with enough delay
-  setTimeout(refreshCommentCounter, 300)
-})
 
 // The prompt over every page: the command that would print it, and a few plain words on the right
 const command = computed(() => {
@@ -302,7 +275,7 @@ const crumb = computed(() => {
       {
         t: r
           ? recordNo(r.no)
-          : dayjs(frontmatter.date).format('YYYY'),
+          : jstDay(frontmatter.date).slice(0, 4),
       },
     ]
   }
@@ -317,7 +290,10 @@ const crumb = computed(() => {
     })),
   ]
 })
-const title = computed(() => frontmatter.display ?? frontmatter.title)
+// a daily post is named by its number, as an intercept; its time is in the band under the head
+const title = computed(() => route.path.startsWith('/daily/') && 'id' in route.params
+  ? `Intercept #${route.params.id}`
+  : frontmatter.display ?? frontmatter.title)
 </script>
 
 <template>
@@ -336,7 +312,7 @@ const title = computed(() => frontmatter.display ?? frontmatter.title)
         <template v-if="frontmatter.date">
           <dt>Written</dt>
           <dd class="mono">
-            {{ dayjs(frontmatter.date).format('YYYY-MM-DD') }}
+            {{ jstDay(frontmatter.date) }}
           </dd>
         </template>
         <template v-if="frontmatter.duration">
@@ -360,6 +336,9 @@ const title = computed(() => frontmatter.display ?? frontmatter.title)
       </p>
     </PageHead>
     <div class="sect pbody">
+      <ClientOnly v-if="isRecord">
+        <ChannelRail place="fold" />
+      </ClientOnly>
       <article
         ref="content"
         :lang="frontmatter.lang"
@@ -368,11 +347,12 @@ const title = computed(() => frontmatter.display ?? frontmatter.title)
         <slot />
       </article>
       <ClientOnly v-if="isRecord">
-        <PostToc :key="route.path" />
+        <ChannelRail place="side" />
       </ClientOnly>
     </div>
 
     <div v-if="isRecord || shouldShowComments" ref="end" class="sect pend print:hidden">
+      <RecordComplete v-if="isRecord" :article="content" :path="route.path" />
       <PostNext v-if="isRecord" :path="route.path" :type="frontmatter.type || 'blog'" />
 
       <!-- Comments section with Remark42 - only shown on blog posts and notes -->
@@ -405,13 +385,23 @@ const title = computed(() => frontmatter.display ?? frontmatter.title)
   margin-left: 0;
   margin-right: 0;
 }
-/* a record: the text at reading width, its outline beside it */
-.page.rec .pbody {
-  display: grid;
-  grid-template-columns: minmax(0, 704px) 232px;
-  justify-content: space-between;
-  gap: 56px;
-  align-items: start;
+/* a record: the text at reading width; its outline is the channel rail, beside it from 1100 up */
+.page.rec .pbody > article {
+  max-width: 704px;
+}
+@media (min-width: 1100px) {
+  .page.rec .pbody {
+    display: grid;
+    grid-template-columns: minmax(0, 704px) 168px;
+    justify-content: space-between;
+    gap: 40px;
+    align-items: start;
+  }
+}
+@media (min-width: 1440px) {
+  .page.rec .pbody {
+    grid-template-columns: minmax(0, 704px) 248px;
+  }
 }
 .phead .draft {
   margin-top: 16px;
@@ -431,10 +421,5 @@ const title = computed(() => frontmatter.display ?? frontmatter.title)
 }
 .pend .next {
   font-family: var(--font-mono);
-}
-@media (max-width: 1100px) {
-  .page.rec .pbody {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

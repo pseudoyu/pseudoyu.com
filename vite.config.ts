@@ -24,10 +24,13 @@ import Exclude from 'vite-plugin-optimize-exclude'
 import SVG from 'vite-svg-loader'
 import { VueRouterAutoImports } from 'vue-router/unplugin'
 import VueRouter from 'vue-router/vite'
+import { MachineData } from './scripts/machine-data.ts'
 import { generateOGImage } from './scripts/og.ts'
 import { slugify } from './scripts/slugify.ts'
 
 const promises: Promise<any>[] = []
+// every linked picture's size, read once by scripts/image-sizes.ts: the page holds each box before the picture comes
+const imageSizes: Record<string, [number, number]> = fs.readJSONSync('data/image-sizes.json', { throws: false }) ?? {}
 
 export default defineConfig({
   resolve: {
@@ -46,6 +49,8 @@ export default defineConfig({
   },
   plugins: [
     UnoCSS(),
+    // the book cipher and channel 5's notes, read from the posts and git at build time
+    MachineData(),
 
     VueRouter({
       extensions: ['.vue', '.md'],
@@ -152,6 +157,36 @@ export default defineConfig({
         })
 
         md.use(GitHubAlerts as unknown as MarkdownItPlugin)
+
+        // a code block is a window: its language in the strip, Copy beside it (WrapperPost does the copying)
+        const fence = md.renderer.rules.fence!
+        md.renderer.rules.fence = (tokens, idx, ...rest) => {
+          const lang = md.utils.escapeHtml(tokens[idx].info.trim().split(/\s/)[0] || 'text')
+          const wrap = (html: string) => `<figure class="win code-win"><div class="wbar back"><span>${lang}</span><span class="grow"></span><button class="btn sm copy" type="button">Copy</button></div>${html}</figure>\n`
+          const out = fence(tokens, idx, ...rest)
+          return typeof out === 'string'
+            ? wrap(out)
+            : (out as Promise<string>).then(wrap)
+        }
+        // an image alone in its paragraph is a figure, numbered down the page: "FIG 01 · its alt" under it.
+        // An alt that is only a file name ("weekly_review_103") says nothing, so the number stands alone
+        const image = md.renderer.rules.image!
+        md.renderer.rules.image = (tokens, idx, options, env, self) => {
+          const size = imageSizes[tokens[idx].attrGet('src') ?? '']
+          if (size) {
+            tokens[idx].attrSet('width', String(size[0]))
+            tokens[idx].attrSet('height', String(size[1]))
+          }
+          const html = image(tokens, idx, options, env, self)
+          if (tokens.some((t, i) => i !== idx && !(t.type === 'text' && !t.content.trim()) && t.type !== 'softbreak'))
+            return html
+          env.fig = (env.fig || 0) + 1
+          const alt = tokens[idx].content.trim()
+          const said = alt && !/^[\w.-]+$/.test(alt)
+            ? ` · ${md.utils.escapeHtml(alt)}`
+            : ''
+          return `<span class="fig">${html}<span class="figcap">FIG ${String(env.fig).padStart(2, '0')}${said}</span></span>`
+        }
       },
       frontmatterPreprocess(frontmatter, options, id, defaults) {
         (() => {
@@ -240,10 +275,27 @@ export default defineConfig({
             return next()
           try {
             const handler = await server.ssrLoadModule(file)
-            const response: Response = await (handler.GET ?? handler.default)(new Request(url, { headers: req.headers as HeadersInit }))
+            const method = req.method ?? 'GET'
+            const fn = handler[method] ?? (method === 'GET'
+              ? handler.default
+              : undefined)
+            if (!fn)
+              return next()
+            // a POST (api/ask.ts) brings a body and streams its answer back. Its bytes are copied into a plain
+            // ArrayBuffer, the only kind a Request body is typed to take (a Buffer may sit on a shared one)
+            const body = method === 'GET' || method === 'HEAD'
+              ? undefined
+              : await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
+                  const parts: Buffer[] = []
+                  req.on('data', (c: Buffer) => parts.push(c)).on('end', () => resolve(Uint8Array.from(Buffer.concat(parts)))).on('error', reject)
+                })
+            const response: Response = await fn(new Request(url, { method, headers: req.headers as HeadersInit, body }))
             res.statusCode = response.status
             response.headers.forEach((value, key) => res.setHeader(key, value))
-            res.end(Buffer.from(await response.arrayBuffer()))
+            const reader = response.body?.getReader()
+            for (let r = await reader?.read(); r && !r.done; r = await reader!.read())
+              res.write(r.value)
+            res.end()
           }
           catch (error) {
             next(error)

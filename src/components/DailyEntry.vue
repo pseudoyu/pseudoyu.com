@@ -96,7 +96,7 @@ function mediaBox(ratio = 1) {
           class="media vlink"
         >
           <img v-if="video.poster" :src="mediaUrl(post.id, `poster-${index}`)" alt="">
-          <span class="btn sm">Watch on Telegram</span>
+          <span class="btn">Watch on Telegram</span>
         </a>
       </template>
 
@@ -169,8 +169,15 @@ function mediaBox(ratio = 1) {
   color: var(--color-text);
 }
 .daily-content :deep(a) {
-  color: var(--color-link);
-  text-decoration: underline;
+  color: inherit;
+  text-decoration: underline var(--color-text-muted);
+  transition:
+    background-color 120ms,
+    color 120ms;
+}
+.daily-content :deep(a:hover) {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
   text-underline-offset: 3px;
 }
 /* A paragraph break gets the blog's paragraph spacing instead of a full empty line */

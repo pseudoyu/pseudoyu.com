@@ -1,20 +1,22 @@
-/* POI tokens, copied from poi-theme themes/css/tokens.css (poi.pseudoyu.com). Only the selectors differ:
-   the site switches Paper/Screen with html.dark (isDark) and Samaritan with html.sam. Keep values in sync with poi-theme. */
+/* POI tokens, after poi-theme themes/css/tokens.css (poi.pseudoyu.com). The site switches Paper/Screen with html.dark
+   (isDark) and Samaritan with html.sam. Where the site parts from the theme (look v2): the window is a clean sheet
+   (--color-bg) on the sky (below), wells a shade lighter; the theme's beige stays on the hardware (--plastic-*). */
 :root {
   --desk: #050505;
-  --color-bg: #d4ccb8;
-  --color-face: #d4ccb8;
-  --color-surface: #f7f3e8;
-  --color-surface-2: #efe9da;
-  --color-fill: #c9c1ac;
-  --color-fill-strong: #bdb49d;
-  --color-text: #1d1b17;
-  --color-text-secondary: #3f3a31;
-  --color-text-muted: #5a5447;
-  --edge-hi: #f6f1e4;
-  --edge-lo: #8c8471;
+  --color-bg: #f6f3ec;
+  --color-face: #ece7dc;
+  --color-surface: #fcfbf7;
+  --color-surface-2: #f0ece3;
+  --color-fill: #e4dfd3;
+  --color-fill-strong: #d7d0c1;
+  --color-text: #16161a;
+  --color-text-secondary: #3a3834;
+  --color-text-muted: #5c5850;
+  --edge-hi: #ffffff;
+  --edge-lo: #a39b88;
   --edge-k: #3b362d;
   --edge-hot: #ffffff;
+  --win-drop: rgba(12, 20, 38, 0.32);
   --color-sel: #f2e02a;
   --color-on-sel: #0a0a0a;
   --color-mark: #f1e68c;
@@ -39,11 +41,18 @@
   --color-term-edge: #2a3f73;
   --color-term-accent: #f2e02a;
   --color-term-ok: #5ec98b;
-  --face-a: #dfd8c6;
-  --face-b: #cbc2ab;
-  --face-hover-a: #ece6d8;
-  --face-hover-b: #d9d1bd;
-  --face-press: #c3baa3;
+  --face-a: #f3efe6;
+  --face-b: #e2dccf;
+  --face-hover-a: #faf8f3;
+  --face-hover-b: #ebe6db;
+  --face-press: #d8d1c2;
+  /* the hardware's plastic: CRT, phone, printer and tape deck cases */
+  --color-plastic: #d4ccb8;
+  --color-plastic-edge: #8c8471;
+  --plastic-a: #dfd8c6;
+  --plastic-b: #cbc2ab;
+  --plastic-c: #bdb49d;
+  --plastic-hi: #f6f1e4;
   --well-shade: rgba(59, 54, 45, 0.08);
   --raise: inset 1px 1px var(--edge-hi), inset -1px -1px var(--edge-lo);
   --well: inset 1px 1px var(--edge-k), inset 2px 2px var(--well-shade);
@@ -76,21 +85,69 @@
   color-scheme: light;
 }
 
+/* the sky round the window (SkySurround.vue): five skies over Asakusa, blended by the sun's elevation in degrees, --sun,
+   which index.html's head script and SkySurround set on html. Night below -14, blue hour at -6, the horizon at 0,
+   golden at 5, day from 14 up. Top, bottom, the glow on the horizon, and the skyline's line */
+:root {
+  --sun: 30;
+  --sky-1: clamp(0%, (var(--sun) + 14) * 12.5%, 100%);
+  --sky-2: clamp(0%, (var(--sun) + 6) * 16.667%, 100%);
+  --sky-3: clamp(0%, var(--sun) * 20%, 100%);
+  --sky-4: clamp(0%, (var(--sun) - 5) * 11.111%, 100%);
+  --sky-top: color-mix(
+    in oklab,
+    #a8c1d8 var(--sky-4),
+    color-mix(
+      in oklab,
+      #87a0c0 var(--sky-3),
+      color-mix(in oklab, #45598e var(--sky-2), color-mix(in oklab, #1c2656 var(--sky-1), #0a1122))
+    )
+  );
+  --sky-bottom: color-mix(
+    in oklab,
+    #dde6ec var(--sky-4),
+    color-mix(
+      in oklab,
+      #efc999 var(--sky-3),
+      color-mix(in oklab, #d79b87 var(--sky-2), color-mix(in oklab, #46508a var(--sky-1), #18223c))
+    )
+  );
+  --sky-glow: color-mix(
+    in oklab,
+    #eef0ec var(--sky-4),
+    color-mix(
+      in oklab,
+      #f5bf7c var(--sky-3),
+      color-mix(in oklab, #f0a77e var(--sky-2), color-mix(in oklab, #7c6e9e var(--sky-1), #2e2c48))
+    )
+  );
+  --sky-line: color-mix(
+    in oklab,
+    #93a6b8 var(--sky-4),
+    color-mix(
+      in oklab,
+      #a3866e var(--sky-3),
+      color-mix(in oklab, #8c6a78 var(--sky-2), color-mix(in oklab, #6a77b0 var(--sky-1), #34416c))
+    )
+  );
+}
+
 html.dark {
   --desk: #050505;
-  --color-bg: #0b0b0b;
-  --color-face: #1c1c1b;
-  --color-surface: #111110;
-  --color-surface-2: #181817;
-  --color-fill: #141414;
-  --color-fill-strong: #262625;
-  --color-text: #e2e2df;
-  --color-text-secondary: #c9c9c6;
-  --color-text-muted: #8b8b88;
-  --edge-hi: #3c3c3a;
-  --edge-lo: #000000;
-  --edge-k: #6e6e6b;
-  --edge-hot: #555552;
+  --color-bg: #141920;
+  --color-face: #1a2029;
+  --color-surface: #0f1318;
+  --color-surface-2: #1a2029;
+  --color-fill: #10141a;
+  --color-fill-strong: #232a35;
+  --color-text: #e6e9ee;
+  --color-text-secondary: #bcc3ce;
+  --color-text-muted: #8b94a3;
+  --edge-hi: #2b3340;
+  --edge-lo: #06080b;
+  --edge-k: #5a6474;
+  --edge-hot: #475163;
+  --win-drop: rgba(0, 0, 0, 0.45);
   --color-sel: #f2e02a;
   --color-on-sel: #0a0a0a;
   --color-mark: #4d4712;
@@ -106,11 +163,17 @@ html.dark {
   --color-danger: #ff453a;
   --color-ok: #5ec98b;
   --color-warn: #e3c04a;
-  --face-a: #262625;
-  --face-b: #171716;
-  --face-hover-a: #323230;
-  --face-hover-b: #1f1f1e;
-  --face-press: #0b0b0b;
+  --face-a: #242b37;
+  --face-b: #181d26;
+  --face-hover-a: #2c3442;
+  --face-hover-b: #1e242e;
+  --face-press: #0f1318;
+  --color-plastic: #1c1c1b;
+  --color-plastic-edge: #000000;
+  --plastic-a: #262625;
+  --plastic-b: #171716;
+  --plastic-c: #262625;
+  --plastic-hi: #3c3c3a;
   --well-shade: rgba(0, 0, 0, 0.35);
   --mark: #f2e02a;
   --mark-key: #000000;
@@ -120,6 +183,11 @@ html.dark {
 html.sam,
 html.dark.sam {
   --desk: #0d0f0e;
+  --sky-top: #0d0f0e;
+  --sky-bottom: #0d0f0e;
+  --sky-glow: #0d0f0e;
+  --sky-line: transparent;
+  --win-drop: transparent;
   --color-bg: #0d0f0e;
   --color-face: #171a19;
   --color-surface: #0d0f0e;
@@ -162,6 +230,12 @@ html.dark.sam {
   --face-hover-a: #212624;
   --face-hover-b: #212624;
   --face-press: #0d0f0e;
+  --color-plastic: #171a19;
+  --color-plastic-edge: #3d423e;
+  --plastic-a: #171a19;
+  --plastic-b: #171a19;
+  --plastic-c: #171a19;
+  --plastic-hi: #3d423e;
   --well-shade: transparent;
   --raise: inset 0 0 0 0 transparent;
   --well: inset 0 0 0 0 transparent;
@@ -186,6 +260,20 @@ html.dark.sam {
   color-scheme: dark;
 }
 
+/* The control scale (sizes only, the site's own; brief-scale): one nav size, two button sizes, a floor for labels.
+   The small size is for dense tables and bezels only; on touch every hit area is at least --ctl-touch */
+:root {
+  --nav-fs: 15px;
+  --nav-h: 40px;
+  --ctl-h: 32px;
+  --ctl-fs: 14px;
+  --ctl-h-sm: 26px;
+  --ctl-fs-sm: 12px;
+  --ctl-icon: 16px;
+  --ctl-touch: 44px;
+  --link-fs: 14px;
+}
+
 /* Components, copied from poi-theme themes/css/poi.css (the block after the tokens) as poi.pseudoyu.com draws them.
    Same values; the only changes: no .ime (the site has no input method), and .bar is the site's top strip. Keep in sync with poi-theme. */
 * {
@@ -195,8 +283,9 @@ html,
 body {
   margin: 0;
 }
+/* no paint of its own: the sky (SkySurround.vue) shows through, html's is its bottom colour for overscroll */
 body {
-  background: var(--desk);
+  background: transparent;
   color: var(--color-text);
   font: var(--type-body);
   -webkit-font-smoothing: antialiased;
@@ -236,7 +325,7 @@ button {
 }
 .lbl {
   font: var(--type-label);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
@@ -248,7 +337,7 @@ button {
 
 /* status line: the desk's own strip, readouts sit in sunken wells */
 .bar {
-  min-height: 28px;
+  min-height: var(--nav-h);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -289,24 +378,25 @@ button {
   background-repeat: no-repeat;
 }
 .bar .nav {
-  height: 22px;
-  padding: 0 9px;
+  height: var(--nav-h);
+  padding: 0 12px;
   display: inline-flex;
   align-items: center;
-  color: var(--bar-dim);
+  font-size: var(--nav-fs);
+  color: var(--bar-text);
   white-space: nowrap;
 }
-.bar .nav.on,
-.bar .nav:hover {
-  color: var(--bar-text);
+.bar .nav.on {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
 }
 .bar .cell {
-  height: 20px;
+  height: var(--ctl-h-sm);
   padding: 0 8px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 500 11px/1 var(--font-mono);
+  font: 500 var(--ctl-fs-sm) / 1 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--bar-dim);
@@ -319,31 +409,6 @@ button {
   font-weight: 500;
   color: var(--bar-text);
 }
-.bar .looks {
-  display: inline-flex;
-  margin: 0 6px;
-}
-.bar .looks > * {
-  height: 20px;
-  padding: 0 8px;
-  margin-left: -1px;
-  display: inline-flex;
-  align-items: center;
-  font: 500 11px/1 var(--font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--bar-dim);
-  border: 1px solid var(--bar-line);
-  background: transparent;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.bar .looks > .on {
-  background: var(--color-sel);
-  color: var(--color-on-sel);
-  border-color: var(--color-sel);
-  font-weight: 600;
-}
 
 /* the window */
 .win {
@@ -352,7 +417,9 @@ button {
   margin: 36px auto 44px;
   background: var(--color-bg);
   border: 1px solid var(--edge-k);
-  box-shadow: var(--raise);
+  box-shadow:
+    var(--raise),
+    2px 2px 0 var(--win-drop);
 }
 .wbar {
   height: 24px;
@@ -444,12 +511,12 @@ button {
   box-shadow: var(--well);
 }
 .btn {
-  height: 28px;
-  padding: 0 12px;
+  height: var(--ctl-h);
+  padding: 0 14px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 400 13px/18px var(--font-body);
+  font: 400 var(--ctl-fs) / 18px var(--font-body);
   color: var(--color-text);
   white-space: nowrap;
   cursor: pointer;
@@ -474,21 +541,21 @@ button {
   font-weight: 600;
 }
 .btn.sm {
-  height: 24px;
+  height: var(--ctl-h-sm);
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--ctl-fs-sm);
 }
 .seg {
   display: inline-flex;
 }
 .seg > * {
-  height: 26px;
-  padding: 0 10px;
+  height: var(--ctl-h);
+  padding: 0 12px;
   margin-left: -1px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 400 13px/18px var(--font-body);
+  font: 400 var(--ctl-fs) / 18px var(--font-body);
   color: var(--color-text);
   white-space: nowrap;
   cursor: pointer;
@@ -553,6 +620,8 @@ select.field {
   padding: 0 6px;
   background: var(--color-sel);
   color: var(--color-on-sel);
+  /* the yellow keeps a dark keyline, so it holds on the light sheet */
+  box-shadow: inset 0 0 0 1px var(--mark-key);
   white-space: nowrap;
 }
 .tag.quiet {
@@ -728,24 +797,4 @@ a.tr:hover .tag.quiet,
 a.tr:focus-visible .tag.quiet {
   color: inherit;
   box-shadow: inset 0 0 0 1px currentColor;
-}
-
-.status {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-top: 1px solid var(--groove-b);
-  font: 400 12px/16px var(--font-body);
-  color: var(--color-text-secondary);
-}
-.status .cell {
-  height: 22px;
-  padding: 0 8px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid;
-  border-color: var(--well-edge);
-  white-space: nowrap;
-  background: transparent;
 }

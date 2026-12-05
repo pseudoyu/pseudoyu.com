@@ -1,3 +1,9 @@
+<script setup lang="ts">
+// floating-vue only where a dropdown is: not in every page's first script
+import { Dropdown as VDropdown } from 'floating-vue'
+import 'floating-vue/dist/style.css'
+</script>
+
 <template>
   <VDropdown>
     <div text-center op35 mt--2 italic text-sm>

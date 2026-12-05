@@ -33,13 +33,17 @@ function label(name: string) {
     </div>
     <div class="photos grid">
       <figure v-for="photo, idx in photos" :key="idx">
-        <img
-          :src="photo.url"
-          :alt="photo.text || photo.name"
-          :data-photo-index="idx"
-          loading="lazy"
-          :class="galleryView === 'cover' ? 'crop' : 'whole'"
-        >
+        <span class="shot">
+          <img
+            :src="photo.url"
+            :alt="photo.text || photo.name"
+            :data-photo-index="idx"
+            loading="lazy"
+            :class="galleryView === 'cover' ? 'crop' : 'whole'"
+          >
+          <!-- in its view (M) each print is acquired: a box inside the frame, numbered in the order they hang -->
+          <span class="bx mv-only" aria-hidden="true"><b>PRINT {{ String(idx + 1).padStart(3, '0') }}</b></span>
+        </span>
         <figcaption class="lbl">
           {{ label(photo.name) }}
         </figcaption>
@@ -68,6 +72,13 @@ function label(name: string) {
 }
 figure {
   margin: 0;
+}
+.shot {
+  position: relative;
+  display: block;
+}
+.shot .bx {
+  inset: 10%;
 }
 img {
   display: block;

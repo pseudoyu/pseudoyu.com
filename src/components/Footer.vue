@@ -1,20 +1,27 @@
 <script setup lang="ts">
+import { later } from '~/logics/later'
 import { iconFor } from '~/logics/machine'
+import { showFiles } from '~/logics/show'
 
 const LINKS = [
   ['About', '/about'],
   ['Friends', '/friends'],
-  ['Sponsors', '/sponsors-list'],
-  ['Podcasts', '/podcasts'],
+  ['Media', '/media'],
 ] as const
+// the anomaly tally, and the list it counts against, stay out of the first script
+const FindsCount = later(() => import('./FindsCount.vue'))
 </script>
 
 <template>
   <footer class="sect foot copyright">
     <div class="l">
-      <p>If even a single person remembers you, then maybe you never really die at all.</p>
+      <p>Every record here is kept. That is how it remembers.</p>
       <p>
-        <a class="a" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> · 2020–present © pseudoyu
+        <a class="a" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> · 2020–present © <span class="by">pseudoyu</span> <FindsCount />
+      </p>
+      <p v-if="showFiles" class="credit">
+        Person of Interest © Warner Bros. Television, Kilter Films, Bad Robot. Stills and sounds used as homage.
+        <a class="a" href="https://github.com/pseudoyu/pseudoyu.com/blob/main/public/assets/show/SOURCES.md" target="_blank">Sources</a>
       </p>
     </div>
     <nav aria-label="More">
@@ -30,6 +37,9 @@ const LINKS = [
 <style>
 .foot .l {
   min-width: 0;
+}
+.foot .credit {
+  font: var(--type-label);
 }
 .no-copyright ~ .copyright,
 main > :has(.no-copyright) ~ .copyright {

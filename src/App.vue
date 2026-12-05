@@ -1,18 +1,22 @@
 <script setup lang="ts">
-import dayjs from 'dayjs'
-import { machineRecords, pageName, samaritanOn } from '~/logics/machine'
+import { pageName } from '~/logics/machine'
 
 const route = useRoute()
-const records = machineRecords(useRouter().getRoutes())
-const since = records.reduce((a, r) => r.date < a
-  ? r.date
-  : a, records[0]?.date ?? '').slice(0, 4)
-// the window's strip names the section, as the theme's names the page ("POI  PORTS")
+// the anomalies: the visitor's file and the finds watched from here, loaded after the page
+const FindsLayer = defineAsyncComponent(() => import('./components/FindsLayer.vue'))
+// ⌘K and the rest of the window's doings, and the rail: client only, so out of the first script too
+const MachineLayer = defineAsyncComponent(() => import('./components/MachineLayer.vue'))
+const ChannelRail = defineAsyncComponent(() => import('./components/ChannelRail.vue'))
+// the window's strip names the section, and only that
 const section = computed(() => {
-  const first = route.path.split('/')[1] || 'home'
-  return first === 'zh'
-    ? 'posts'
-    : (pageName(`/${first}`)?.toLowerCase() ?? first)
+  const first = route.path.split('/')[1]
+  if (route.name === '/[...404]')
+    return 'Not found'
+  return !first
+    ? 'Home'
+    : first === 'zh'
+      ? 'Blog'
+      : (pageName(`/${first}`) ?? first)
 })
 
 // how far into a record: shown on posts only, in the top strip
@@ -30,19 +34,13 @@ const progress = computed(() => {
     : 0
 })
 
-// the window's clock, client only so the server and the page agree on the first frame
-const now = useNow({ interval: 1000 })
-const mounted = useMounted()
-const clock = computed(() => mounted.value
-  ? dayjs(now.value).format('YYYY-MM-DD HH:mm:ss')
-  : '')
-
 const imageModel = ref<HTMLImageElement>()
 const imageAlt = ref<string>()
 
 function setImageModel(img: HTMLImageElement) {
   imageModel.value = img
-  imageAlt.value = img.alt
+  // a figure in a post is named by its number and alt ("FIG 03 · …"), as under it on the page
+  imageAlt.value = img.closest('.fig')?.querySelector('.figcap')?.textContent || img.alt
   const figure = img.closest('figure')
   if (figure) {
     const caption = figure.querySelector('figcaption')
@@ -110,67 +108,97 @@ onKeyStroke('Escape', (e) => {
 </script>
 
 <template>
+  <SkySurround />
   <TopLine :read="isPost ? progress : undefined" />
   <div class="win">
     <div class="wbar">
-      <span>PSEUDOYU</span>
-      <span class="meta">{{ section }}</span>
-      <span class="grow" />
-      <span class="meta">{{ records.length }} records</span>
+      <span>{{ section }}</span>
     </div>
     <main>
       <RouterView />
       <Footer :key="route.path" />
     </main>
-    <div class="status" print:hidden>
-      <span class="cell">{{ samaritanOn ? 'Overridden' : 'Ready' }}</span>
-      <span class="cell"><b>{{ records.length }}</b> records</span>
-      <span class="cell since">since {{ since }}</span>
-      <span class="grow" />
-      <span class="cell mono">{{ clock }}</span>
-    </div>
   </div>
   <ClientOnly>
     <MachineLayer />
     <ChannelRail />
+    <FindsLayer />
   </ClientOnly>
   <Transition name="fade">
     <div v-if="imageModel" class="viewer" @click="imageModel = undefined">
-      <img :src="imageModel.src" :alt="imageModel.alt" :class="imageModel.className">
-      <div v-if="imageAlt" class="cap">
-        {{ imageAlt }}
-      </div>
+      <figure class="win lb">
+        <div class="wbar">
+          <span class="ell">{{ imageAlt || 'Image' }}</span><span class="grow" />
+          <button class="x" aria-label="Close">
+            <span i-carbon-close />
+          </button>
+        </div>
+        <img :src="imageModel.src" :alt="imageModel.alt" :class="imageModel.className">
+      </figure>
     </div>
   </Transition>
 </template>
 
 <style scoped>
+/* the image in a window of its own over the dimmed page; a click anywhere closes it */
 .viewer {
   position: fixed;
   inset: 0;
   z-index: 500;
+  display: grid;
+  place-items: center;
+  padding: 24px;
   background: rgba(5, 5, 5, 0.86);
+  cursor: zoom-out;
 }
-.viewer img {
-  width: 100%;
-  height: 100%;
-  max-width: 100vw;
-  max-height: 100vh;
+.lb {
+  margin: 0;
+  max-width: 100%;
+  box-shadow:
+    var(--raise),
+    3px 3px 0 var(--edge-k);
+}
+.lb .wbar {
+  height: 28px;
+  padding-right: 0;
+}
+.lb .ell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb .x {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--color-title-dim);
+  cursor: pointer;
+}
+.lb img {
+  display: block;
+  max-width: calc(100vw - 50px);
+  max-height: calc(100dvh - 78px);
   object-fit: contain;
-}
-.cap {
-  position: absolute;
-  right: 20px;
-  bottom: 20px;
-  padding: 2px 8px;
-  font: 400 12px/18px var(--font-mono);
-  background: var(--color-title);
-  color: var(--color-title-text);
+  background: var(--desk);
 }
 @media (max-width: 720px) {
-  .status .since,
-  .status .mono {
-    display: none;
+  .viewer {
+    padding: 8px;
+  }
+  .lb .x {
+    width: 44px;
+    height: 44px;
+  }
+  .lb .wbar {
+    height: 44px;
+  }
+  .lb img {
+    max-width: calc(100vw - 18px);
+    max-height: calc(100dvh - 70px);
   }
 }
 </style>

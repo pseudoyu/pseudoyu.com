@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { likelyMeant, machineRecords, numberFor, recordNo } from '~/logics/machine'
+import { found, isFound, openFile } from '~/logics/finds'
+import { FINDS } from '~/logics/finds-list'
+import { likelyMeant, numberFor } from '~/logics/lost'
+import { machineRecords, recordNo } from '~/logics/machine'
 
 // 404: the address the visitor asked for, hashed into a number; it is irrelevant. Below, the three records it
 // most likely meant, branching from the path
@@ -7,6 +10,13 @@ const route = useRoute()
 const records = machineRecords(useRouter().getRoutes())
 const num = computed(() => numberFor(route.path))
 const meant = computed(() => likelyMeant(route.path, records))
+// an irrelevant address is a find; under the tree, one anomaly still unfound, by its first hint
+const clue = ref('')
+onMounted(() => {
+  found('irrelevant-page')
+  const left = FINDS.filter(f => !isFound(f.id))
+  clue.value = left[Math.floor(Math.random() * left.length)]?.hint[0] ?? ''
+})
 </script>
 
 <template>
@@ -17,7 +27,7 @@ const meant = computed(() => likelyMeant(route.path, records))
       <span class="num">{{ num }}<span class="bx"><b>IRRELEVANT</b></span></span>
     </p>
     <p class="lead">
-      This address is not in the records. The number has been filed away. Nice to meet you tho!
+      This address was classified irrelevant and deleted at midnight. The nearest relevant records are below. Nice to meet you tho!
     </p>
     <p class="more">
       <RouterLink class="a" to="/">
@@ -37,11 +47,38 @@ const meant = computed(() => likelyMeant(route.path, records))
           </RouterLink>
         </li>
       </ol>
+      <ShowFrame moment="irrelevant" />
     </div>
+    <p class="clue">
+      <button v-if="clue" class="a" title="Your file" @click="openFile">
+        ANOMALY · <span class="red"><span class="sr-only">unfound</span></span> · "{{ clue }}"
+      </button>
+    </p>
   </section>
 </template>
 
 <style scoped>
+.clue {
+  min-height: 40px;
+  margin-top: 16px;
+}
+.clue button {
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  font: 500 11px/20px var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  cursor: pointer;
+}
+.clue .red {
+  display: inline-block;
+  width: 8ch;
+  height: 10px;
+  background: var(--color-text);
+}
 .nf {
   min-height: 0;
 }
@@ -56,13 +93,14 @@ const meant = computed(() => likelyMeant(route.path, records))
   display: inline-block;
   padding: 2px 10px;
 }
+/* the tag is the page's ink on the page, so it reads as one solid label in both looks */
 .num .bx {
   inset: 0;
-  border-color: var(--edge-k);
+  border-color: var(--color-text);
 }
 .num .bx b {
-  background: var(--color-title);
-  color: var(--color-title-dim);
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 .nf .lead {
   margin-top: 16px;
@@ -73,9 +111,17 @@ const meant = computed(() => likelyMeant(route.path, records))
 }
 /* the tree: a 1px trunk from the asked path, one branch per guess, the guess's share on the branch */
 .tree {
+  position: relative;
+  isolation: isolate;
   font: 400 12px/20px var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
+}
+/* the still keeps the right 38% of the panel to itself; on phones it goes under the list */
+@media (min-width: 721px) {
+  .tree ol {
+    max-width: 62%;
+  }
 }
 .root {
   display: inline-block;
@@ -131,10 +177,16 @@ const meant = computed(() => likelyMeant(route.path, records))
   background: var(--color-sel);
   color: var(--color-on-sel);
 }
+.leaf .no {
+  flex: none;
+}
 .leaf .t {
   font: var(--type-body);
 }
 @media (max-width: 720px) {
+  .clue {
+    min-height: 60px;
+  }
   .tree li {
     padding-left: 24px;
   }

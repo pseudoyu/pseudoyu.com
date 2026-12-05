@@ -10,7 +10,7 @@ projects:
       desc: 'A comprehensive metric system for Web3'
     - name: 'RSSHub'
       link: 'https://github.com/DIYgod/RSSHub'
-      desc: '🧡 Everything is RSSible'
+      desc: 'Everything is RSSible'
   Web3Insight:
     - name: 'Web3Insight Landing Page'
       link: 'https://web3insight.ai/'
@@ -63,7 +63,7 @@ projects:
       desc: 'The RSS3 Node, an RSS3 Data Sublayer (DSL) component'
     - name: 'Folo'
       link: 'https://github.com/RSSNext/Folo'
-      desc: '🧡 Follow everything in one place'
+      desc: 'Follow everything in one place'
     - name: 'OpenAgent'
       link: 'https://github.com/webisopen/OpenAgent'
       desc: 'The Web3 AI Agent Solution'

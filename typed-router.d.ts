@@ -108,13 +108,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/podcasts': RouteRecordInfo<
-      '/podcasts',
-      '/podcasts',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/posts/': RouteRecordInfo<
       '/posts/',
       '/posts',
@@ -293,13 +286,6 @@ declare module 'vue-router/auto-routes' {
     '/projects': RouteRecordInfo<
       '/projects',
       '/projects',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/sponsors-list': RouteRecordInfo<
-      '/sponsors-list',
-      '/sponsors-list',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -1707,14 +1693,6 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'pages/podcasts.md': {
-      routes:
-        | '/podcasts'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
     'pages/posts/index.md': {
       routes:
         | '/posts/'
@@ -1918,14 +1896,6 @@ declare module 'vue-router/auto-routes' {
     'pages/projects.md': {
       routes:
         | '/projects'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'pages/sponsors-list.md': {
-      routes:
-        | '/sponsors-list'
       views:
         | never
       pathParamNames:

@@ -2,6 +2,7 @@
 title: Photos - pseudoyu
 description: Photos by pseudoyu
 display: Photos
+subtitle: Photos I've taken. Open one to see it large, then flip through with the arrow keys.
 cmd: 'open photos/'
 cmdNote: 'taken · ← → to flip, M to see them its way'
 ---

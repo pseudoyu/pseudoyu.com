@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { Post } from '~/types'
 import { useRouter } from 'vue-router/auto'
-import { englishOnly } from '~/logics'
-import { isRead, machineRecords, machineView, pFinish, recordNo } from '~/logics/machine'
+import { isRead, jstDay, machineRecords, machineView, pFinish, recordNo } from '~/logics/machine'
 
 const props = defineProps<{
   type?: string
@@ -32,11 +31,10 @@ const posts = computed(() =>
     ...(props.posts || routes),
     ...props.extra || [],
   ]
-    .sort((a, b) => +new Date(b.date) - +new Date(a.date))
-    .filter(i => !englishOnly.value || !i.lang || i.lang === 'en'),
+    .sort((a, b) => +new Date(b.date) - +new Date(a.date)),
 )
 
-const getYear = (a: Date | string | number) => new Date(a).getFullYear()
+const getYear = (a: Date | string | number) => Number(jstDay(a).slice(0, 4))
 const isFuture = (a?: Date | string | number) => a && new Date(a) > new Date()
 
 // R-numbers come from the whole archive, so a record keeps its number on every list
@@ -75,7 +73,7 @@ const groups = computed(() => {
       out.push(g)
     }
     g.posts.push(p)
-    g.months[new Date(p.date).getMonth()]++
+    g.months[Number(jstDay(p.date).slice(5, 7)) - 1]++
   }
   return out
 })
@@ -94,15 +92,14 @@ const MONTHS = [
   'Dec',
 ]
 function md(d: string) {
-  const date = new Date(d)
-  return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  return jstDay(d).slice(5)
 }
 </script>
 
 <template>
   <section class="sect list-posts">
     <SectHead
-      :no="1" title="By year" :glyph="type === 'note' ? 'notes' : posts.some(p => p.path.includes('://')) ? 'podcasts' : 'posts'"
+      :no="1" title="By year" :glyph="type === 'note' ? 'notes' : 'posts'"
       :status="`${posts.length} ${posts.length === 1 ? 'record' : 'records'}`"
     />
     <div class="tbl" :class="{ nonum: !numbered, odds }">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { found } from '~/logics/finds'
 import { talks } from '../../data/talks'
 
 // Talks as tapes: each spine is one time pseudoyu spoke somewhere. Pick one and it goes into the deck
@@ -18,6 +19,7 @@ const playing = ref(false)
 function insert(i: number) {
   inDeck.value = i
   playing.value = true
+  found('audio-intercept')
 }
 const cur = computed(() => tapes[inDeck.value])
 </script>
@@ -115,7 +117,7 @@ const cur = computed(() => tapes[inDeck.value])
   width: 170px;
   flex: none;
   padding: 10px;
-  background: linear-gradient(var(--face-a), var(--face-b));
+  background: linear-gradient(var(--plastic-a), var(--plastic-b));
   border: 1px solid var(--edge-k);
   box-shadow: var(--raise);
 }

@@ -1,9 +1,8 @@
-// The home's desk in three.js: the objects of every section on a desk by a window in the late afternoon. It draws only
+// The home's desk in three.js: the objects of the sections on a desk by a window, lit by the sky over Asakusa. It draws only
 // when something changes (invalidate), keeps a pace for what moves by itself, and stops when it is off screen or the
 // tab is hidden, the heyanpo way. Loaded by DeskScene.vue in its own chunk, after the first picture of the page.
 import type { Material, Object3D, Texture } from 'three'
 import type { Sky } from '../../logics/sky'
-import type { CrtData } from './monitor'
 import type { Things } from './objects'
 import type { Tier } from './quality'
 import type { Ctx, Hit, Thing } from './thing'
@@ -11,9 +10,8 @@ import { Box3, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mes
 import { jstOf, sunAt } from '../../logics/sky'
 import { nearest, rewoundAt, roomSun } from './daylight'
 import { aim, spring, stepSpring } from './ease'
-import { deskOrder, layoutFor } from './layout'
+import { layoutFor } from './layout'
 import { createMaterials } from './materials'
-import { buildCrt } from './monitor'
 import { buildThings } from './objects'
 import { createWatchdog, QUALITY, stepDown } from './quality'
 import { rewindAt } from './rewind'
@@ -21,21 +19,26 @@ import { buildDust } from './splat'
 import { buildWarp } from './warp'
 
 export type { DeskId } from './layout'
+export type { Reading } from './objects'
+// what the page needs only once the scene is here, so it comes in the scene's chunk and not the page's first script
+export { pickTier } from './quality'
+export { offerOf } from './rewind'
 
 export interface DeskOptions {
   tier: Tier
   /** reduced motion: one still picture, springs jump, no dust, no warp */
   still: boolean
-  crt: CrtData
   things: Things
   /** the object under the pointer or the keyboard changed, and where it is on screen (CSS px in the canvas) */
   onMark: (m: { id: string, x: number, y: number, w: number, h: number } | null) => void
   /** the first picture is on the canvas */
   onReady: () => void
+  /** the lit lights on the desk, where they are on screen (CSS px in the canvas) and how big, after a picture moved them */
+  onGlow: (g: { x: number, y: number, r: number }[]) => void
   /** the sky it starts under; setSky moves it after */
   sky: Pick<Sky, 'at'>
-  /** the rewind: 0 to 1 while it runs, and the time in Tokyo it shows (HH:MM) */
-  onRewind: (k: number, jst: string) => void
+  /** the rewind: 0 to 1 while it runs, the time in Tokyo it shows (HH:MM), and how dark the room is (0 to 1) */
+  onRewind: (k: number, jst: string, dark: number) => void
 }
 
 export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
@@ -51,6 +54,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
   const scene = new Scene()
   scene.background = new Color('#14110e')
   const camera = new PerspectiveCamera(26, 1, 5, 2000)
+  let size = { w: 1, h: 1 }
   const mats = createMaterials()
   const owned: (Material | Texture)[] = []
   let raf = 0
@@ -61,7 +65,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
   let last = 0
   let first = true
   let dustUntil = 0
-  // 0 by day, 1 at night: how much the CRT and the lamp have the room
+  // 0 by day, 1 at night: how much the moon and the lamp have the room
   let dark = 0
   const ctx: Ctx = {
     mats,
@@ -69,6 +73,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     invalidate: () => invalidate(),
     night: () => dark > 0.5,
     own: (...x) => owned.push(...x),
+    camera,
+    pxPerCm: at => size.h / (2 * camera.position.distanceTo(at) * Math.tan(camera.fov * Math.PI / 360)),
   }
 
   // ---- the room: a desk of dark oiled wood, the wall behind it, a window to the top left that only the sun sees ----
@@ -135,8 +141,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
 
   const hemi = new HemisphereLight(new Color('#c9d4e4'), new Color('#3a2c20'), 0.9)
   scene.add(hemi)
-  // the desk lamp's light: off by day, the room's light at night
-  const lamp = new SpotLight(new Color('#ffd29a'), 0, 320, 0.8, 1, 1.1)
+  // the desk lamp's light: off by day; at night a soft warm pool with a long falloff, under the moon
+  const lamp = new SpotLight(new Color('#ecdccb'), 0, 320, 1.2, 1, 1.1)
   lamp.castShadow = q.lampShadow
   lamp.shadow.mapSize.set(2048, 2048)
   lamp.shadow.bias = -0.0006
@@ -145,9 +151,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
   scene.add(lamp, lamp.target)
 
   // ---- what is on it ----
-  const crt = buildCrt(ctx, o.crt)
   const rest = buildThings(ctx, o.things)
-  const things: Thing[] = [crt, ...rest.list]
+  const things: Thing[] = rest.list
   const byId = new Map(things.map(t => [t.id, t]))
   for (const t of things) {
     t.root.name = t.id
@@ -159,7 +164,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     spring(0),
   ]))
 
-  // ---- the air: splat dust in the sun, a haze in front of the screen's glow ----
+  // ---- the air: splat dust in the light from the window ----
   const beam = {
     at: new Vector3(),
     x: new Vector3(),
@@ -176,8 +181,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     beam.sun.copy(dir)
   }
   aimWindow(sunDir)
-  const glowAt = new Vector3()
-  const dust = buildDust(ctx, q.dust, beam, glowAt)
+  const dust = buildDust(ctx, q.dust, beam)
   if (dust)
     scene.add(dust.points)
   const warp = q.warp && !o.still
@@ -186,19 +190,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
 
   // ---- where things stand, and the camera that takes them all in ----
   let layout = layoutFor(1, 1)
-  let size = { w: 1, h: 1 }
   const target = new Vector3()
-  // the camera's two places: over the whole desk, and leaning in to the screen while it is typed to
-  const far = {
-    at: new Vector3(),
-    to: new Vector3(),
-  }
-  const near = {
-    at: new Vector3(),
-    to: new Vector3(),
-  }
-  const lean = spring(0)
-  let lampPower = 5200
+  let lampPower = 1300
   function place() {
     layout = layoutFor(size.w, size.h)
     for (const t of things) {
@@ -218,67 +211,56 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     const axis = new Vector3(0, -1, 0).applyQuaternion(lampAt.head.getWorldQuaternion(new Quaternion()))
     lamp.target.position.copy(lamp.position).addScaledVector(axis, lamp.position.y / Math.max(0.2, -axis.y))
     // on a tall screen the lamp stands just out of the picture; its pool is laid, dimmer, where the things are
-    lampPower = 5200
-    lamp.angle = 0.8
+    lampPower = 1300
     if (size.w / size.h < 1.2) {
-      lamp.target.position.set(layout.phone.x - 4, 0, layout.phone.z + 12)
-      lampPower = 1500
-      lamp.angle = 0.5
+      lamp.target.position.set(layout.phone.x, 0, layout.phone.z + 14)
+      lampPower = 1000
     }
-    glowAt.set(layout.crt.x, 22, layout.crt.z + 30)
     fit()
-    far.at.copy(camera.position)
-    far.to.copy(target)
-    // the glass filling three quarters of the picture, seen from a little above
-    crt.root.updateMatrixWorld(true)
-    crt.root.localToWorld(near.to.set(0, 25.5, 18.6))
-    const tall = size.w / size.h < 1.2
-    const half = Math.tan(camera.fov * Math.PI / 360)
-    const d = Math.max(11.6 / 0.6 / half, 15.6 / 0.8 / (half * camera.aspect))
-    const el = 0.2
-    near.at.set(Math.sin(layout.crt.r) * Math.cos(el), Math.sin(el), Math.cos(layout.crt.r) * Math.cos(el)).multiplyScalar(d).add(near.to)
-    if (tall)
-      near.at.y += 4
-    pose()
-  }
-  const looking = new Vector3()
-  function pose() {
-    const k = lean.value
-    camera.position.lerpVectors(far.at, near.at, k)
-    looking.lerpVectors(far.to, near.to, k)
-    camera.lookAt(looking)
-    camera.updateMatrixWorld()
   }
   /** The camera above the front of the desk, looking down, as close as it can be with everything in the picture */
+  // the corners of every part of a thing as it stands, each part in its own frame, so a print held up at a tilt or a
+  // leaning lamp counts as itself and not as the box round it (the cord and the light are marked nobox)
+  const corner = new Vector3()
+  function eachCorner(root: Object3D, f: (c: Vector3) => void) {
+    root.updateWorldMatrix(true, true)
+    root.traverseVisible((x) => {
+      const m = x as Mesh
+      if (!m.isMesh || m.userData.nobox)
+        return
+      if (!m.geometry.boundingBox)
+        m.geometry.computeBoundingBox()
+      const { min, max } = m.geometry.boundingBox!
+      for (let i = 0; i < 8; i++) {
+        f(corner.set(i & 1
+          ? max.x
+          : min.x, i & 2
+          ? max.y
+          : min.y, i & 4
+          ? max.z
+          : min.z).applyMatrix4(m.matrixWorld))
+      }
+    })
+  }
   function fit() {
     const tall = size.w / size.h < 1.2
-    const el = (tall ? 50 : 31) * Math.PI / 180
+    const el = (tall ? 50 : 34) * Math.PI / 180
     camera.aspect = size.w / size.h
     camera.fov = tall ? 30 : 24
-    let x0 = Infinity
-    let x1 = -Infinity
-    let z0 = Infinity
-    let z1 = -Infinity
-    for (const t of things) {
-      const s = layout[t.id]
-      x0 = Math.min(x0, s.x - 20)
-      x1 = Math.max(x1, s.x + 20)
-      z0 = Math.min(z0, s.z - 14)
-      z1 = Math.max(z1, s.z + 14)
-    }
-    x0 = Math.min(x0, layout.crt.x - 24)
-    x1 = Math.max(x1, layout.crt.x + 24)
-    target.set((x0 + x1) / 2, tall ? 6 : 12, (z0 + z1) / 2 + (tall ? 2 : 4))
-    const dir = new Vector3(0, Math.sin(el), Math.cos(el))
+    // every thing as it stands, and the props too where they are in the picture
     const pts: Vector3[] = []
-    for (const x of [x0, x1]) {
-      for (const z of [z0, z1]) {
-        for (const y of [0, 44])
-          pts.push(new Vector3(x, y, z))
-      }
+    const add = (root: Object3D) => eachCorner(root, p => pts.push(p.clone()))
+    for (const t of things) add(t.lift)
+    for (const p of rest.props) {
+      if (!(tall && p.id === 'lamp'))
+        add(p.root)
     }
+    const mid = new Box3().setFromPoints(pts).getCenter(new Vector3())
+    target.set(mid.x, tall ? 6 : 10, mid.z)
+    const dir = new Vector3(0, Math.sin(el), Math.cos(el))
     const v = new Vector3()
     const up = new Vector3()
+    const right = new Vector3()
     const at = (d: number) => {
       camera.position.copy(target).addScaledVector(dir, d)
       camera.lookAt(target)
@@ -287,15 +269,15 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     }
     // as close as it can be, then the picture centred on what is in it, twice, since centring leaves room to come closer
     let d = 1200
-    for (let pass = 0; pass < 2; pass++) {
-      let lo = 40
+    for (let pass = 0; pass < 3; pass++) {
+      let lo = 20
       let hi = 1200
       for (let i = 0; i < 24; i++) {
         const m = (lo + hi) / 2
         at(m)
         const fits = pts.every((p) => {
           v.copy(p).project(camera)
-          return Math.abs(v.x) < 0.94 && Math.abs(v.y) < 0.9
+          return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.9
         })
         if (fits)
           hi = m
@@ -304,15 +286,21 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       }
       d = hi
       at(d)
+      let x0 = Infinity
+      let x1 = -Infinity
       let y0 = Infinity
       let y1 = -Infinity
       for (const p of pts) {
         v.copy(p).project(camera)
+        x0 = Math.min(x0, v.x)
+        x1 = Math.max(x1, v.x)
         y0 = Math.min(y0, v.y)
         y1 = Math.max(y1, v.y)
       }
+      const h = d * Math.tan(camera.fov * Math.PI / 360)
       up.set(0, 1, 0).applyQuaternion(camera.quaternion)
-      target.addScaledVector(up, (y0 + y1) / 2 * d * Math.tan(camera.fov * Math.PI / 360))
+      right.set(1, 0, 0).applyQuaternion(camera.quaternion)
+      target.addScaledVector(up, (y0 + y1) / 2 * h).addScaledVector(right, (x0 + x1) / 2 * h * camera.aspect)
     }
     at(d)
   }
@@ -341,24 +329,56 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     invalidate()
   }
 
-  // ---- the sky: the time it shows glides on a spring (the dial is dragged, the minute turns), and the rewind runs that
-  // same time back to the morning ----
+  // ---- the sky: the time it shows glides on a spring (the dial's sun dragged, a look picked), closely while the sun is
+  // held, easing once it is let go; the rewind runs that same time back to the morning. The minute turning draws a
+  // frame only when the light it gives is not the light shown: each minute about sunrise and sunset, now and then
+  // through the day, never at night. None of it stirs the air ----
   let rewindK = 0
   const t0 = +o.sky.at
   // minutes from t0
   const clock = spring(0)
-  function setSky(s: Pick<Sky, 'at'>) {
-    aim(clock, nearest((+s.at - t0) / 6e4, clock.value), o.still)
-    invalidate()
+  /** the time shown now, with the rewind taken off */
+  const shownAt = () => rewoundAt(t0 + clock.value * 6e4, rewindK)
+  let glide = 0.6
+  let shown = ''
+  // the time moved by a jump: the next picture lights it, though no spring moves
+  let relight = false
+  /** the light at a time, as coarse as the eye: two times with the same key look the same */
+  function lightKey(t: number) {
+    const { elevation, azimuth } = sunAt(new Date(t))
+    const s = roomSun(elevation, azimuth)
+    return [
+      ...s.dir,
+      ...s.color,
+      s.intensity / 4,
+      s.lamp,
+      s.dark,
+    ].map(v => Math.round(v * 25)).join()
+  }
+  function setSky(s: Pick<Sky, 'at'>, held = false) {
+    const to = nearest((+s.at - t0) / 6e4, clock.value)
+    glide = held ? 0.08 : 0.6
+    if (!held && Math.abs(to - clock.target) < 1.5 && clock.value === clock.target) {
+      // the minute turned
+      aim(clock, to, true)
+      if (lightKey(shownAt()) !== shown) {
+        relight = true
+        asked = true
+        wake()
+      }
+      return
+    }
+    aim(clock, to, o.still)
+    asked = true
+    wake()
   }
   const bg = new Color()
   scene.background = bg
   const hemiDay = new Color('#c9d4e4')
-  const hemiNight = new Color('#2a3550')
-  /** the time shown now, with the rewind taken off */
-  const shownAt = () => rewoundAt(t0 + clock.value * 6e4, rewindK)
+  const hemiNight = new Color('#3a4d7a')
   function light() {
     const t = shownAt()
+    shown = lightKey(t)
     const { elevation, azimuth } = sunAt(new Date(t))
     const s = roomSun(elevation, azimuth)
     sunDir.set(...s.dir)
@@ -368,17 +388,13 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     sun.color.setRGB(...s.color)
     sun.intensity = s.intensity
     const day = 1.35 + Math.min(1, Math.max(0, (elevation - 5) / 25)) * 0.3
-    hemi.intensity = day + (0.6 - day) * s.dark
+    hemi.intensity = day + (0.75 - day) * s.dark
     hemi.color.copy(hemiDay).lerp(hemiNight, s.dark)
     lamp.intensity = lampPower * s.lamp
     mats.lamp.emissiveIntensity = 1.6 * s.lamp
     renderer.toneMappingExposure = 1 + 0.15 * s.dark
-    bg.set('#14110e').lerp(new Color('#050505'), s.dark)
-    if (s.dark !== dark) {
-      dark = s.dark
-      crt.setNight(dark)
-      rest.setNight(dark)
-    }
+    bg.set('#14110e').lerp(new Color('#0a0f1c'), s.dark)
+    dark = s.dark
     dust?.light(s.intensity / 4.2, s.color, beam)
     return jstOf(new Date(t))
   }
@@ -445,23 +461,15 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     else if (stepSpring(rw, 0.28, dt)) {
       moving = true
     }
-    if (stepSpring(lean, 0.22, dt)) {
+    if (stepSpring(clock, glide, dt))
       moving = true
-      pose()
-    }
-    if (stepSpring(clock, 0.6, dt))
-      moving = true
-    if (rw.value !== rewindK || moving) {
+    if (rw.value !== rewindK || moving || relight) {
+      relight = false
       rewindK = rw.value
-      o.onRewind(rewindK, light())
+      o.onRewind(rewindK, light(), dark)
     }
     const stir = dust && !o.still && now < dustUntil
-    if (dust) {
-      dust.step(stir ? dt : 0)
-      dust.glow(crt.isOn()
-        ? 0.7 + 0.9 * dark
-        : 0, glowAt)
-    }
+    dust?.step(stir ? dt : 0)
     if (warp && rewindK > 0.001)
       warp.render(scene, camera, rewindK, now / 1000)
     else
@@ -472,6 +480,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
         : 1000 / 30, now)
     }
     mark()
+    glow()
     if (first) {
       first = false
       o.onReady()
@@ -492,12 +501,9 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
   }
 
   // ---- the corner marks: the projected bounds of what is in focus ----
-  const corners = Array.from({ length: 8 }, () => new Vector3())
   let lastMark = ''
   function mark() {
-    const id = lean.value > 0.5 && marked() === 'crt'
-      ? null
-      : marked()
+    const id = marked()
     if (!id) {
       if (lastMark) {
         lastMark = ''
@@ -505,24 +511,17 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       }
       return
     }
-    const t = byId.get(id as Thing['id'])!
-    const box = boxOf(t)
     let x0 = Infinity
     let y0 = Infinity
     let x1 = -Infinity
     let y1 = -Infinity
-    let i = 0
-    for (const x of [box.min.x, box.max.x]) {
-      for (const y of [box.min.y, box.max.y]) {
-        for (const z of [box.min.z, box.max.z]) {
-          const p = corners[i++].set(x, y, z).project(camera)
-          x0 = Math.min(x0, p.x)
-          x1 = Math.max(x1, p.x)
-          y0 = Math.min(y0, p.y)
-          y1 = Math.max(y1, p.y)
-        }
-      }
-    }
+    eachCorner(byId.get(id as Thing['id'])!.lift, (c) => {
+      c.project(camera)
+      x0 = Math.min(x0, c.x)
+      x1 = Math.max(x1, c.x)
+      y0 = Math.min(y0, c.y)
+      y1 = Math.max(y1, c.y)
+    })
     const m = {
       id,
       x: (x0 + 1) / 2 * size.w,
@@ -536,9 +535,21 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       o.onMark(m)
     }
   }
-  function boxOf(t: Thing) {
-    // the cord and the light do not count toward where the thing is
-    return rest.boxOf(t)
+
+  // ---- the lights' glow, laid by the page over the picture: it breathes there without a frame drawn ----
+  let lastGlow = ''
+  const gp = new Vector3()
+  function glow() {
+    const g = things.flatMap(t => t.glows?.() ?? []).map((p) => {
+      const r = ctx.pxPerCm(p) * 0.9
+      gp.copy(p).project(camera)
+      return { x: (gp.x + 1) / 2 * size.w, y: (1 - gp.y) / 2 * size.h, r }
+    })
+    const key = g.map(p => `${Math.round(p.x)},${Math.round(p.y)},${Math.round(p.r)}`).join()
+    if (key !== lastGlow) {
+      lastGlow = key
+      o.onGlow(g)
+    }
   }
 
   // ---- the hand ----
@@ -549,15 +560,18 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
     const hits = ray.intersectObjects(things.map(t => t.root), true)
+    // the ray also meets what is hidden (a slip not yet printed, a page put away): only what shows counts
     for (const hit of hits) {
       let o: Object3D | null = hit.object
       let p = ''
+      let shown = o.visible
       while (o && !byId.has(o.name as Thing['id'])) {
         if (!p && o.userData.part)
           p = o.userData.part
         o = o.parent
+        shown &&= !o || o.visible
       }
-      if (o) {
+      if (o && shown) {
         return {
           t: byId.get(o.name as Thing['id'])!,
           h: { part: p || 'body', point: hit.point },
@@ -602,12 +616,28 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       ? p.t.cursor?.(p.h.part) ?? 'pointer'
       : ''
   }
+  // a finger has no hover: its first tap on a thing chooses it (the marks, the line of what it does), the next acts
+  let chosen: string | null = null
+  function choose(p: { t: Thing, h: Hit } | null) {
+    chosen = p?.t.id ?? null
+    hover(chosen)
+    for (const t of things) {
+      t.over?.(p?.t === t
+        ? p.h.part
+        : null, p?.t === t
+        ? p.h.point
+        : undefined)
+    }
+  }
   function onDown(e: PointerEvent) {
     if (e.button !== 0)
       return
     const p = pick(e)
-    if (!p)
+    if (!p) {
+      if (chosen)
+        choose(null)
       return
+    }
     const drag = p.t.down?.(p.h, e) ?? false
     held = {
       ...p,
@@ -630,11 +660,14 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     if (canvas.hasPointerCapture(e.pointerId))
       canvas.releasePointerCapture(e.pointerId)
     h.t.up?.(e, h.moved)
+    const first = e.pointerType === 'touch' && !h.moved && chosen !== h.t.id
+    if (first)
+      choose(h)
     aim(lifts.get(h.t.id)!, hovered === h.t.id || focused === h.t.id
       ? 0.9
       : 0, o.still)
     // a click on what was pressed: the press sinks the thing, so the pointer may be over another part of it by now
-    if ((!h.moved || !h.drag) && pick(e)?.t === h.t)
+    if (!first && (!h.moved || !h.drag) && pick(e)?.t === h.t)
       h.t.click?.(h.h)
     invalidate()
   }
@@ -653,8 +686,9 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       invalidate()
     }
   }
-  function onLeave() {
-    if (!held) {
+  function onLeave(e: PointerEvent) {
+    // a finger leaves as it lifts: what it chose stays chosen
+    if (!held && e.pointerType !== 'touch') {
       hover(null)
       for (const t of things) t.over?.(null)
     }
@@ -688,30 +722,66 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
   return {
     /** the keyboard is on a thing's button: the marks go there and it lifts */
     focus(id: string | null) {
-      if (focused && focused !== hovered)
+      if (focused && focused !== hovered) {
         aim(lifts.get(focused as Thing['id'])!, 0, o.still)
+        byId.get(focused as Thing['id'])?.over?.(null)
+      }
       focused = id
-      if (id)
+      if (id) {
         aim(lifts.get(id as Thing['id'])!, 0.9, o.still)
+        // as if the pointer were on it: the tapes fan out
+        byId.get(id as Thing['id'])?.over?.('body')
+      }
       invalidate()
     },
     activate(id: string) {
       byId.get(id as Thing['id'])?.activate()
       invalidate()
     },
-    /** the screen is being typed to: the camera leans in to it, and back */
-    lean(on: boolean) {
-      aim(lean, on ? 1 : 0, o.still)
-      if (o.still)
-        pose()
+    /** the window a thing opened over the desk was closed */
+    shut() {
+      for (const t of things) t.shut?.()
       invalidate()
     },
-    order: () => deskOrder(layout),
+    /** ← or → in that window */
+    turn(d: 1 | -1) {
+      for (const t of things) t.turn?.(d)
+      invalidate()
+    },
     setSky,
     hold,
-    crt,
-    printer: rest.printer,
     invalidate,
+    /**
+     * the picture shown now lies over the canvas and fades off it over `ms` as the next one comes in: the light's turn
+     * at dusk and dawn
+     */
+    fade(ms: number) {
+      if (o.still || disposed || !inView || document.hidden || rewindK > 0.001)
+        return
+      renderer.render(scene, camera)
+      const c = document.createElement('canvas')
+      c.width = canvas.width
+      c.height = canvas.height
+      c.getContext('2d')!.drawImage(canvas, 0, 0)
+      Object.assign(c.style, {
+        position: 'absolute',
+        inset: '0',
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        transition: `opacity ${ms}ms linear`,
+      })
+      canvas.after(c)
+      requestAnimationFrame(() => requestAnimationFrame(() => (c.style.opacity = '0')))
+      setTimeout(() => c.remove(), ms + 200)
+      asked = true
+      wake()
+    },
+    /** one picture, the air left still: something it shows changed */
+    draw() {
+      asked = true
+      wake()
+    },
     /** where a thing, or one part of it, is on screen (viewport px): for tests that point at it */
     at(id: string, part?: string) {
       const t = byId.get(id as Thing['id'])

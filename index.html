@@ -12,46 +12,94 @@
     <meta name="theme-color" content="#050505" />
     <title>pseudoyu</title>
     <script>
-      // the look before paint, by the rule in src/logics/sky.ts: the sun over Asakusa at the chosen Tokyo time,
-      // Screen below -6 degrees. Same formula (NOAA, fractional year); keep the two in step
+      // before paint, as src/logics/sky.ts does (same NOAA formula; keep the two in step): the sun over Asakusa at the
+      // chosen Tokyo time. Its elevation is --sun, the sky's colour; below -6 degrees the look is Screen
       ;(function () {
         try {
           var o = localStorage.getItem('vueuse-color-scheme')
           var m = localStorage.getItem('poi-sky') || (o === 'light' ? 'paper' : o === 'dark' ? 'screen' : 'live')
           var at = m === 'paper' ? '15:30' : m === 'screen' ? '22:00' : localStorage.getItem('poi-sky-at') || '12:00'
-          var D = 864e5,
+          var M = Math,
+            C = M.cos,
+            S = M.sin,
+            D = 864e5,
             J = 324e5,
             now = Date.now()
-          var t = m === 'live' ? now : Math.floor((now + J) / D) * D - J + (at.slice(0, 2) * 60 + +at.slice(3, 5)) * 6e4
+          var t = m === 'live' ? now : M.floor((now + J) / D) * D - J + (at.slice(0, 2) * 60 + +at.slice(3, 5)) * 6e4
           var y = new Date(t).getUTCFullYear(),
             h = (t % D) / 36e5,
-            R = Math.PI / 180,
+            R = M.PI / 180,
             la = 35.712 * R
-          var g = ((2 * Math.PI) / (y % 4 ? 365 : 366)) * (Math.floor((t - Date.UTC(y, 0, 1)) / D) + (h - 12) / 24)
-          var eq =
-            229.18 *
-            (0.000075 +
-              0.001868 * Math.cos(g) -
-              0.032077 * Math.sin(g) -
-              0.014615 * Math.cos(2 * g) -
-              0.040849 * Math.sin(2 * g))
+          var g = ((2 * M.PI) / (y % 4 ? 365 : 366)) * (M.floor((t - Date.UTC(y, 0, 1)) / D) + (h - 12) / 24)
+          var eq = 229.18 * (0.000075 + 0.001868 * C(g) - 0.032077 * S(g) - 0.014615 * C(2 * g) - 0.040849 * S(2 * g))
           var de =
             0.006918 -
-            0.399912 * Math.cos(g) +
-            0.070257 * Math.sin(g) -
-            0.006758 * Math.cos(2 * g) +
-            0.000907 * Math.sin(2 * g) -
-            0.002697 * Math.cos(3 * g) +
-            0.00148 * Math.sin(3 * g)
+            0.399912 * C(g) +
+            0.070257 * S(g) -
+            0.006758 * C(2 * g) +
+            0.000907 * S(2 * g) -
+            0.002697 * C(3 * g) +
+            0.00148 * S(3 * g)
           var ha = ((h * 60 + eq + 4 * 139.797) / 4 - 180) * R
-          var cz = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha)
-          if (cz < Math.sin(-6 * R)) document.documentElement.classList.add('dark')
+          var e = M.asin(S(la) * S(de) + C(la) * C(de) * C(ha)) / R,
+            d = document.documentElement
+          d.style.setProperty('--sun', e.toFixed(1))
+          if (e < -6) d.classList.add('dark')
+        } catch (e) {}
+      })()
+    </script>
+    <script>
+      // the home's desk in three.js: where it will run (deskMode in src/three/desk/quality.ts, reduced motion aside) the
+      // page is marked desk3d before paint, so the desk's band holds its place with a still of the desk in it and the
+      // DOM objects under it never show. Keep the rule in step with deskMode
+      ;(function () {
+        try {
+          var n = navigator,
+            c = n.connection,
+            d = document.documentElement
+          if (
+            !('WebGL2RenderingContext' in window) ||
+            (c && c.saveData) ||
+            (n.hardwareConcurrency || 8) <= 2 ||
+            (n.deviceMemory || 8) <= 2 ||
+            matchMedia('(prefers-reduced-motion: reduce)').matches
+          )
+            return
+          d.classList.add('desk3d')
+          if (location.pathname !== '/') return
+          var l = document.createElement('link')
+          l.rel = 'preload'
+          l.as = 'image'
+          l.href =
+            '/desk/' +
+            (d.classList.contains('dark') ? 'night' : 'day') +
+            '-' +
+            (matchMedia('(max-width: 720px)').matches ? 'tall' : 'wide') +
+            '.webp'
+          document.head.appendChild(l)
         } catch (e) {}
       })()
     </script>
     <script data-goatcounter="https://stats.pseudoyu.com/count" async src="//stats.pseudoyu.com/count.js"></script>
   </head>
   <body class="font-sans relative">
+    <!-- If you are reading this, you are looking too closely. The terminal on the home page lists more than it shows: try ls -a. -->
+    <noscript>
+      <p
+        style="
+          margin: 0;
+          padding: 8px 12px;
+          font:
+            500 12px/18px ui-monospace,
+            monospace;
+          letter-spacing: 0.06em;
+          background: #0e0e0d;
+          color: #f2e02a;
+        "
+      >
+        THE MACHINE NEEDS JAVASCRIPT TO SEE YOU. FOR NOW, YOU ARE INVISIBLE. EVERY RECORD STILL READS.
+      </p>
+    </noscript>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
     <script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>

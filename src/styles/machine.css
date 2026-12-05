@@ -5,14 +5,15 @@
    sunken = type. No blur; only floating things get the hard 3px shadow. The glow lives in the CRT. */
 :root {
   --font-body:
-    'IBM Plex Sans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
+    'IBM Plex Sans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei',
+    system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, Consolas, 'PingFang SC', monospace;
   --c-bg: var(--desk);
   --c-scrollbar: #3c3c3a;
   --c-scrollbar-hover: #8b8b88;
   --ease-mark: cubic-bezier(0.2, 0.9, 0.3, 1);
-  /* the portfolio's density: 14 to read, 13.5 for data and lists, mono labels at 10.5 */
-  --type-label: 500 10.5px/16px var(--font-mono);
+  /* the portfolio's density: 14 to read, 13.5 for data and lists. Labels are sans (mono is for data and the HUD) */
+  --type-label: 600 12px/16px var(--font-body);
   --type-data: 400 13.5px/20px var(--font-body);
   --type-body: 400 14px/22px var(--font-body);
   --type-title: 600 20px/24px var(--font-body);
@@ -25,7 +26,7 @@ html.dark {
 }
 
 html {
-  background: var(--desk);
+  background: var(--sky-bottom);
   scroll-padding-top: 40px;
 }
 body {
@@ -52,15 +53,26 @@ body {
   background-color: var(--face-press);
   box-shadow: var(--press);
 }
-/* a link under the pointer takes the selection fill, as text selected; rows and controls do in the theme */
+/* a link reads as text over a muted underline, and under the pointer takes the selection fill, as text selected;
+   rows and controls do in the theme. One that leaves the site carries a small mono ↗, except in the Machine's view,
+   where ::after is every link's frame */
 .a {
+  color: var(--color-text);
+  text-decoration-color: var(--color-text-muted);
   transition:
     background-color 120ms,
     color 120ms;
 }
-.a:hover {
-  background: var(--color-sel);
-  color: var(--color-on-sel);
+html:not(.mv)
+  :is(
+    .a,
+    .daily-content a,
+    .prose a:not(.header-anchor):not(.tr):not(.btn):not(.plate):not(.ph):not(.no-underline):not(.markdown-magic-link)
+  )[href^='http']:not([href*='pseudoyu.com']):not(:has(img))::after {
+  content: '↗';
+  display: inline-block;
+  margin-left: 2px;
+  font: 400 0.8em/1 var(--font-mono);
 }
 
 /* ---------- the status line: the desk's own strip (site.css) ---------- */
@@ -77,9 +89,6 @@ header.bar {
   cursor: pointer;
 }
 .bar button.cell:hover {
-  color: var(--bar-text);
-}
-.bar .looks > :not(.on):hover {
   color: var(--bar-text);
 }
 .bar .menu {
@@ -121,16 +130,9 @@ header.bar {
   color: var(--color-on-sel);
 }
 
-/* ---------- the window: its strip, grooved sections, the status cells ---------- */
+/* ---------- the window: its strip, grooved sections ---------- */
 .wbar {
   overflow: hidden;
-}
-.status {
-  flex-wrap: wrap;
-}
-.status .cell b {
-  font-weight: 500;
-  color: var(--color-text);
 }
 /* the theme's 44/48 is a showcase's air; a site of lists sits closer */
 .sect {
@@ -209,7 +211,7 @@ header.bar {
   align-items: center;
   gap: 6px;
   font: var(--type-label);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-text-muted);
   white-space: nowrap;
@@ -223,21 +225,21 @@ header.bar {
   margin: -8px 0 16px;
 }
 
-/* ---------- a section's glyph (SectionGlyph.vue): line art in a scan frame, traced in the accent on hover ---------- */
-.glyph {
+/* ---------- a section's glyph (SectionGlyph.vue, .sect-glyph: SkyDial has its own .glyph): line art in a scan frame, traced in the accent on hover ---------- */
+.sect-glyph {
   flex: none;
   display: block;
   overflow: visible;
   color: var(--color-text-secondary);
 }
-.glyph :is(path, rect, circle) {
+.sect-glyph :is(path, rect, circle) {
   vector-effect: non-scaling-stroke;
 }
-.glyph .g-art {
+.sect-glyph .g-art {
   opacity: 0.8;
   transition: opacity 200ms ease;
 }
-.glyph .g-ink {
+.sect-glyph .g-ink {
   opacity: 0;
   stroke: var(--color-text);
   stroke-dasharray: 160;
@@ -246,7 +248,7 @@ header.bar {
     stroke-dashoffset 0.7s ease,
     opacity 0.3s ease;
 }
-.glyph .g-lock {
+.sect-glyph .g-lock {
   stroke: var(--color-text-muted);
   stroke-width: 1.5;
   transform-box: fill-box;
@@ -255,24 +257,24 @@ header.bar {
     stroke 200ms ease,
     transform 420ms var(--ease-mark);
 }
-html.dark .glyph .g-ink {
+html.dark .sect-glyph .g-ink {
   stroke: var(--mark);
 }
 @media (hover: hover) {
   :is(.sect, .glyph-host):hover .ch-rule::after {
     transform: scaleX(1.76);
   }
-  :is(.sect, .glyph-host):hover .glyph .g-art {
+  :is(.sect, .glyph-host):hover .sect-glyph .g-art {
     opacity: 0.45;
   }
-  :is(.sect, .glyph-host):hover .glyph .g-ink {
+  :is(.sect, .glyph-host):hover .sect-glyph .g-ink {
     opacity: 1;
     stroke-dashoffset: 0;
     transition:
       stroke-dashoffset 0.9s var(--ease-mark),
       opacity 0.25s ease;
   }
-  :is(.sect, .glyph-host):hover .glyph .g-lock {
+  :is(.sect, .glyph-host):hover .sect-glyph .g-lock {
     stroke: var(--color-text);
     transform: scale(0.93);
   }
@@ -291,11 +293,15 @@ html.dark .glyph .g-ink {
   transform: translateY(-50%);
   display: grid;
   gap: 1px;
+  /* over the sky it is a HUD panel: the top strip's black, so its inks hold at any hour */
+  padding: 8px 0;
+  background: var(--bar-bg);
+  box-shadow: 0 0 0 1px var(--bar-line);
 }
 .rail > p {
   padding: 0 8px 6px;
   font: var(--type-label);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--bar-dim);
 }
@@ -304,7 +310,7 @@ html.dark .glyph .g-ink {
   grid-template-columns: 18px minmax(0, 1fr);
   gap: 4px;
   padding: 5px 8px;
-  font: 400 11.5px/15px var(--font-body);
+  font: 400 12px/15px var(--font-body);
   color: var(--bar-dim);
   box-shadow: inset 1px 0 var(--bar-line);
   transition:
@@ -317,8 +323,8 @@ html.dark .glyph .g-ink {
   white-space: nowrap;
 }
 .rail a b {
-  font: 500 10.5px/15px var(--font-mono);
-  color: var(--bar-line);
+  font: 500 11px/15px var(--font-mono);
+  color: var(--bar-dim);
 }
 .rail a.sub {
   padding-left: 14px;
@@ -335,6 +341,83 @@ html.dark .glyph .g-ink {
   color: var(--mark);
 }
 
+/* beside a record's text (1100 up): the same list in the page's own inks, kept in view */
+.rail.side {
+  position: sticky;
+  top: 60px;
+  left: auto;
+  width: auto;
+  max-height: calc(100vh - 80px);
+  transform: none;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  --bar-dim: var(--color-text-muted);
+  --bar-text: var(--color-text);
+  --bar-line: var(--edge-lo);
+}
+.rail.side a b {
+  color: var(--color-text-muted);
+}
+/* on the sheet the yellow bar is keyed dark on both sides, and the number takes the text colour */
+.rail.side a[aria-current] {
+  box-shadow:
+    inset 1px 0 var(--mark-key),
+    inset 3px 0 var(--mark),
+    inset 4px 0 var(--mark-key);
+}
+.rail.side a[aria-current] b {
+  color: var(--color-text);
+}
+/* below 1100: folded under the record's head, the theme's button to open it, a numbered list */
+.rail-fold {
+  margin-bottom: 24px;
+}
+.rail-fold summary {
+  list-style: none;
+  width: max-content;
+}
+.rail-fold summary::-webkit-details-marker {
+  display: none;
+}
+.rail-fold summary span {
+  font: var(--type-label);
+  color: var(--color-text-muted);
+}
+.rail-fold ol {
+  margin: 8px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  border-left: 1px solid var(--edge-lo);
+}
+.rail-fold a {
+  display: flex;
+  gap: 10px;
+  padding: 4px 12px;
+  font: 400 12.5px/20px var(--font-mono);
+  color: var(--color-text-secondary);
+}
+.rail-fold li.sub a {
+  padding-left: 24px;
+}
+.rail-fold a b {
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+.rail-fold a[aria-current] {
+  color: var(--color-text);
+  box-shadow: inset 2px 0 var(--color-text);
+}
+@media (max-width: 720px) {
+  .rail-fold summary {
+    height: 44px;
+  }
+  .rail-fold a {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
 /* ---------- a city, drawn (CitySkyline.vue): its skyline on a ruled ground, a target round the landmark ---------- */
 .scene {
   margin: 0;
@@ -346,7 +429,7 @@ html.dark .glyph .g-ink {
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 6px;
-  font: 500 10px/1 var(--font-mono);
+  font: 500 11px/1 var(--font-mono);
   letter-spacing: 0.1em;
   white-space: nowrap;
 }
@@ -429,13 +512,14 @@ html.dark .sky-ink {
   flex-wrap: wrap;
   gap: 6px;
   font: var(--type-label);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
 .crumb a {
-  color: var(--color-link);
-  text-decoration: underline;
+  font-size: var(--ctl-fs-sm);
+  color: var(--color-text);
+  text-decoration: underline var(--color-text-muted);
   text-underline-offset: 3px;
 }
 .top {
@@ -501,7 +585,7 @@ html.dark .sky-ink {
 .capline {
   margin-top: 8px;
   font: var(--type-label);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-text-muted);
   text-align: right;
@@ -528,7 +612,8 @@ html.dark .sky-ink {
   align-items: center;
   font: var(--type-data);
 }
-.next {
+/* a record's way back, under it (WrapperPost) */
+.pend .next {
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -540,41 +625,15 @@ html.dark .sky-ink {
   max-width: 640px;
   text-wrap: pretty;
 }
-/* a check box drawn as a sunken well, the yellow square when on (as .seg > .on) */
-.chk {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font: var(--type-data);
-  color: var(--color-text-secondary);
-  background: none;
-  cursor: pointer;
-}
-.chk i {
-  width: 14px;
-  height: 14px;
-  display: grid;
-  place-items: center;
-  background: var(--color-surface);
-  border: 1px solid;
-  border-color: var(--well-edge);
-  box-shadow: var(--well);
-}
-.chk[aria-checked='true'] i::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  background: var(--color-sel);
-  box-shadow: 0 0 0 1px var(--mark-key);
-}
 
 /* home (site.css .hero), for the first screen of the front page */
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 520px;
   gap: 56px;
-  align-items: center;
-  padding: 56px 48px 52px;
+  align-items: start;
+  /* the same left edge as every section under it */
+  padding: 40px 40px 36px;
 }
 .hero h1 {
   font: var(--type-display);
@@ -641,29 +700,56 @@ html.dark .sky-ink {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 22px;
-  padding: 0 8px;
+  height: var(--ctl-h);
+  padding: 0 12px;
   background: linear-gradient(var(--face-a), var(--face-b));
   border: 1px solid var(--edge-k);
   box-shadow: var(--raise);
-  font: 500 11px/1 var(--font-mono);
-  letter-spacing: 0.08em;
+  font: 500 var(--ctl-fs) / 1 var(--font-mono);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text);
   white-space: nowrap;
 }
 .plate i {
   font-style: normal;
+  font-size: var(--ctl-fs-sm);
   color: var(--color-text-muted);
   letter-spacing: 0.02em;
   text-transform: none;
 }
-.plate:hover {
-  background: var(--color-sel);
-  color: var(--color-on-sel);
+/* ---------- the control scale's site rules (tokens in poi.css) ---------- */
+/* a section's way on ("All 149", "cd ..", "All of it on GitHub"): a link at a glance, never muted */
+main .sect :is(.hd > .a, .next > .a, .more .a, .more > a) {
+  font-size: var(--link-fs);
+  color: var(--color-text);
 }
-.plate:hover i {
-  color: inherit;
+/* bezels (the CRT's panel, the desk's sky bar) keep the small size on a desk: they are the set's own knobs.
+   On a phone their own rules make them a thumb tall */
+@media (min-width: 721px) {
+  :is(.panel > .seg, .skybar .seg.looks) > * {
+    height: var(--ctl-h-sm);
+    font-size: var(--ctl-fs-sm);
+  }
+}
+.btn > :is(img, svg, span:empty) {
+  width: var(--ctl-icon);
+  height: var(--ctl-icon);
+  flex: none;
+}
+/* touch: every control is at least a thumb tall, whatever its size on a desk */
+@media (pointer: coarse) {
+  .bar {
+    min-height: var(--ctl-touch);
+  }
+  :is(.btn, .seg > *, .plate, .bar .nav, .bar .cell) {
+    min-height: var(--ctl-touch);
+  }
+  :is(.hd > .a, .next > .a, .more .a, .more > a, .crumb a, .foot nav a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ctl-touch);
+  }
 }
 /* objects stand on the window: their own bevels give the depth, no cast shadow */
 .obj {
@@ -757,17 +843,19 @@ a.tr:hover .rd {
 .lockf b {
   position: absolute;
   left: 0;
-  bottom: calc(100% + 3px);
+  top: 0;
   padding: 2px 6px;
   background: var(--color-title);
   color: var(--color-title-text);
-  font: 500 10px/12px var(--font-mono);
+  font: 500 11px/13px var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
 }
-.lockf b:empty {
-  display: none;
+/* placed by MachineLayer where it covers no text; hidden where there is no such place */
+.lockf b:empty,
+.lockf b.off {
+  visibility: hidden;
 }
 @media (hover: none) {
   .lockf {
@@ -815,7 +903,7 @@ html.mv .ph::after {
   left: -1px;
   bottom: calc(100% + 2px);
   padding: 0 4px;
-  font: 600 10px/14px var(--font-mono);
+  font: 600 11px/14px var(--font-mono);
   letter-spacing: 0.08em;
   background: #f4f4f2;
   color: #0a0a0a;
@@ -867,7 +955,7 @@ html.god main a[data-to]::before {
   bottom: calc(100% + 3px);
   z-index: 70;
   padding: 1px 5px;
-  font: 500 10px/12px var(--font-mono);
+  font: 500 11px/13px var(--font-mono);
   background: var(--color-title);
   color: var(--color-title-text);
   white-space: nowrap;
@@ -891,20 +979,29 @@ html.god main a[data-to]::before {
   }
 }
 
-/* ---------- prose: straight on the window's beige, at the theme's type scale ---------- */
+/* ---------- prose: straight on the sheet, body text in the full text colour ---------- */
 html .prose {
   --fg-light: var(--color-text-muted);
-  --fg: var(--color-text-secondary);
+  --fg: var(--color-text);
   --fg-deep: var(--color-text);
   --fg-deeper: var(--color-text);
   --prose-max-width: 704px;
   font-family: var(--font-body);
-  color: var(--color-text-secondary);
+  color: var(--color-text);
 }
 .prose {
   font-size: 15px;
   line-height: 1.75;
   counter-reset: ch;
+}
+/* a record is read at length, mostly in Chinese: 17px, 1.8 apart, at most 70ch */
+.page.rec .prose {
+  --prose-max-width: 70ch;
+  font-size: 17px;
+  line-height: 1.8;
+}
+.page.rec article:lang(en) .prose {
+  line-height: 1.7;
 }
 .prose :is(h1, h2, h3, h4) {
   color: var(--color-text);
@@ -945,18 +1042,19 @@ html .prose {
 }
 .prose h3 {
   margin: 1.75em 0 0.5em;
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 1em;
+  line-height: 1.5;
+  opacity: 1;
 }
 .prose :is(p, ul, ol) {
-  margin: 0.85em 0;
+  margin: 1em 0;
 }
 .prose li {
   margin: 0.2em 0;
 }
 .prose h4 {
   font: var(--type-label);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
@@ -964,9 +1062,9 @@ html .prose {
   font-weight: 600;
 }
 .prose a:not(.header-anchor):not(.tr):not(.btn):not(.plate):not(.ph):not(.no-underline):not(.markdown-magic-link) {
-  color: var(--color-link);
+  color: var(--color-text);
   font-weight: inherit;
-  text-decoration: underline;
+  text-decoration: underline var(--color-text-muted);
   text-underline-offset: 3px;
   border-bottom: 0;
 }
@@ -976,16 +1074,23 @@ html .prose {
   color: var(--color-on-sel);
   border-bottom: 0;
 }
-/* the markdown {Name} chips: plain links with their icon, no grey pill */
+/* the markdown {Name} chips: square tags, the icon and the name in a raised frame */
 .prose a.markdown-magic-link {
-  padding: 0;
-  gap: 4px;
-  background: none;
-  color: var(--color-link);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  border-bottom: 0 !important;
+  padding: 0 6px;
+  gap: 5px;
+  transform: none;
+  vertical-align: 1px;
+  line-height: 20px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  text-decoration: none;
+  border: 1px solid var(--edge-lo) !important;
+  border-radius: 0 !important;
   font-family: inherit;
+  font-size: 0.93em;
+}
+.prose .markdown-magic-link .markdown-magic-link-image {
+  border-radius: 0;
 }
 .prose a.markdown-magic-link:hover {
   background: var(--color-sel);
@@ -1043,6 +1148,10 @@ html .prose {
   box-shadow: none;
   transform: none;
 }
+/* a picture whose size the build knows (data/image-sizes.json) holds its box at full width before it arrives */
+.prose img[width][height] {
+  height: auto;
+}
 .prose p > img,
 .prose figure img {
   border: 1px solid var(--edge-k);
@@ -1060,8 +1169,7 @@ html.dark .prose figure img {
 }
 .prose figcaption {
   margin-top: 6px;
-  font: var(--type-label);
-  letter-spacing: 0.06em;
+  font: 400 13px/20px var(--font-body);
   color: var(--color-text-muted);
 }
 .prose table {
@@ -1097,6 +1205,42 @@ html.dark .prose figure img {
   border: 1px solid;
   border-color: var(--well-edge);
   box-shadow: var(--well);
+}
+/* a code block is a window inside the page: its language in the strip (a back window, so no yellow), Copy at the end */
+.prose .code-win {
+  max-width: none;
+  margin: 20px 0;
+}
+.prose .code-win .wbar {
+  height: 28px;
+  padding-right: 2px;
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.prose .code-win .copy {
+  height: 22px;
+  border-color: var(--color-title);
+}
+.prose .code-win pre {
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+/* an image alone in its paragraph, its number and alt under it */
+.prose .fig {
+  display: block;
+}
+.prose .fig img {
+  display: block;
+  margin-bottom: 0;
+}
+.prose .figcap {
+  display: block;
+  margin-top: 8px;
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
 }
 a.item {
   opacity: 1;
@@ -1134,9 +1278,189 @@ html .slide-enter-content > * {
   }
 }
 
-/* ---------- page lists written in markdown (friends) ---------- */
+/* ---------- two-column link list: friends ---------- */
 .friends .tr {
   grid-template-columns: 240px minmax(0, 1fr);
+}
+/* ---------- About: the text at reading width, the hub (AboutHub) as its side panel, kept in view, from 920 up ---------- */
+.about-text {
+  display: grid;
+  grid-template-columns: minmax(0, 704px) 320px;
+  justify-content: space-between;
+  gap: 48px;
+  align-items: start;
+}
+.about-text .hub-side {
+  position: sticky;
+  top: 60px;
+}
+@media (max-width: 920px) {
+  .about-text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .about-text .hub-side {
+    position: static;
+  }
+  .about-text .hub-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .about-text .hub-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- motion (with logics/motion.ts): once, on first sight or under the pointer; nothing moves at rest ---------- */
+/* a link is acquired on hover: four keyed corner marks snap in from outside its box in 120 ms. It is the site's one
+   hover gesture, in place of a fill; the top line's links take theirs inside the bar */
+@property --acq {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@media (hover: hover) {
+  :is(.bar .navs .nav, .plate, .a, .crumb a) {
+    position: relative;
+  }
+  :is(.bar .navs .nav, .plate, .a, .crumb a)::after {
+    --acq: 0px;
+    content: '';
+    position: absolute;
+    inset: -7px;
+    pointer-events: none;
+    opacity: 0;
+    background:
+      linear-gradient(var(--mark) 0 0) left var(--acq) top var(--acq) / 7px 2px,
+      linear-gradient(var(--mark) 0 0) left var(--acq) top var(--acq) / 2px 7px,
+      linear-gradient(var(--mark) 0 0) right var(--acq) top var(--acq) / 7px 2px,
+      linear-gradient(var(--mark) 0 0) right var(--acq) top var(--acq) / 2px 7px,
+      linear-gradient(var(--mark) 0 0) left var(--acq) bottom var(--acq) / 7px 2px,
+      linear-gradient(var(--mark) 0 0) left var(--acq) bottom var(--acq) / 2px 7px,
+      linear-gradient(var(--mark) 0 0) right var(--acq) bottom var(--acq) / 7px 2px,
+      linear-gradient(var(--mark) 0 0) right var(--acq) bottom var(--acq) / 2px 7px;
+    background-repeat: no-repeat;
+    filter: drop-shadow(1px 0 var(--mark-key)) drop-shadow(-1px 0 var(--mark-key)) drop-shadow(0 1px var(--mark-key))
+      drop-shadow(0 -1px var(--mark-key));
+    transition:
+      --acq 120ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 40ms;
+  }
+  :is(.bar .navs .nav, .plate, .a, .crumb a):hover::after {
+    --acq: 4px;
+    opacity: 1;
+  }
+  .bar .navs .nav::after {
+    inset: 1px;
+  }
+  .bar .navs .nav:hover::after {
+    --acq: 5px;
+  }
+  /* the trace's dotted route marches on to TYO while the pointer is on it */
+  .trace:hover .route {
+    animation: march 0.6s linear infinite;
+  }
+}
+@keyframes march {
+  to {
+    stroke-dashoffset: -6;
+  }
+}
+/* a section head decoding: its own text clear, a mono overlay settling into the word (out of flow, nothing moves) */
+h2.decoding {
+  position: relative;
+  color: transparent;
+}
+.decode {
+  position: absolute;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--color-text);
+  pointer-events: none;
+}
+/* a photo acquired: held back while it loads, then shown under one scanline; in M view a post's picture is boxed */
+img.acq {
+  clip-path: inset(0 0 100% 0);
+}
+.scan,
+.acq-box {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.scan {
+  height: 2px;
+  background: var(--mark);
+  box-shadow: 0 0 6px var(--mark);
+}
+.acq-box {
+  box-shadow:
+    0 0 0 1px var(--mark-key),
+    inset 0 0 0 1px var(--mark),
+    inset 0 0 0 2px var(--mark-key);
+}
+.acq-box b {
+  position: absolute;
+  left: -1px;
+  bottom: 100%;
+  padding: 3px 6px;
+  background: var(--mark);
+  color: var(--mark-key);
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 0 1px var(--mark-key);
+}
+/* long pages: a reticle on the window's right edge, ticks every twentieth, one per section (the one being read in
+   yellow), a bracket for the screen's span. Native scrolling stays */
+.reticle {
+  position: fixed;
+  z-index: 30;
+  width: 9px;
+  pointer-events: none;
+  background: repeating-linear-gradient(var(--edge-k) 0 1px, transparent 1px 5%) 2px 0 / 5px 100% no-repeat;
+}
+.reticle[hidden] {
+  display: none;
+}
+.reticle i {
+  position: absolute;
+  left: 0;
+  width: 9px;
+  height: 1px;
+  background: var(--edge-k);
+}
+.reticle i.on {
+  height: 3px;
+  margin-top: -1px;
+  background: var(--mark);
+  box-shadow: 0 0 0 1px var(--mark-key);
+}
+.reticle b {
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 15px;
+  border-block: 1px solid var(--color-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.bar .navs .nav, .plate, .a, .crumb a)::after {
+    transition: none;
+  }
+  .trace:hover .route {
+    animation: none;
+  }
+}
+@media print {
+  .reticle,
+  .scan,
+  .acq-box {
+    display: none;
+  }
 }
 
 /* ---------- breakpoints: the theme site's 1360 / 1100 / 920 / 720 ---------- */
@@ -1153,28 +1477,35 @@ html .slide-enter-content > * {
     padding: 28px 24px;
   }
   .hero {
-    padding: 36px 24px;
+    padding: 28px 24px;
   }
-  .hero,
-  .top {
+  .hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
-  .hero .lead,
-  .top .lead {
+  .hero .lead {
     max-width: 640px;
+  }
+  /* the head keeps its terminal beside the title down to 920, narrower, so no half-empty row under it */
+  .top {
+    grid-template-columns: minmax(0, 1fr) 420px;
+    gap: 32px;
   }
   .bar .navs .nav {
     padding: 0 6px;
   }
 }
-/* a tablet or a narrow window: the looks fold to the one in use, a tap moves to the next */
+/* a tablet or a narrow window: the nav sits closer */
 @media (max-width: 920px) {
-  .bar .looks > :not(.on) {
-    display: none;
-  }
   .bar .navs .nav {
     padding: 0 5px;
+  }
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .top .lead {
+    max-width: 640px;
   }
 }
 /* a phone: the window fills the screen, controls are 44px to the thumb, tables become lists */
@@ -1182,10 +1513,11 @@ html .slide-enter-content > * {
   html {
     scroll-padding-top: 56px;
   }
+  /* phones: a strip of sky over the window tells the time, and the skyline closes the page under it */
   .win {
-    margin: 0;
+    margin: 10px 0 96px;
     max-width: none;
-    border: 0;
+    border-width: 1px 0;
     box-shadow: none;
   }
   .bar {
@@ -1194,22 +1526,6 @@ html .slide-enter-content > * {
   }
   .bar .brand {
     height: 44px;
-  }
-  .bar .looks {
-    margin: 0;
-  }
-  .bar .looks > * {
-    height: 44px;
-    border-style: solid;
-    border-color: transparent;
-    border-width: 9px 0;
-    padding: 0 10px;
-    background-clip: padding-box;
-    margin-left: 0;
-  }
-  .bar .looks > .on {
-    border-color: transparent;
-    background-clip: padding-box;
   }
   .bar .cell {
     height: 44px;
@@ -1249,7 +1565,7 @@ html .slide-enter-content > * {
   }
   .hero .more a,
   .crumb a,
-  .next a,
+  .pend .next a,
   .files a,
   .foot nav a {
     display: inline-flex;
@@ -1291,9 +1607,6 @@ html .slide-enter-content > * {
   select.field {
     height: 44px;
   }
-  .chk {
-    min-height: 44px;
-  }
   .tr {
     min-height: 48px;
   }
@@ -1303,7 +1616,7 @@ html .slide-enter-content > * {
   .tr.band {
     min-height: 28px;
   }
-  .friends .tr:not(.head) {
+  :is(.friends, .hub) .tr:not(.head) {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
     padding-top: 6px;
@@ -1321,13 +1634,13 @@ html .slide-enter-content > * {
     font-size: 18px;
     line-height: 22px;
   }
-  .ch-head:has(.glyph) h2 {
+  .ch-head:has(.sect-glyph) h2 {
     flex: 1;
   }
-  .ch-head:has(.glyph) .ch-rule {
+  .ch-head:has(.sect-glyph) .ch-rule {
     display: none;
   }
-  .ch-head .glyph {
+  .ch-head .sect-glyph {
     height: 36px;
     width: auto;
   }
@@ -1344,9 +1657,6 @@ html .slide-enter-content > * {
   .foot {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-  }
-  .status .cell {
-    height: 44px;
   }
   .nfw {
     font-size: 17px;

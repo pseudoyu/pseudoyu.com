@@ -1,17 +1,25 @@
 <script setup lang="ts">
-import { createTerminal } from '~/logics/crt'
+import { blockOf, createTerminal } from '~/logics/crt'
+import { bootLines, isPhrase, openLines } from '~/logics/crt-extras'
+import { topTopics, yearsOf } from '~/logics/crt-intent'
+import { morse } from '~/logics/eggs'
+import { complete, isFound } from '~/logics/finds'
 import { CAMS } from '~/logics/house'
-import { crtFocus, dailyText, jst, machineRecords, onCrt, reducedMotion, terminalOpen, useDaily, useVisitor } from '~/logics/machine'
+import { crtFocus, crtRun, dailyText, jst, machineRecords, onCrt, reducedMotion, terminalOpen, useDaily, useVisitor } from '~/logics/machine'
+import { firstBoot } from '~/logics/show'
 
-// The one glowing thing on the site: a beige CRT with a terminal, three more channels, two knobs,
-// degauss and power. Everything it shows is real: the archive, the Daily channel, the house.
-// "can you hear me?" (typed here, or anywhere through terminalOpen) gives its picture the whole screen; esc gives it
-// back. `full` is the CRT a page without one mounts just for that, already full
+// The one glowing thing on the site: a beige CRT with a terminal and three more channels. Every control on it does one
+// thing: YEAR and TOPIC tune the archive, the channel buttons switch the picture, SIMULATE picks a record, the lamp says
+// whether the visitor is relevant, FULL gives the terminal the whole screen. Everything it shows is real.
+// "can you hear me?" (typed here, or anywhere through terminalOpen) also takes the whole screen; esc gives it back.
+// `full` is the CRT a page without one mounts just for that, already full
 const props = withDefaults(defineProps<{ h?: number, full?: boolean }>(), { h: 290 })
+// the first boot's card (ShowFrame), up before the boot text
+const card = ref(false)
 
 const router = useRouter()
 const records = machineRecords(router.getRoutes())
-const { no, cls, read } = useVisitor()
+const { no, cls, read, relevant } = useVisitor()
 const daily = useDaily()
 
 const root = ref<HTMLElement>()
@@ -23,15 +31,11 @@ const reduce = ref(false)
 const ch = ref(1)
 // channel 3's camera, 0..5
 const cam = ref(0)
-const on = ref(true)
-const powerAnim = ref<'' | 'off' | 'on'>('')
-const dead = ref(false)
 const degaussing = ref(false)
-const bright = ref(0.5)
-const vhold = ref(0)
-const rolling = computed(() => Math.abs(vhold.value) >= 0.08 && !reduce.value)
+// POWER: off, the tube is dark and only the power key answers
+const on = ref(true)
 
-// ---- the terminal: src/logics/crt.ts, the same one the desk's CRT answers with ----
+// ---- the terminal: src/logics/crt.ts ----
 const timers = new Set<ReturnType<typeof setTimeout>>()
 function later(fn: () => void, ms: number) {
   const t = setTimeout(() => {
@@ -49,15 +53,131 @@ const term = createTerminal({
   channel(n, c) {
     // a camera by number stays on channel 3; 3 again on channel 3 is the next camera
     if (c == null)
-      return setCh(n)
+      return hidden(n)
     cam.value = c
     if (ch.value !== 3)
       setCh(3)
   },
   reduce: () => reduce.value,
   hear: said => hear(said),
+  bootLines: () => bootLines(records),
+  openLines,
+  phrase: isPhrase,
+  blackout: ms => blackout(ms),
 })
-const { lines, cmd } = term
+// the hidden channels: 5, ADMIN NOTES, once relevant or the cipher is broken; 0, the debrief, once every anomaly is found
+const notesOpen = computed(() => relevant.value || isFound('cipher') || complete.value)
+function hidden(n: number) {
+  if (n === 5 && !notesOpen.value)
+    return term.type(['CHANNEL 5 IS LOCKED. FINISH THREE RECORDS, OR BREAK THE CIPHER.'], 'd')
+  if (n === 0 && !complete.value)
+    return term.type(['THERE IS NO CHANNEL 0.'], 'd')
+  setCh(n)
+}
+const { lines, cmd, picks, sel, offered } = term
+
+// ---- the prompt: the real input is invisible over the last line; the line draws what is typed, the block on the caret
+const scroller = ref<HTMLElement>()
+const caret = ref(0)
+const focused = ref(false)
+function track() {
+  requestAnimationFrame(() => {
+    const el = input.value
+    caret.value = el
+      ? (el.selectionDirection === 'backward'
+          ? el.selectionStart
+          : el.selectionEnd) ?? cmd.value.length
+      : 0
+  })
+}
+watch(cmd, track)
+// the empty prompt suggests what could be asked, a new one every 4 s until the prompt has the keys; Tab takes it
+const GHOSTS = [
+  'posts about rsshub',
+  '2023',
+  '照片',
+  'where do you live?',
+]
+const gi = ref(0)
+useIntervalFn(() => {
+  if (!focused.value && !reduce.value && visible.value && !cmd.value)
+    gi.value = (gi.value + 1) % GHOSTS.length
+}, 4000)
+// the newest line stays in view unless the visitor has scrolled back; typing brings it back
+let stuck = true
+function onScroll() {
+  const s = scroller.value!
+  stuck = s.scrollHeight - s.scrollTop - s.clientHeight < 8
+}
+function toEnd() {
+  stuck = true
+  nextTick(() => scroller.value && (scroller.value.scrollTop = scroller.value.scrollHeight))
+}
+watch([lines, cmd, picks], () => stuck && toEnd(), { deep: true, flush: 'post' })
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Tab' && !cmd.value && !e.shiftKey) {
+    e.preventDefault()
+    cmd.value = GHOSTS[gi.value]
+    return
+  }
+  term.key(e)
+  if (!e.metaKey && !e.ctrlKey && e.key !== 'Shift')
+    toEnd()
+  track()
+}
+// lines pasted together run one after another; the last stays at the prompt
+function onPaste(e: ClipboardEvent) {
+  const ls = (e.clipboardData?.getData('text') ?? '').split(/\r?\n/)
+  if (ls.length < 2)
+    return
+  e.preventDefault()
+  ls[0] = cmd.value + ls[0]
+  cmd.value = ls.pop()!
+  ls.forEach(l => term.submit(l))
+}
+// a click on the glass shows what is typing at once and gives the prompt the keys, unless it ended a text selection
+function onGlass() {
+  if (ch.value !== 1)
+    return
+  term.skip()
+  if (getSelection()?.isCollapsed !== false)
+    input.value?.focus({ preventScroll: true })
+}
+// one of the boot's questions, clicked or tapped: asked as if typed
+const pickEls = ref<HTMLButtonElement[]>([])
+function ask(q: string) {
+  term.skip()
+  cmd.value = ''
+  sel.value = -1
+  term.submit(q)
+  input.value?.focus({ preventScroll: true })
+}
+// on the questions themselves the arrows move between them; past either end, back to the prompt
+function pickKey(e: KeyboardEvent, i: number) {
+  const to = e.key === 'ArrowDown'
+    ? i + 1
+    : e.key === 'ArrowUp'
+      ? i - 1
+      : null
+  if (to == null)
+    return
+  e.preventDefault()
+  if (to < 0 || to >= picks.value.length)
+    input.value?.focus({ preventScroll: true })
+  else
+    pickEls.value[to]?.focus()
+}
+
+// a letter typed anywhere on the set while it shows another channel: back to the terminal, the letter at its prompt
+function onSetKey(e: KeyboardEvent) {
+  if (!on.value || ch.value === 1 || e.key.length !== 1 || e.key === ' ' || e.metaKey || e.ctrlKey || e.altKey)
+    return
+  e.preventDefault()
+  setCh(1)
+  cmd.value += e.key
+  nextTick(() => input.value?.focus({ preventScroll: true }))
+}
+
 function stopAll() {
   timers.forEach(clearTimeout)
   timers.clear()
@@ -70,13 +190,20 @@ const big = ref(!!props.full)
 function hear(said = term.heard()) {
   big.value = true
   terminalOpen.value = true
-  if (!on.value)
-    power()
   if (ch.value !== 1)
     setCh(1)
   stopAll()
   term.clear()
   term.type(said, undefined, undefined, 1500)
+  nextTick(() => input.value?.focus({ preventScroll: true }))
+}
+// FULL: the terminal as it is, on the whole screen
+function full() {
+  big.value = true
+  terminalOpen.value = true
+  if (ch.value !== 1)
+    setCh(1)
+  toEnd()
   nextTick(() => input.value?.focus({ preventScroll: true }))
 }
 function leave() {
@@ -114,55 +241,24 @@ function reveal() {
     return
   if (dailyShown.value < dailyRows.value.length)
     dailyShown.value++
-  later(reveal, reduce.value ? 0 : 420)
+  later(reveal, reduce.value ? 0 : 120)
 }
 
 // ---- channel 3: the house cameras, stills from heyanpo's 3D; on channel 3 already, 3 again is the next one ----
-const now = useNow({ interval: 1000 })
+// once a second: useNow's own clock is a frame loop, and it takes no `interval`
+const now = useNow({
+  scheduler: cb => useIntervalFn(cb, 1000),
+})
 const camNow = computed(() => CAMS[cam.value])
 // Tokyo time, whatever the visitor's clock says
 const stamp = computed(() => `${jst(now.value.toISOString()).slice(0, 19).replace('T', ' ')} JST`)
 
-// ---- channel 4: static, and something in it ----
-const canvas = ref<HTMLCanvasElement>()
-const ghost = ref('')
-const GHOST = ['NOTHING ON THIS CHANNEL', 'THE TAPE IS STILL RUNNING']
-function noise() {
-  const cv = canvas.value
-  if (!cv || ch.value !== 4)
-    return
-  const cx = cv.getContext('2d')!
-  const img = cx.createImageData(cv.width, cv.height)
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = Math.random() * 200 | 0
-    img.data[i] = v * 0.85
-    img.data[i + 1] = v * 0.9
-    img.data[i + 2] = v
-    img.data[i + 3] = 255
-  }
-  cx.putImageData(img, 0, 0)
-  if (!reduce.value && visible.value)
-    later(noise, 70)
-}
-let gk = 0
-function haunt() {
-  if (ch.value !== 4)
-    return
-  ghost.value = GHOST[gk++ % 2]
-  later(() => {
-    ghost.value = ''
-  }, 900)
-  later(haunt, 2600)
-}
-
 let started = false
-function setCh(n: number) {
+function setCh(n: number, next = true) {
   stopAll()
-  if (n === 3 && ch.value === 3 && on.value)
+  if (next && n === 3 && ch.value === 3)
     cam.value = (cam.value + 1) % CAMS.length
   ch.value = n
-  if (!on.value)
-    return
   if (n === 1) {
     nextTick(() => {
       if (started)
@@ -173,15 +269,7 @@ function setCh(n: number) {
     dailyShown.value = 0
     reveal()
   }
-  if (n === 4) {
-    nextTick(noise)
-    later(haunt, 600)
-  }
 }
-watch(visible, (v) => {
-  if (v && ch.value === 4)
-    noise()
-})
 
 function degauss() {
   degaussing.value = false
@@ -192,80 +280,255 @@ function degauss() {
     }, 780)
   })
 }
+// SIMULATE: `random`, typed for the visitor, the picture wobbling as it starts
+function simulate() {
+  if (ch.value !== 1)
+    setCh(1)
+  if (!reduce.value)
+    degauss()
+  term.skip()
+  term.submit('random')
+}
+
+// ---- the lamp: lit once the visitor is relevant (three records read); the first time, the screen says so ----
+const lit = useLocalStorage('machine.lamp', false)
+watch(relevant, (v) => {
+  if (v && !lit.value) {
+    lit.value = true
+    term.type([`VISITOR ${no.value} IS NOW RELEVANT. THE LAMP IS LIT.`, 'CHANNEL 5 · ADMIN NOTES · UNLOCKED.'], 'ok')
+  }
+})
+// a minute without a move, the lamp blinks the visitor's number in Morse, once a visit; null when it is not signalling
+const blink = ref<boolean | null>(null)
+const { idle: still } = useIdle(60_000)
+let signalled = false
+let blinkT: ReturnType<typeof setTimeout> | undefined
+watch(still, (v) => {
+  if (!v || signalled || reduce.value || !visible.value || !/\d/.test(no.value))
+    return
+  signalled = true
+  const steps = morse(no.value)
+  let i = 0
+  const step = () => {
+    const s = steps[i++]
+    blink.value = s ? s[0] : null
+    if (s)
+      blinkT = setTimeout(step, s[1])
+  }
+  step()
+})
+onUnmounted(() => clearTimeout(blinkT))
+
+// ---- the set: its plate and sticker carry the live record count; POWER folds the picture to a line, then a dot ----
+const MODEL = `MM-${records.length}`
+const since = records.at(-1)?.date.slice(0, 10) ?? ''
+// 'off' while it folds, 'on' while it comes back with a little overshoot
+const pwrAnim = ref<'' | 'off' | 'on'>('')
 function power() {
-  on.value = !on.value
+  const was = on.value
   stopAll()
-  if (!on.value) {
-    powerAnim.value = 'off'
-    setTimeout(() => {
-      if (!on.value)
-        dead.value = true
-    }, 540)
+  if (was) {
+    if (big.value)
+      leave()
+    pwrAnim.value = reduce.value ? '' : 'off'
+    later(() => {
+      on.value = false
+      pwrAnim.value = ''
+    }, reduce.value ? 0 : 300)
   }
   else {
-    dead.value = false
-    powerAnim.value = 'on'
-    setTimeout(() => {
-      if (powerAnim.value === 'on')
-        powerAnim.value = ''
-    }, 440)
+    on.value = true
+    pwrAnim.value = reduce.value ? '' : 'on'
+    later(() => pwrAnim.value = '', 340)
+    if (ch.value !== 1)
+      setCh(1)
     term.clear()
-    setCh(1)
     term.boot()
   }
 }
-
-// ---- knobs: drag up or down, the wheel, or the arrow keys ----
-function knob(which: 'b' | 'v') {
-  const lo = which === 'b'
+// the picture drops out for a while and comes back by itself, nothing lost (northern lights)
+function blackout(ms: number) {
+  if (!on.value)
+    return
+  pwrAnim.value = reduce.value ? '' : 'off'
+  later(() => {
+    on.value = false
+    pwrAnim.value = ''
+    later(() => {
+      on.value = true
+      pwrAnim.value = reduce.value ? '' : 'on'
+      later(() => pwrAnim.value = '', 340)
+    }, ms)
+  }, reduce.value ? 0 : 300)
+}
+// a key on the panel pressed: a short flash on the glass, the way a relay kicks the tube
+const flash = ref(false)
+function kick() {
+  if (reduce.value || !on.value)
+    return
+  flash.value = true
+  // not on the set's own timers: the power key's stopAll would cancel it and leave the glass lit
+  setTimeout(() => flash.value = false, 90)
+}
+// the set leans at most 3° toward a mouse over it, on a critically damped spring, and settles back when it leaves; never
+// on touch, under reduced motion or full screen. Written straight to the element: no re-render a frame
+const fine = useMediaQuery('(hover: hover) and (pointer: fine)')
+const TILT = 3
+let tx = 0
+let ty = 0
+let rx = 0
+let ry = 0
+let vx = 0
+let vy = 0
+let tiltRaf = 0
+function tiltStep() {
+  // stiffness k, damping 2√k: no overshoot, at rest in about 0.4 s
+  const k = 90
+  const c = 2 * Math.sqrt(k)
+  const dt = 1 / 60
+  vx += (k * (tx - rx) - c * vx) * dt
+  vy += (k * (ty - ry) - c * vy) * dt
+  rx += vx * dt
+  ry += vy * dt
+  const rest = Math.abs(tx - rx) + Math.abs(ty - ry) < 0.005 && Math.abs(vx) + Math.abs(vy) < 0.005
+  if (rest) {
+    rx = tx
+    ry = ty
+  }
+  const el = root.value
+  if (el) {
+    el.style.transform = rx || ry
+      ? `perspective(1600px) rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg)`
+      : ''
+    el.style.setProperty('--sx', `${(-ry * 8).toFixed(1)}px`)
+  }
+  tiltRaf = rest
     ? 0
-    : -1
-  const get = () => which === 'b'
-    ? bright.value
-    : vhold.value
+    : requestAnimationFrame(tiltStep)
+}
+function lean(e: PointerEvent) {
+  if (!fine.value || reduce.value || big.value || e.pointerType !== 'mouse' || !root.value)
+    return
+  const r = root.value.getBoundingClientRect()
+  const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2))
+  const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2))
+  tx = -ny * TILT
+  ty = nx * TILT
+  tiltRaf ||= requestAnimationFrame(tiltStep)
+}
+function settle() {
+  tx = 0
+  ty = 0
+  if (root.value?.style.transform)
+    tiltRaf ||= requestAnimationFrame(tiltStep)
+}
+// full screen stands straight at once
+watch(big, (v) => {
+  if (!v || !root.value)
+    return
+  cancelAnimationFrame(tiltRaf)
+  tiltRaf = tx = ty = rx = ry = vx = vy = 0
+  root.value.style.transform = ''
+})
+onUnmounted(() => cancelAnimationFrame(tiltRaf))
+
+// ---- the knobs: YEAR over the years with records, TOPIC over the eight commonest topics, each with ALL at the start.
+// Drag up or down, the wheel, or the keys; they click from notch to notch, and the screen tunes to what they point at ----
+const YEARS = yearsOf(records)
+const TOPICS = topTopics(records)
+const yi = ref(0)
+const ti = ref(0)
+const yearAt = computed(() => yi.value
+  ? YEARS[yi.value - 1]
+  : null)
+const topicAt = computed(() => ti.value
+  ? TOPICS[ti.value - 1]
+  : null)
+let tuning: ReturnType<typeof setTimeout> | undefined
+// after the knob comes to rest, so a turn through five notches prints one answer
+function retune() {
+  if (ch.value !== 1)
+    setCh(1)
+  clearTimeout(tuning)
+  tuning = setTimeout(() => {
+    term.skip()
+    term.tune(yearAt.value, topicAt.value)
+  }, reduce.value ? 0 : 220)
+}
+function knob(at: Ref<number>, last: number) {
   const set = (v: number) => {
-    const x = Math.max(lo, Math.min(1, v))
-    if (which === 'b')
-      bright.value = x
-    else
-      vhold.value = x
+    const x = Math.max(0, Math.min(last, Math.round(v)))
+    if (x === at.value || !on.value)
+      return
+    at.value = x
+    retune()
   }
   let y0 = 0
   let v0 = 0
+  // a notch every 40px of wheel, however finely the trackpad reports it; every 24px of drag
+  let spun = 0
+  const KEYS: Record<string, () => number> = {
+    ArrowUp: () => at.value + 1,
+    ArrowRight: () => at.value + 1,
+    ArrowDown: () => at.value - 1,
+    ArrowLeft: () => at.value - 1,
+    PageUp: () => at.value + 3,
+    PageDown: () => at.value - 3,
+    Home: () => 0,
+    End: () => last,
+  }
   return {
     pointerdown(e: PointerEvent) {
       y0 = e.clientY
-      v0 = get();
+      v0 = at.value;
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
       e.preventDefault()
     },
     pointermove(e: PointerEvent) {
       if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId))
-        set(v0 + (y0 - e.clientY) / 120)
+        set(v0 + (y0 - e.clientY) / 24)
     },
     wheel(e: WheelEvent) {
       e.preventDefault()
-      set(get() - e.deltaY / 600)
+      spun += e.deltaY
+      while (Math.abs(spun) >= 40) {
+        set(at.value - Math.sign(spun))
+        spun -= Math.sign(spun) * 40
+      }
     },
     keydown(e: KeyboardEvent) {
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight')
-        set(get() + 0.05)
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft')
-        set(get() - 0.05)
-      else
+      const to = KEYS[e.key]
+      if (!to)
         return
+      set(to())
       e.preventDefault()
     },
   }
 }
-const kb = knob('b')
-const kv = knob('v')
+const ky = knob(yi, YEARS.length)
+const kt = knob(ti, TOPICS.length)
+function angle(i: number, last: number) {
+  return `${(last
+    ? i / last
+    : 0) * 270 - 135}deg`
+}
+/** A knob's range: a tick at each notch, round its 270° of travel */
+function ticks(last: number) {
+  return Array.from({ length: last + 1 }, (_, i) => {
+    const a = ((last
+      ? i / last
+      : 0) * 270 - 135) * Math.PI / 180
+    const [s, c] = [
+      Math.sin(a),
+      -Math.cos(a),
+    ]
+    return `M${(s * 23).toFixed(1)} ${(c * 23).toFixed(1)}L${(s * 27).toFixed(1)} ${(c * 27).toFixed(1)}`
+  }).join('')
+}
 
 function focusTerm() {
   if (!root.value || !visible.value)
     return false
-  if (!on.value)
-    power()
   if (ch.value !== 1)
     setCh(1)
   root.value.scrollIntoView({
@@ -275,22 +538,52 @@ function focusTerm() {
   input.value?.focus({ preventScroll: true })
   return true
 }
+// a command from ⌘K: on the terminal, in view, and run as if typed here
+function take() {
+  const r = crtRun.value
+  if (!r)
+    return false
+  crtRun.value = null
+  if (ch.value !== 1)
+    setCh(1)
+  if (!big.value) {
+    root.value?.scrollIntoView({
+      block: 'center',
+      behavior: reduce.value ? 'auto' : 'smooth',
+    })
+  }
+  // what it is still typing shows at once: the command does not wait behind it
+  term.skip()
+  term.run(r.cmd)
+  nextTick(() => input.value?.focus({ preventScroll: true }))
+  return true
+}
+watch(crtRun, take)
 let off: (() => void) | undefined
 onMounted(() => {
   reduce.value = reducedMotion()
-  term.boot()
+  // the full one opens on what it was opened for: a command, or "can you hear me?"
+  if (!props.full)
+    firstBoot(card, term.boot)
   started = true
   if (!props.full)
     crtFocus.value = focusTerm
   off = onCrt((ls, c) => {
-    if (on.value && ch.value === 1)
-      term.type(ls, c)
+    if (ch.value !== 1)
+      return
+    // F5: at midnight the scrollback goes, and one line says so
+    if (c === 'wipe') {
+      term.clear()
+      return term.type(ls, 'd')
+    }
+    term.type(ls, c)
   })
-  if (big.value)
+  if (!take() && big.value)
     hear()
 })
 onUnmounted(() => {
   stopAll()
+  clearTimeout(tuning)
   off?.()
   if (big.value)
     document.documentElement.style.overflow = ''
@@ -298,94 +591,157 @@ onUnmounted(() => {
     crtFocus.value = null
 })
 
-const CH_NAMES = ['TERM', 'DAILY', 'CAMS', '???']
+const CH_NAMES = ['TERM', 'DAILY', 'CAMS', 'ASSETS']
+const CH_SAYS = [
+  'the terminal: ask it anything',
+  'the Daily feed as it comes in',
+  'the house cameras; again for the next',
+  'the admin\'s running agents',
+]
+// the four, then the hidden ones once they open
+const NOTES_CH = { n: 5, name: 'NOTES', says: 'the admin\'s notes on building this' }
+const DEBRIEF_CH = { n: 0, name: 'DEBRIEF', says: 'everything you found' }
+const CHANS = computed(() => {
+  const list = CH_NAMES.map((name, i) => ({ n: i + 1, name, says: CH_SAYS[i] }))
+  if (notesOpen.value)
+    list.push(NOTES_CH)
+  if (complete.value)
+    list.push(DEBRIEF_CH)
+  return list
+})
+// channel 4 and its live feed load when it is first tuned in, never in the first script
+const AssetsScreen = defineAsyncComponent(() => import('./AssetsScreen.vue'))
+// so do 5 and 0, with the notes and the list of anomalies
+const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
 </script>
 
 <template>
-  <div ref="root" class="crt" :class="{ full: big }" :role="big ? 'dialog' : undefined" :aria-label="big ? 'Its terminal' : undefined" :style="{ '--glow': (bright * 2).toFixed(2) }" @click="big && term.skip()">
+  <div
+    ref="root" class="crt" :class="{ full: big }" :role="big ? 'dialog' : undefined" :aria-label="big ? 'Its terminal' : undefined"
+    @click="big && term.skip()" @keydown="onSetKey" @pointermove="lean" @pointerleave="settle"
+  >
+    <i v-for="s in ['tl', 'tr', 'bl', 'br']" :key="s" class="screw" :class="`at-${s}`" aria-hidden="true" />
+    <i class="vent l" aria-hidden="true" /><i class="vent r" aria-hidden="true" />
+    <div class="head">
+      <span class="id">
+        <span class="plate" :data-lock="`in service since ${since}`">MACHINE MONITOR <b>· {{ MODEL }}</b></span>
+        <span class="sticker">PROPERTY OF THE ADMIN · NO. {{ String(records.length).padStart(4, '0') }}</span>
+      </span>
+      <i class="slots" aria-hidden="true" />
+      <span class="tally" role="img" :aria-label="relevant ? 'Relevant: lit, you have read three records' : 'Relevant: off until you read three records'" :data-lock="blink !== null ? `signalling visitor ${no}` : relevant ? 'lit: you are relevant' : 'read three records to light it'">
+        <span class="led" :class="{ on: blink ?? relevant }" /><span>RELEVANT</span>
+      </span>
+    </div>
     <div class="bezel">
       <div
-        class="glass"
-        :class="{ rolling, degauss: degaussing, [powerAnim]: !!powerAnim, dead }"
-        :style="{ '--glass-h': `${props.h}px`, '--b': (0.55 + bright * 0.9).toFixed(2), '--roll': `${(0.25 / Math.max(0.08, Math.abs(vhold))).toFixed(2)}s` }"
+        class="glass" :class="{ degauss: degaussing, flash, dark: !on, [`pwr-${pwrAnim}`]: pwrAnim }" :style="{ '--glass-h': `${props.h}px` }"
+        :data-lock="on && ch === 1 && !focused && !big ? 'click to type' : undefined"
       >
         <div class="pic">
-          <div class="roll">
-            <div v-if="on" class="in" @click="ch === 1 && input?.focus({ preventScroll: true })">
-              <template v-if="ch === 1">
-                <div class="scroll" aria-live="polite">
-                  <div v-for="(l, i) in lines" :key="i" class="ln" :class="l.c">
-                    <span v-if="l.p" class="p">&gt;# </span>{{ l.t }}<span v-if="l.bar" class="d">  {{ l.bar }}</span>
-                  </div>
+          <div class="in" @click="onGlass">
+            <ShowFrame v-if="card" moment="boot" />
+            <template v-if="ch === 1">
+              <div ref="scroller" class="scroll" @scroll.passive="onScroll">
+                <!-- only once it has lines: an empty one at the foot would move up as the boot fills it (a layout shift) -->
+                <div v-if="lines.length" class="out" aria-live="polite">
+                  <template v-for="(l, i) in lines" :key="i">
+                    <RouterLink v-if="l.to" :to="l.to" class="ln hit" @click.stop>
+                      {{ l.t }}
+                    </RouterLink>
+                    <LocateStrip v-else-if="l.strip" :frames="l.strip" :name="l.t" />
+                    <component :is="blockOf(l.block.kind)" v-else-if="l.block && blockOf(l.block.kind)" :data="l.block.data" />
+                    <div v-else class="ln" :class="l.c">
+                      <span v-if="l.p" class="p">&gt;# </span>{{ l.t }}<span v-if="l.bar" class="d">  {{ l.bar }}</span>
+                    </div>
+                  </template>
                 </div>
-                <label class="inp">
-                  <span class="p">&gt;#</span>
-                  <input ref="input" v-model="cmd" aria-label="Talk to it" spellcheck="false" autocomplete="off" autocapitalize="off" @keydown="term.key">
-                  <span class="cur" />
+                <div v-if="picks.length && !cmd" class="picks" :class="{ wait: !offered }" role="group" aria-label="Ask one of these">
+                  <button
+                    v-for="(q, i) in picks" :key="q" ref="pickEls" class="ln pick" :class="{ sel: i === sel }"
+                    @click.stop="ask(q)" @keydown="pickKey($event, i)"
+                  >
+                    <span class="p">▸ </span>{{ q }}
+                  </button>
+                </div>
+                <label class="ln inp" :class="{ idle: !focused }">
+                  <span aria-hidden="true"><span class="p">&gt;# </span>{{ cmd.slice(0, caret) }}<span class="cur">{{ cmd[caret] ?? ' ' }}</span>{{ cmd.slice(caret + 1) }}<span v-if="!cmd" class="ghost">{{ GHOSTS[gi] }}</span></span>
+                  <input
+                    ref="input" v-model="cmd" aria-label="Ask it in plain words" :placeholder="GHOSTS[gi]" maxlength="200" enterkeyhint="go"
+                    spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"
+                    @keydown="onKey" @keyup="track" @pointerup="track" @select="track" @paste="onPaste"
+                    @focus="focused = true; track()" @blur="focused = false"
+                  >
                 </label>
-              </template>
-              <template v-else-if="ch === 2">
-                <div class="d chead">
-                  CH 2 · INTERCEPTS · @pseudoyulife
+              </div>
+            </template>
+            <template v-else-if="ch === 2">
+              <div class="d chead">
+                CH 2 · INTERCEPTS · @pseudoyulife
+              </div>
+              <div class="scroll from-top">
+                <RouterLink v-for="r in dailyRows.slice(0, dailyShown)" :key="r.id" :to="`/daily/${r.id}`" class="ln icp">
+                  <span class="d">{{ r.at.slice(5, 10) }} {{ r.at.slice(11, 16) }}</span>  {{ r.t.slice(0, 48) }}
+                </RouterLink>
+                <div v-if="!dailyRows.length" class="ln d">
+                  NO SIGNAL. THE CHANNEL IS QUIET.
                 </div>
-                <div class="scroll top">
-                  <RouterLink v-for="r in dailyRows.slice(0, dailyShown)" :key="r.id" :to="`/daily/${r.id}`" class="ln dl">
-                    <span class="d">{{ r.at.slice(5, 10) }} {{ r.at.slice(11, 16) }}</span>  {{ r.t.slice(0, 48) }}
-                  </RouterLink>
-                  <div v-if="!dailyRows.length" class="ln d">
-                    NO SIGNAL. THE CHANNEL IS QUIET.
-                  </div>
-                </div>
-              </template>
-              <template v-else-if="ch === 3">
-                <div class="cam" :style="{ backgroundImage: `url(${camNow.src})` }" />
-                <div class="tint" />
-                <div class="hud">
-                  <span>CAM 0{{ camNow.n }} · {{ camNow.room }}</span><span class="rec">REC</span>
-                </div>
-                <span v-for="b in camNow.boxes" :key="b.t" class="box" :style="{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }"><b>{{ b.t }}</b></span>
-                <div class="hud bot">
-                  <span>{{ stamp }}</span><span>{{ camNow.n }}/{{ CAMS.length }} · 3 FOR NEXT</span>
-                </div>
-              </template>
-              <template v-else>
-                <canvas ref="canvas" width="160" height="100" />
-                <div class="msg" :class="{ on: ghost }">
-                  {{ ghost }}
-                </div>
-              </template>
-            </div>
+              </div>
+            </template>
+            <template v-else-if="ch === 3">
+              <ShowFrame :key="cam" moment="grid" :ms="120" :n="camNow.n" />
+              <div class="cam" :style="{ backgroundImage: `url(${camNow.src})` }" />
+              <div class="tint" />
+              <div class="hud">
+                <span>CAM 0{{ camNow.n }} · {{ camNow.room }}</span><span class="rec">REC</span>
+              </div>
+              <span v-for="b in camNow.boxes" :key="b.t" class="box" :class="{ y: b.asset, r: b.x + b.w > 85 }" :style="{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }"><b>{{ b.t }}</b></span>
+              <div class="hud bot">
+                <span>{{ stamp }}</span><span>{{ camNow.n }}/{{ CAMS.length }} · 3 FOR NEXT</span>
+              </div>
+            </template>
+            <NotesScreen v-else-if="ch === 5 || ch === 0" :ch="ch" />
+            <AssetsScreen v-else />
           </div>
         </div>
+        <i class="streak" aria-hidden="true" />
       </div>
     </div>
-    <div class="panel">
-      <span class="name">PSEUDOYU <i>MODEL 4</i></span>
+    <div class="panel" :class="{ dead: !on }" @pointerdown="kick">
+      <span class="knobs">
+        <span class="knob" :data-lock="`year: tunes the archive to ${yearAt ?? 'all years'}`">
+          <svg class="ticks" viewBox="-30 -30 60 60" aria-hidden="true"><path :d="ticks(YEARS.length)" /></svg>
+          <span
+            class="dial" tabindex="0" role="slider" aria-label="Year: tunes the archive to one year" aria-valuemin="0" :aria-valuemax="YEARS.length"
+            :aria-valuenow="yi" :aria-valuetext="yearAt ? String(yearAt) : 'All years'" :style="{ '--a': angle(yi, YEARS.length) }" v-on="ky"
+          />
+          <span>YEAR</span>
+        </span>
+        <span class="knob" :data-lock="`topic: tunes the archive to ${topicAt ?? 'all topics'}`">
+          <svg class="ticks" viewBox="-30 -30 60 60" aria-hidden="true"><path :d="ticks(TOPICS.length)" /></svg>
+          <span
+            class="dial" tabindex="0" role="slider" aria-label="Topic: tunes the archive to one topic" aria-valuemin="0" :aria-valuemax="TOPICS.length"
+            :aria-valuenow="ti" :aria-valuetext="topicAt ?? 'All topics'" :style="{ '--a': angle(ti, TOPICS.length) }" v-on="kt"
+          />
+          <span>TOPIC</span>
+        </span>
+      </span>
       <span class="grow" />
-      <span class="knob" title="Brightness: drag up or down, or use the arrow keys">
-        <span
-          class="dial" tabindex="0" role="slider" aria-label="Brightness" aria-valuemin="0" aria-valuemax="100"
-          :aria-valuenow="Math.round(bright * 100)" :style="{ '--a': `${bright * 270 - 135}deg` }" v-on="kb"
-        />
-        <span>BRIGHT</span>
+      <span class="seg chs" role="group" aria-label="Channel">
+        <button
+          v-for="c in CHANS" :key="c.n" class="ch" :class="{ on: ch === c.n }" :aria-pressed="ch === c.n"
+          :aria-label="`Channel ${c.n}, ${c.name}: ${c.says}`" :data-lock="`channel ${c.n}: ${c.says}`" @click="on && setCh(c.n)"
+        >
+          <b>{{ c.n }}</b><span>{{ c.name }}</span>
+        </button>
       </span>
-      <span class="knob" title="Vertical hold: off centre and the picture rolls">
-        <span
-          class="dial" tabindex="0" role="slider" aria-label="Vertical hold" aria-valuemin="-100" aria-valuemax="100"
-          :aria-valuenow="Math.round(vhold * 100)" :style="{ '--a': `${vhold * 135}deg` }" v-on="kv"
-        />
-        <span>V-HOLD</span>
-      </span>
-      <span class="name">CH</span>
-      <span class="seg" role="group" aria-label="Channel">
-        <button v-for="(c, i) in CH_NAMES" :key="c" :class="{ on: ch === i + 1 }" :title="`Channel ${i + 1}: ${c}`" :aria-pressed="ch === i + 1" @click="setCh(i + 1)">{{ i + 1 }}</button>
-      </span>
-      <button class="btn sm" @click="degauss">
-        Degauss
+      <button class="key sim" aria-label="Simulate: let it pick a record for you" data-lock="simulate: let it pick a record for you" @click="on && simulate()">
+        SIMULATE
       </button>
-      <span class="led" :class="{ on }" />
-      <button class="pwr" :class="{ down: !on }" aria-label="Power" @click="power">
-        I/O
+      <button class="key" aria-label="Full: the terminal on the whole screen, esc to return" data-lock="full: the terminal on the whole screen" @click="on && full()">
+        FULL
+      </button>
+      <button class="key pwr" :aria-pressed="on" :aria-label="on ? 'Power: turn the set off' : 'Power: turn the set on'" :data-lock="on ? 'power: turn the set off' : 'power: turn it back on'" @click="power">
+        <i class="pl" :class="{ on }" aria-hidden="true" />PWR
       </button>
     </div>
     <button v-if="big" class="esc" @click="leave">
@@ -395,44 +751,165 @@ const CH_NAMES = ['TERM', 'DAILY', 'CAMS', '???']
 </template>
 
 <style scoped>
-/* the case is drawn from the theme's faces and edges, so the dark look and Samaritan follow on their own */
+/* the case is the hardware's plastic (poi.css --plastic-*), so the dark look and Samaritan follow on their own. A 1980s
+   control-room monitor of our own drawing: two-step bevel, screws, vents, the tube in a dark hood, a recessed panel */
 .crt {
   --glow: 1;
-  --case-a: var(--face-a);
-  --case-b: var(--face-b);
-  --case-c: var(--color-fill-strong);
-  --case-hi: var(--edge-hi);
-  --case-lo: var(--edge-lo);
+  --case-a: var(--plastic-a);
+  --case-b: var(--plastic-b);
+  --case-c: var(--plastic-c);
+  --case-hi: var(--plastic-hi);
+  --case-lo: var(--color-plastic-edge);
   --case-ink: var(--color-text-secondary);
+  --sx: 0px;
+  position: relative;
   width: 100%;
-  padding: 16px 16px 12px;
+  container-type: inline-size;
+  padding: 10px 18px 12px;
   background: linear-gradient(170deg, var(--case-a), var(--case-b) 70%, var(--case-c));
   border: 1px solid var(--edge-k);
   box-shadow:
-    inset 2px 2px var(--case-hi),
-    inset -2px -2px var(--case-lo);
+    inset 1px 1px var(--case-hi),
+    inset 3px 3px color-mix(in srgb, var(--case-hi) 45%, transparent),
+    inset -1px -1px var(--case-lo),
+    inset -3px -3px color-mix(in srgb, var(--case-lo) 45%, transparent),
+    3px 3px 0 var(--edge-k);
+  transform-origin: 50% 60%;
+}
+/* four screw heads, one in each corner, slotted at odd angles */
+.screw {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--case-hi), var(--case-c));
+  box-shadow:
+    0 0 0 1px var(--case-lo),
+    inset -1px -1px var(--case-lo);
+}
+.screw::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  top: 3px;
+  height: 1px;
+  background: var(--case-lo);
+  transform: rotate(var(--r, 30deg));
+}
+.screw.at-tl {
+  left: 6px;
+  top: 6px;
+}
+.screw.at-tr {
+  right: 6px;
+  top: 6px;
+  --r: -50deg;
+}
+.screw.at-bl {
+  left: 6px;
+  bottom: 6px;
+  --r: 80deg;
+}
+.screw.at-br {
+  right: 6px;
+  bottom: 6px;
+  --r: 10deg;
+}
+/* louvres down both sides, beside the tube */
+.vent {
+  position: absolute;
+  top: 30%;
+  height: 34%;
+  width: 6px;
+  background: repeating-linear-gradient(180deg, var(--case-lo) 0 1px, var(--case-hi) 1px 2px, transparent 2px 6px);
+  opacity: 0.8;
+}
+.vent.l {
+  left: 7px;
+}
+.vent.r {
+  right: 7px;
+}
+/* the strip over the tube: the model plate and its sticker, the top vent slots, the tally lamp */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 34px;
+  margin-bottom: 8px;
+}
+.id {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+.plate {
+  padding: 2px 6px;
+  font: 600 10px/12px var(--font-mono);
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  color: var(--color-term-text);
+  background: linear-gradient(var(--color-primary-a), var(--color-title));
+  box-shadow:
+    inset 1px 1px var(--color-primary-edge),
+    0 1px var(--case-hi);
+}
+.plate b {
+  font-weight: 600;
+  color: var(--color-title-dim);
+}
+/* a paper label stuck on a little crooked */
+.sticker {
+  padding: 1px 4px;
+  font: 500 8px/10px var(--font-mono);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  background: var(--face-a);
+  border: 1px solid var(--case-lo);
+  transform: rotate(-0.6deg);
+}
+.slots {
+  flex: 1;
+  align-self: stretch;
+  margin: 6px 0;
+  background: repeating-linear-gradient(90deg, var(--case-lo) 0 2px, var(--case-hi) 2px 3px, transparent 3px 9px);
+  opacity: 0.55;
+}
+.tally {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .bezel {
-  padding: 14px;
+  padding: 12px;
   background: linear-gradient(var(--color-primary-a), var(--color-title));
   border: 1px solid;
   border-color: var(--well-edge);
+  /* the seam where the face meets the tube hood: a dark line, lit on its lower lip */
   box-shadow:
     inset 1px 1px var(--color-primary-edge),
-    inset 3px 3px rgba(0, 0, 0, 0.35);
+    inset 3px 3px rgba(0, 0, 0, 0.35),
+    0 0 0 1px var(--case-lo),
+    0 2px 0 1px var(--case-hi);
 }
+/* the glass keeps a 5:3 picture as the set grows, never under the page's height for it, never over 440px */
 .glass {
   position: relative;
-  height: var(--glass-h, 290px);
+  /* one height per breakpoint, not one that follows the width: the set's box is known before it loads, so a placeholder
+     can hold it (MachineHome loads it later) */
+  height: 356px;
   overflow: hidden;
   border-radius: 18px / 22px;
   background: radial-gradient(120% 130% at 50% 45%, #13265a 0%, var(--color-term) 55%, #060d22 100%);
   box-shadow:
     inset 0 0 0 2px var(--desk),
-    inset 0 0 40px rgba(0, 0, 0, 0.75);
+    inset 0 0 40px rgba(0, 0, 0, 0.75),
+    inset 0 0 6px 2px rgba(0, 0, 0, 0.6);
   color: var(--color-term-text);
-  filter: brightness(var(--b, 1));
-  transition: filter 120ms;
 }
 html.sam .glass {
   background: radial-gradient(120% 130% at 50% 45%, #1a1d1c 0%, var(--color-term) 60%, #050605 100%);
@@ -443,9 +920,17 @@ html.sam .glass {
   padding: 16px 20px;
   font: 400 14px/21px var(--font-mono);
   text-shadow:
-    0 0 calc(6px * var(--glow, 1)) rgba(236, 228, 207, calc(0.55 * var(--glow, 1))),
-    0 0 1px rgba(236, 228, 207, 0.6);
-  animation: flick 4s steps(60) infinite;
+    0 0 calc(7px * var(--glow, 1)) rgba(236, 228, 207, calc(0.6 * var(--glow, 1))),
+    0 0 1px rgba(236, 228, 207, 0.7);
+  transition: filter 120ms;
+}
+/* a hover warms the phosphor a little; a key on the panel kicks it */
+.glass:hover .in {
+  filter: brightness(1.05);
+}
+.glass.flash .in {
+  filter: brightness(1.35);
+  transition: none;
 }
 .glass::before {
   content: '';
@@ -455,6 +940,7 @@ html.sam .glass {
   pointer-events: none;
   background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.28) 2px 3px);
 }
+/* the tube bulges: a falloff to the corners, a soft rim */
 .glass::after {
   content: '';
   position: absolute;
@@ -463,49 +949,70 @@ html.sam .glass {
   pointer-events: none;
   border-radius: inherit;
   background:
-    radial-gradient(70% 45% at 30% 12%, rgba(255, 255, 255, 0.09), transparent 60%),
-    radial-gradient(130% 120% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+    radial-gradient(70% 45% at 30% 12%, rgba(255, 255, 255, 0.07), transparent 60%),
+    radial-gradient(130% 120% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.6) 100%);
 }
-@keyframes flick {
-  0%,
-  96%,
-  100% {
-    opacity: 1;
-  }
-  97% {
-    opacity: 0.93;
-  }
-  98% {
-    opacity: 0.98;
-  }
-}
-.pic,
-.roll {
+/* one diagonal reflection on the glass; it slides against the set's lean */
+.streak {
   position: absolute;
-  inset: 0;
+  inset: -10% -20%;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.07) 40%,
+    rgba(255, 255, 255, 0.02) 47%,
+    transparent 53%
+  );
+  transform: translateX(var(--sx));
+}
+/* off: a dark tube; on the way off the picture folds to a line, then a dot; on the way back it overshoots a little */
+.glass.dark .pic {
+  visibility: hidden;
+}
+.glass.pwr-off .pic {
+  animation: pwr-off 300ms ease-in forwards;
+}
+.glass.pwr-on .pic {
+  animation: pwr-on 320ms ease-out;
+}
+@keyframes pwr-off {
+  0% {
+    transform: none;
+    filter: none;
+  }
+  55% {
+    transform: scale(1, 0.006);
+    filter: brightness(3);
+  }
+  100% {
+    transform: scale(0.004, 0.006);
+    filter: brightness(4);
+  }
+}
+@keyframes pwr-on {
+  0% {
+    transform: scale(0.004, 0.006);
+    filter: brightness(4);
+  }
+  40% {
+    transform: scale(1, 0.006);
+    filter: brightness(2.5);
+  }
+  75% {
+    transform: scale(1, 1.04);
+    filter: brightness(1.2);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
 }
 .pic {
-  transform-origin: 50% 50%;
-}
-.glass.rolling .roll {
-  animation: roll var(--roll, 2s) linear infinite;
-}
-.glass.rolling .roll::after {
-  content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  height: 18px;
-  background: #000;
-}
-@keyframes roll {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(-100%);
-  }
+  inset: 0;
+  transform-origin: 50% 50%;
 }
 .p {
   color: var(--color-term-accent);
@@ -516,74 +1023,99 @@ html.sam .glass {
 .ok {
   color: var(--color-term-ok);
 }
+/* lines never shrink once the screen is full: the oldest scroll off the top instead of piling onto each other */
 .ln {
+  flex: none;
   min-height: 21px;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
+/* the scrollback: wheel or finger, no bar; the lines sit on the prompt until they fill the glass. Past either end the
+   page scrolls on, so a set that fills a phone never traps it */
 .scroll {
   position: absolute;
-  inset: 16px 20px 46px;
-  overflow: hidden;
+  inset: 16px 20px 14px;
+  overflow: hidden auto;
+  scrollbar-width: none;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
 }
-.scroll.top {
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+.out {
+  margin-top: auto;
+}
+.scroll.from-top {
   top: 40px;
   bottom: 16px;
-  justify-content: flex-start;
+  overflow: hidden;
 }
 .chead {
   font-size: 11px;
   letter-spacing: 0.1em;
 }
-.dl {
+/* one intercept per line, cut at the glass like a teleprinter */
+.icp {
   display: block;
   color: inherit;
   text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.dl:hover {
+.icp:hover {
   background: var(--color-term-accent);
   color: var(--color-on-sel);
   text-shadow: none;
 }
-.dl:hover .d {
+.icp:hover .d {
   color: inherit;
 }
+/* the prompt is the last line; the input lies unseen over it, after the "># ", and takes the clicks and keys */
 .inp {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 14px;
-  display: flex;
-  gap: 10px;
+  position: relative;
+  display: block;
+  cursor: text;
 }
 .inp input {
-  flex: 1;
-  min-width: 0;
+  position: absolute;
+  top: 0;
+  left: 3ch;
+  right: 0;
+  width: calc(100% - 3ch);
+  height: 100%;
   padding: 0;
   background: none;
   border: 0;
   outline: none;
-  color: inherit;
   font: inherit;
-  text-shadow: inherit;
+  letter-spacing: inherit;
+  color: transparent;
   caret-color: transparent;
+  opacity: 0;
 }
-/* the block cursor is its focus */
-.inp input:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
+/* the block cursor is its focus: solid and blinking on the caret, hollow and still when the keys are elsewhere */
 .cur {
-  display: inline-block;
-  width: 9px;
-  height: 17px;
-  margin-top: 2px;
   background: var(--color-term-accent);
+  color: var(--color-term);
+  text-shadow: none;
   box-shadow: 0 0 8px var(--color-term-accent);
-  animation: blink 1.06s steps(1) infinite;
+  animation: cur 1.06s steps(1) infinite;
+}
+/* the block blinks, the letter under it stays */
+@keyframes cur {
+  50% {
+    background: none;
+    color: var(--color-term-text);
+    box-shadow: none;
+  }
+}
+.idle .cur {
+  background: none;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--color-term-accent);
+  animation: none;
 }
 .hud {
   position: absolute;
@@ -600,8 +1132,9 @@ html.sam .glass {
   top: auto;
   bottom: 12px;
 }
+/* recording is routine, not a threat: the picture's own ink */
 .rec {
-  color: var(--color-danger);
+  color: var(--color-term-text);
 }
 .rec::before {
   content: '● ';
@@ -655,72 +1188,17 @@ html.sam .glass {
   color: var(--color-term);
   text-shadow: none;
 }
+/* a box at the picture's right edge hangs its tag leftward, inside the picture */
+.box.r b {
+  left: auto;
+  right: -1px;
+}
 .box.y b {
+  /* under him: above, it would sit on the sofa's tag */
+  top: calc(100% + 2px);
+  bottom: auto;
   background: var(--mark);
   color: var(--color-on-sel);
-}
-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.msg {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 0 24px;
-  text-align: center;
-  font: 500 15px/24px var(--font-mono);
-  letter-spacing: 0.12em;
-  opacity: 0;
-  transition: opacity 60ms;
-}
-.msg.on {
-  opacity: 0.9;
-}
-/* power: the picture folds to a line, then a dot */
-.glass.off .pic {
-  animation: off 520ms cubic-bezier(0.6, 0, 0.9, 0.4) forwards;
-}
-.glass.on .pic {
-  animation: on 420ms cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-.glass.dead .pic {
-  transform: scale(0);
-}
-@keyframes off {
-  0% {
-    transform: scale(1, 1);
-    filter: brightness(1);
-  }
-  45% {
-    transform: scale(1, 0.006);
-    filter: brightness(3);
-  }
-  80% {
-    transform: scale(0.02, 0.006);
-    filter: brightness(4);
-  }
-  100% {
-    transform: scale(0, 0);
-    filter: brightness(0);
-  }
-}
-@keyframes on {
-  0% {
-    transform: scale(0.02, 0.006);
-    filter: brightness(4);
-  }
-  40% {
-    transform: scale(1, 0.006);
-    filter: brightness(3);
-  }
-  100% {
-    transform: scale(1, 1);
-    filter: brightness(1);
-  }
 }
 .glass.degauss .pic {
   animation: degauss 760ms ease-out;
@@ -748,35 +1226,23 @@ canvas {
   }
 }
 
+/* the control panel sits in a recess under the tube, behind a hairline hinge */
 .panel {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 0 4px;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 8px 10px;
+  background: linear-gradient(var(--case-c), var(--case-b));
+  border-top: 1px solid var(--case-lo);
+  box-shadow:
+    0 -2px 0 -1px var(--case-hi),
+    inset 1px 2px 2px rgba(0, 0, 0, 0.14),
+    inset -1px -1px var(--case-hi);
 }
-.name {
-  font: 600 11px/1 var(--font-mono);
-  letter-spacing: 0.2em;
-  color: var(--case-ink);
-  text-shadow: 0 1px var(--case-hi);
-  white-space: nowrap;
-}
-.name i {
-  font-style: normal;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  opacity: 0.8;
-}
-/* one row on a desk: the maker's name without the model, no CH label (each channel button says its name) */
-.name i,
-.panel > .name:not(:first-child) {
-  display: none;
-}
-.panel .seg > * {
-  padding: 0 9px;
-  font-family: var(--font-mono);
+.knobs {
+  display: flex;
+  gap: 12px;
 }
 .knob {
   position: relative;
@@ -786,20 +1252,49 @@ canvas {
   gap: 4px;
   touch-action: none;
 }
+/* the knob's notches, round it while the pointer or the keys are on it */
+.ticks {
+  position: absolute;
+  left: 50%;
+  top: 17px;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  fill: none;
+  stroke: var(--case-ink);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity 120ms;
+  pointer-events: none;
+}
+.knob:hover .ticks,
+.knob:focus-within .ticks {
+  opacity: 1;
+}
 .dial {
   --a: 0deg;
   position: relative;
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, var(--face-hover-a), var(--face-b) 55%, var(--color-fill-strong));
+  background: radial-gradient(circle at 35% 30%, var(--plastic-hi), var(--plastic-b) 55%, var(--plastic-c));
   border: 1px solid var(--edge-k);
   box-shadow:
-    0 2px 0 var(--edge-lo),
-    inset 1px 1px var(--edge-hi),
+    0 2px 0 var(--case-lo),
+    inset 1px 1px var(--case-hi),
     inset -1px -2px var(--case-lo);
   transform: rotate(var(--a));
+  transition: transform 120ms;
   cursor: grab;
+}
+.dial:active {
+  cursor: grabbing;
+}
+/* the finger's 44px round a smaller knob */
+.dial::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 .dial::after {
   content: '';
@@ -811,51 +1306,187 @@ canvas {
   margin-left: -1px;
   background: var(--color-text);
 }
-.dial:hover,
 .dial:focus-visible {
   outline: none;
   box-shadow:
-    0 2px 0 var(--edge-lo),
+    0 2px 0 var(--case-lo),
     0 0 0 2px var(--color-sel),
     0 0 0 4px var(--mark-key);
 }
-.knob > span:last-child {
+.knob > span:last-child,
+.tally > span:last-child,
+.ch span {
   font: 500 10px/1 var(--font-mono);
   letter-spacing: 0.12em;
   color: var(--case-ink);
   white-space: nowrap;
 }
-.led {
-  width: 8px;
-  height: 8px;
-  background: var(--color-fill-strong);
-  border: 1px solid var(--edge-k);
+.grow {
+  flex: 1;
 }
-.led.on {
-  background: var(--color-term-ok);
+/* each channel a key with its name printed under the number */
+.chs.seg > .ch {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 42px;
+  height: 40px;
+  padding: 0 5px;
 }
-.pwr {
-  min-width: 36px;
-  height: 24px;
+.ch b {
+  font: 600 12px/1 var(--font-mono);
+}
+.ch span {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: inherit;
+}
+.chs.seg > .on::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+}
+/* the set's own keys: its plastic, raised; pressed, one pixel down on a shorter shadow */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  height: 32px;
+  padding: 0 8px;
   border: 1px solid var(--edge-k);
-  background: linear-gradient(var(--face-a), var(--face-b));
-  box-shadow: var(--raise);
-  font: 600 11px/1 var(--font-mono);
+  background: linear-gradient(var(--plastic-a), var(--plastic-b));
+  box-shadow:
+    inset 1px 1px var(--case-hi),
+    inset -1px -1px var(--case-lo),
+    0 2px 0 var(--case-lo);
+  font: 600 10px/1 var(--font-mono);
+  letter-spacing: 0.1em;
   color: var(--color-text);
   cursor: pointer;
 }
-.pwr:hover {
-  background: linear-gradient(var(--face-hover-a), var(--face-hover-b));
+.key:hover {
+  background: linear-gradient(var(--plastic-hi), var(--plastic-a));
 }
-.pwr:active,
-.pwr.down {
-  box-shadow: var(--press);
-  background: var(--face-press);
+.key:active,
+.chs.seg > .ch:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 1px 1px var(--case-lo),
+    0 1px 0 var(--case-lo);
+}
+.key:focus-visible {
+  outline: 2px solid var(--color-sel);
+  outline-offset: 1px;
+}
+/* the power key's own pilot light: lit while the set is on */
+.pl {
+  width: 6px;
+  height: 6px;
+  background: var(--color-fill-strong);
+  border: 1px solid var(--edge-k);
+}
+.pl.on {
+  background: var(--color-term-ok);
+}
+/* off, the panel's other controls are dead to the touch; only power answers */
+.panel.dead :is(.ch, .sim, .key:not(.pwr), .dial) {
+  cursor: default;
+  opacity: 0.7;
+}
+.led {
+  width: 10px;
+  height: 10px;
+  background: var(--color-fill-strong);
+  border: 1px solid var(--edge-k);
+  box-shadow: inset 1px 1px rgba(0, 0, 0, 0.25);
+}
+.led.on {
+  background: var(--color-term-ok);
+  box-shadow: 0 0 6px var(--color-term-ok);
+}
+/* a set too narrow for the sticker beside the plate keeps the plate */
+@container (max-width: 520px) {
+  .sticker {
+    display: none;
+  }
+  .slots {
+    margin: 10px 0;
+  }
+}
+/* the narrowest phones: the knobs and keys close up so the panel keeps its two rows, and the set its height */
+@container (max-width: 320px) {
+  .knobs {
+    gap: 4px;
+  }
+  /* over the phone rules further down */
+  .crt .panel {
+    padding-inline: 4px;
+    column-gap: 4px;
+  }
+  .key {
+    padding: 0 5px;
+    letter-spacing: 0.04em;
+  }
+}
+/* a record the screen names: the line opens it */
+.hit {
+  display: block;
+  color: var(--color-term-text);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hit:hover,
+.hit:focus-visible,
+.pick:hover,
+.pick:focus-visible,
+.pick.sel {
+  outline: none;
+  background: var(--color-term-accent);
+  color: var(--color-on-sel);
+  text-shadow: none;
+}
+.hit:hover .p,
+.pick:hover .p,
+.pick:focus-visible .p,
+.pick.sel .p {
+  color: inherit;
+}
+/* the boot's questions: real buttons, a line each */
+.picks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+/* their rows are there while the boot types; the buttons show (and take focus) once it has asked */
+.picks.wait {
+  visibility: hidden;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  padding: 0 6px 0 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  color: var(--color-term-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.ghost {
+  color: var(--color-term-dim);
+  opacity: 0.7;
 }
 /* the whole screen: no case, no knobs, the glass edge to edge, the type at reading size */
 .crt.full {
   position: fixed;
   inset: 0;
+  height: 100dvh;
   z-index: 1100;
   padding: 0;
   background: #050505;
@@ -873,7 +1504,7 @@ canvas {
   height: 100%;
   border-radius: 0;
 }
-.full .panel {
+.full :is(.panel, .head, .screw, .vent, .streak) {
   display: none;
 }
 .full .in {
@@ -886,19 +1517,10 @@ canvas {
   min-height: 1.8em;
 }
 .full .scroll {
-  inset: 12vh 8vw calc(12vh + 3em);
+  inset: 12vh 8vw;
 }
-.full .scroll.top {
+.full .scroll.from-top {
   inset: calc(12vh + 3em) 8vw 12vh;
-}
-.full .inp {
-  left: 8vw;
-  right: 8vw;
-  bottom: 12vh;
-}
-.full .cur {
-  width: 0.6em;
-  height: 1.1em;
 }
 .esc {
   position: absolute;
@@ -924,9 +1546,22 @@ canvas {
 }
 @media (max-width: 640px) {
   .crt {
-    padding: 10px 10px 8px;
+    padding: 6px 12px 8px;
+  }
+  .vent {
+    display: none;
+  }
+  .head {
+    height: 30px;
+    margin-bottom: 6px;
   }
   .bezel {
+    padding: 8px;
+  }
+  .glass {
+    height: var(--glass-h, 290px);
+  }
+  .panel {
     padding: 8px;
   }
   .in {
@@ -935,42 +1570,39 @@ canvas {
     padding: 12px 14px;
   }
   .scroll {
-    inset: 12px 14px 40px;
+    inset: 12px 14px 10px;
   }
-  .inp {
-    left: 14px;
-    right: 14px;
-    bottom: 12px;
+  /* 16px or iOS zooms the page when the prompt takes focus; the input is unseen, the line keeps the glass's size */
+  .inp input {
+    font-size: 16px;
   }
-  /* two rows: knobs, then Degauss and power on the right; the channels underneath */
-  .name:first-child,
-  .grow {
-    display: none;
+  /* a finger's size, each question a line of its own */
+  .pick {
+    min-height: 44px;
   }
-  .panel > .btn {
-    margin-left: auto;
-  }
-  .panel::before {
-    content: '';
-    order: 1;
-    width: 100%;
-    margin-bottom: -10px;
-  }
-  .panel > .name,
-  .panel > .seg {
-    order: 2;
-  }
-  .panel > .name:not(:first-child) {
-    display: inline;
-  }
-  .panel .seg > *,
-  .panel .btn,
-  .pwr {
-    min-width: 44px;
-    height: 44px;
+  /* two rows by design: the knobs, SIMULATE, FULL and power; the channels across underneath */
+  .panel {
+    flex-wrap: wrap;
+    gap: 10px 8px;
   }
   .dial {
-    width: 44px;
+    width: 36px;
+    height: 36px;
+  }
+  .dial::before {
+    inset: -4px;
+  }
+  .chs {
+    order: 2;
+    width: 100%;
+  }
+  .chs.seg > .ch {
+    flex: 1;
+    flex-direction: row;
+    gap: 6px;
+    height: 44px;
+  }
+  .key {
     height: 44px;
   }
   .crt.full {
@@ -986,10 +1618,20 @@ canvas {
     height: 44px;
   }
 }
+/* a desk with a finger: the questions and keys at 44px too */
+@media (pointer: coarse) {
+  .pick {
+    min-height: 44px;
+  }
+  .chs.seg > .ch,
+  .key {
+    min-height: 44px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .in,
   .cur,
-  .rec::before {
+  .rec::before,
+  .pic {
     animation: none !important;
   }
 }

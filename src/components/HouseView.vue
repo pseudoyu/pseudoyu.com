@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { found } from '~/logics/finds'
 import { plan, roomArea } from '~/logics/heyanpo-plan'
-import { camOf } from '~/logics/house'
+import { camOf, ROOM_NAMES } from '~/logics/house'
 
-// /house: heyanpo's pixel plan, the admin walking it, and the camera on the room picked (stills rendered from heyanpo's
-// 3D). The full 3D house is one click away in its own tab; heyanpo refuses to be framed on purpose, so no iframe
+// /house: heyanpo's pixel plan, the admin walking it, and beside it the camera on the room the admin is in (stills
+// rendered from heyanpo's 3D) over the rooms to send it to. The full 3D house is one click away in its own tab; heyanpo
+// refuses to be framed on purpose, so no iframe
 const kinds: Record<string, string> = {
   room: 'Room',
   wet: 'Wet area',
@@ -13,13 +15,22 @@ const kinds: Record<string, string> = {
 }
 const rooms = plan.rooms.map(r => ({
   ...r,
+  label: ROOM_NAMES[r.id] ?? r.name,
   area: roomArea(r.d),
 }))
 const inside = rooms.filter(r => r.kind !== 'out')
 const total = inside.reduce((a, r) => a + r.area, 0)
+// the room picked, and the room the admin is in on its way there: the camera follows the admin
 const room = ref('genkan')
-const cur = computed(() => rooms.find(r => r.id === room.value)!)
-const cam = computed(() => camOf(room.value))
+const here = ref('genkan')
+const cam = computed(() => camOf(here.value))
+// the admin walked into every room in one visit: a find
+const walked = new Set<string>()
+watch(here, (h) => {
+  walked.add(h)
+  if (inside.every(r => walked.has(r.id)))
+    found('every-room')
+})
 // /house?room=<id> (a room clicked on the home's desk) opens on that room; after mount, so the page the server rendered
 // hydrates as it is
 const route = useRoute()
@@ -30,12 +41,22 @@ function fromQuery() {
 }
 onMounted(fromQuery)
 watch(() => route.query.room, fromQuery)
+// and the address follows the pick, replaced so Back still leaves the page
+const router = useRouter()
+watch(room, (r) => {
+  if (route.query.room !== r) {
+    router.replace({
+      query: { ...route.query, room: r },
+      hash: route.hash,
+    })
+  }
+})
 </script>
 
 <template>
   <section class="sect not-prose">
     <div class="top">
-      <div>
+      <div class="left">
         <div class="crumb">
           <RouterLink to="/">
             Home
@@ -43,31 +64,34 @@ watch(() => route.query.room, fromQuery)
         </div>
         <h1>へやんぽ</h1>
         <p class="lead">
-          The flat pseudoyu lives in, built as a small 3D house you can walk into. Here it is as heyanpo draws it in pixels: pick a room and the admin walks there, and its camera comes up below.
+          The flat pseudoyu lives in, as heyanpo draws it in pixels. Send the admin to a room; its camera follows.
         </p>
+        <a class="feed" href="https://heyanpo.com" target="_blank" rel="noopener" data-lock="open the full 3D home">
+          <img :src="cam.src" :alt="`Camera ${cam.n}, ${cam.room.toLowerCase()}, rendered from heyanpo's 3D model`" width="512" height="384" class="no-preview">
+          <span class="lines" />
+          <span v-for="b in cam.boxes" :key="b.t" class="box" :class="{ y: b.asset, r: b.x + b.w > 85 }" :style="{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }"><b>{{ b.t }}</b></span>
+          <span class="hud"><span>CAM {{ String(cam.n).padStart(2, '0') }} · {{ cam.room }}</span><span>STILL</span></span>
+        </a>
+        <div class="go" role="group" aria-label="Send the admin to">
+          <button
+            v-for="r in rooms" :key="r.id" class="btn" :class="{ down: r.id === room }" :aria-pressed="r.id === room"
+            @click="room = r.id"
+          >
+            {{ r.label }}
+          </button>
+        </div>
         <div class="acts">
           <a class="btn primary" href="https://heyanpo.com" target="_blank" rel="noopener">Open the full 3D home ↗</a>
           <span class="note">heyanpo.com, in a new tab</span>
         </div>
-        <dl class="facts">
-          <dt>Layout</dt><dd>2LDK</dd>
-          <dt>Spaces</dt><dd>{{ inside.length }}, and a balcony</dd>
-          <dt>Floor</dt><dd>about {{ total.toFixed(0) }} m²</dd>
-          <dt>Cameras</dt><dd>6, stills from the 3D model</dd>
-          <dt>Drawn from</dt><dd><a class="a" href="https://heyanpo.com" target="_blank" rel="noopener">heyanpo.com</a></dd>
-        </dl>
-        <div class="analysis mv-only">
-          <span><b>{{ inside.length }}</b>spaces tracked</span>
-          <span><b>6</b>cameras</span>
-          <span><b>ADMIN</b>moves only when you ask</span>
-        </div>
+        <ShowFrame moment="bear" />
       </div>
-      <div>
+      <div class="right">
         <div class="obj plan">
-          <HouseBlueprint v-model="room" />
+          <HouseBlueprint v-model="room" v-model:at="here" play />
         </div>
         <div class="capline">
-          Click a room · the admin walks there
+          Click a room · the admin walks there · click the admin to play a turn
         </div>
       </div>
     </div>
@@ -83,34 +107,37 @@ watch(() => route.query.room, fromQuery)
         <div class="tr head">
           <span>Room</span><span>Type</span><span class="n">Area</span>
         </div>
-        <button
-          v-for="r in rooms" :key="r.id" class="tr" :class="{ sel: r.id === room }" :aria-pressed="r.id === room"
-          :data-lock="r.name" @click="room = r.id"
-        >
-          <span>{{ r.name }}</span><span class="k">{{ kinds[r.kind] }}</span><span class="n">{{ r.area.toFixed(1) }} m²</span>
-        </button>
+        <div v-for="r in rooms" :key="r.id" class="tr" :class="{ sel: r.id === here }">
+          <span>{{ r.label }}</span><span class="k">{{ kinds[r.kind] }}</span><span class="n">{{ r.area.toFixed(1) }} m²</span>
+        </div>
       </div>
       <div class="side">
-        <div class="group" aria-live="polite">
-          <h3>{{ cur.name }}</h3>
-          <dl class="facts">
-            <dt>Type</dt><dd>{{ kinds[cur.kind] }}</dd>
-            <dt>Area</dt><dd>about {{ cur.area.toFixed(1) }} m²</dd>
-            <dt>Camera</dt><dd>CAM {{ String(cam.n).padStart(2, '0') }} · {{ cam.room }}</dd>
-          </dl>
+        <dl class="facts">
+          <dt>Layout</dt><dd>2LDK</dd>
+          <dt>Spaces</dt><dd>{{ inside.length }}, and a balcony</dd>
+          <dt>Floor</dt><dd>about {{ total.toFixed(0) }} m²</dd>
+          <dt>Cameras</dt><dd>6, stills from the 3D model</dd>
+          <dt>Drawn from</dt><dd><a class="a" href="https://heyanpo.com" target="_blank" rel="noopener">heyanpo.com</a></dd>
+        </dl>
+        <div class="analysis mv-only">
+          <span><b>{{ inside.length }}</b>spaces tracked</span>
+          <span><b>6</b>cameras</span>
+          <span><b>ADMIN</b>moves only when you ask</span>
         </div>
-        <a class="feed" href="https://heyanpo.com" target="_blank" rel="noopener" data-lock="open the full 3D home">
-          <img :src="cam.src" :alt="`Camera ${cam.n}, ${cam.room.toLowerCase()}, rendered from heyanpo's 3D model`" width="512" height="384" class="no-preview">
-          <span class="lines" />
-          <span v-for="b in cam.boxes" :key="b.t" class="box" :style="{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }"><b>{{ b.t }}</b></span>
-          <span class="hud"><span>CAM {{ String(cam.n).padStart(2, '0') }} · {{ cam.room }}</span><span>STILL</span></span>
-        </a>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.left .lead {
+  margin: 0;
+}
 .acts .note {
   font: var(--type-data);
   color: var(--color-text-muted);
@@ -139,6 +166,26 @@ watch(() => route.query.room, fromQuery)
 .capline {
   margin-top: 10px;
 }
+/* the rooms to send it to: the theme's buttons, the one it is sent to pressed in with the yellow square */
+.go {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 6px;
+}
+.go .btn {
+  justify-content: flex-start;
+}
+.go .btn.down {
+  font-weight: 600;
+}
+.go .btn.down::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--color-sel);
+  box-shadow: 0 0 0 1px var(--mark-key);
+  flex: none;
+}
 .cols {
   margin-top: 20px;
   display: grid;
@@ -147,26 +194,10 @@ watch(() => route.query.room, fromQuery)
   align-items: start;
 }
 .rooms .tr {
-  width: 100%;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 72px;
-  text-align: left;
-  font: inherit;
-  color: var(--color-text);
-  background: none;
-  border: 0;
-  cursor: pointer;
 }
 .rooms .tr.head {
   background: linear-gradient(var(--face-a), var(--face-b));
-  cursor: default;
-}
-.rooms .tr:not(.head):hover {
-  background: var(--color-sel);
-  color: var(--color-on-sel);
-}
-.rooms .tr:focus-visible {
-  outline: 2px solid var(--mark);
-  outline-offset: -2px;
 }
 .rooms .tr.sel {
   background: var(--color-sel);
@@ -175,7 +206,7 @@ watch(() => route.query.room, fromQuery)
 .rooms .k {
   color: var(--color-text-muted);
 }
-.rooms .tr:is(:hover, .sel) .k {
+.rooms .tr.sel .k {
   color: inherit;
 }
 .rooms .n {
@@ -192,7 +223,6 @@ watch(() => route.query.room, fromQuery)
 .feed {
   position: relative;
   display: block;
-  margin-top: 24px;
   aspect-ratio: 4 / 3;
   overflow: hidden;
   background: var(--color-term);
@@ -232,6 +262,32 @@ watch(() => route.query.room, fromQuery)
   border: 1px solid color-mix(in srgb, var(--color-term-text) 80%, transparent);
   pointer-events: none;
 }
+/* Bear: the plan's yellow corners and tag */
+.box.y {
+  border: 0;
+  background:
+    linear-gradient(var(--mark), var(--mark)) 0 0 / 8px 2px,
+    linear-gradient(var(--mark), var(--mark)) 0 0 / 2px 8px,
+    linear-gradient(var(--mark), var(--mark)) 100% 0 / 8px 2px,
+    linear-gradient(var(--mark), var(--mark)) 100% 0 / 2px 8px,
+    linear-gradient(var(--mark), var(--mark)) 0 100% / 8px 2px,
+    linear-gradient(var(--mark), var(--mark)) 0 100% / 2px 8px,
+    linear-gradient(var(--mark), var(--mark)) 100% 100% / 8px 2px,
+    linear-gradient(var(--mark), var(--mark)) 100% 100% / 2px 8px;
+  background-repeat: no-repeat;
+}
+/* a box at the picture's right edge hangs its tag leftward, inside the picture */
+.box.r b {
+  left: auto;
+  right: -1px;
+}
+.box.y b {
+  /* under him: above, it would sit on the sofa's tag */
+  top: calc(100% + 2px);
+  bottom: auto;
+  background: var(--mark);
+  color: #0a0a0a;
+}
 .box b {
   position: absolute;
   left: -1px;
@@ -258,6 +314,27 @@ watch(() => route.query.room, fromQuery)
   content: ' · OPEN 3D ↗';
   color: var(--mark);
 }
+/* one column: the plan right under the title, so the admin stays in sight while the camera and the rooms follow */
+@media (max-width: 920px) {
+  .left {
+    display: contents;
+  }
+  .right {
+    order: 1;
+  }
+  .feed {
+    order: 2;
+  }
+  .go {
+    order: 3;
+  }
+  .left .acts {
+    order: 4;
+  }
+  .left .bear {
+    order: 5;
+  }
+}
 @media (max-width: 1100px) {
   .cols {
     grid-template-columns: minmax(0, 1fr);
@@ -274,8 +351,11 @@ watch(() => route.query.room, fromQuery)
   .acts .btn {
     height: 44px;
   }
-  .rooms .tr:not(.head) {
-    min-height: 48px;
+}
+/* a finger needs 44px */
+@media (max-width: 720px), (pointer: coarse) {
+  .go .btn {
+    height: 44px;
   }
 }
 </style>

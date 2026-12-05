@@ -1,8 +1,9 @@
-// The house's six cameras (stills rendered from heyanpo's 3D, public/assets/house/cam-n.webp) and the way the admin walks
-// the pixel plan (public/assets/house/plan.png, heyanpo's flat plan at 2 cm a pixel). Shared by the CRT, the home
-// blueprint and /house
+// The house's six cameras (stills rendered from heyanpo's 3D, public/assets/house/cam-n.webp) and the scale of the pixel
+// plan (public/assets/house/plan.png, heyanpo's flat plan at 2 cm a pixel). Shared by the CRT, the home blueprint and
+// /house; the admin's walk is house-walk.ts
 
-export interface CamBox { x: number, y: number, w: number, h: number, t: string }
+// `asset`: Bear, boxed in the yellow corners as on the plan
+export interface CamBox { x: number, y: number, w: number, h: number, t: string, asset?: boolean }
 export interface Cam { n: number, room: string, src: string, boxes: CamBox[] }
 
 // boxes in % of the picture, each on a piece of furniture
@@ -47,6 +48,14 @@ export const CAMS: Cam[] = [
         h: 10,
         t: 'TURNTABLE',
       },
+      {
+        x: 45.7,
+        y: 57.3,
+        w: 5.1,
+        h: 11.2,
+        t: 'BEAR',
+        asset: true,
+      },
     ],
   },
   {
@@ -68,6 +77,14 @@ export const CAMS: Cam[] = [
         h: 46,
         t: 'FRIDGE',
       },
+      {
+        x: 3.7,
+        y: 38.8,
+        w: 8,
+        h: 18.2,
+        t: 'BEAR',
+        asset: true,
+      },
     ],
   },
   {
@@ -88,6 +105,14 @@ export const CAMS: Cam[] = [
         w: 10,
         h: 8,
         t: 'CAT · ASLEEP',
+      },
+      {
+        x: 95.1,
+        y: 68.8,
+        w: 4.9,
+        h: 16.7,
+        t: 'BEAR',
+        asset: true,
       },
     ],
   },
@@ -130,150 +155,23 @@ export function camOf(room: string) {
   return CAMS[(CAM_OF[room] || 1) - 1]
 }
 
-// the plan in cm -> the picture's pixels
-export const PX = { x: 6, y: 40, cm: 0.5, w: 295, h: 420 }
-export function px([x, y]: number[]) {
-  return [PX.x + x * PX.cm, PX.y + y * PX.cm]
+// each room in plain words: the plan's own names are codes (WIC, SIC, TR)
+export const ROOM_NAMES: Record<string, string> = {
+  genkan: 'Entry',
+  hall: 'Hall',
+  wic: 'Walk-in closet',
+  sic: 'Shoe closet',
+  toilet: 'Toilet',
+  wash: 'Washroom',
+  tr: 'Storage room',
+  bath: 'Bath',
+  bedA: 'Bedroom',
+  closet: 'Closet',
+  bedB: 'Study',
+  kitchen: 'Kitchen',
+  living: 'Living room',
+  balcony: 'Balcony',
 }
 
-// every room hangs off the hall or a point down the corridor (c1..c4): where it is reached from, the doorways on the
-// way in, and the spot the admin stands on (cm)
-type P = [number, number]
-const WAY: Record<string, { from?: string, via: P[], at: P }> = {
-  hall: {
-    via: [],
-    at: [294, 150],
-  },
-  c1: {
-    from: 'hall',
-    via: [],
-    at: [294, 215],
-  },
-  c2: {
-    from: 'c1',
-    via: [],
-    at: [294, 280],
-  },
-  c3: {
-    from: 'c2',
-    via: [],
-    at: [294, 358],
-  },
-  c4: {
-    from: 'c3',
-    via: [],
-    at: [294, 520],
-  },
-  genkan: {
-    from: 'hall',
-    via: [],
-    at: [294, 44],
-  },
-  sic: {
-    from: 'genkan',
-    via: [
-      [250, 33],
-    ],
-    at: [202, 32],
-  },
-  toilet: {
-    from: 'hall',
-    via: [
-      [250, 112],
-    ],
-    at: [202, 120],
-  },
-  wash: {
-    from: 'c1',
-    via: [
-      [342, 205],
-    ],
-    at: [384, 150],
-  },
-  bath: {
-    from: 'wash',
-    via: [
-      [437, 122],
-    ],
-    at: [500, 170],
-  },
-  tr: {
-    from: 'wash',
-    via: [
-      [437, 30],
-    ],
-    at: [489, 34],
-  },
-  bedA: {
-    from: 'c2',
-    via: [
-      [245, 280],
-    ],
-    at: [170, 210],
-  },
-  wic: {
-    from: 'bedA',
-    via: [
-      [115, 145],
-    ],
-    at: [80, 90],
-  },
-  kitchen: {
-    from: 'c3',
-    via: [],
-    at: [460, 358],
-  },
-  living: {
-    from: 'c4',
-    via: [],
-    at: [300, 590],
-  },
-  bedB: {
-    from: 'living',
-    via: [
-      [255, 640],
-    ],
-    at: [190, 540],
-  },
-  closet: {
-    from: 'bedB',
-    via: [
-      [120, 480],
-    ],
-    at: [120, 442],
-  },
-  balcony: {
-    from: 'living',
-    via: [
-      [300, 700],
-    ],
-    at: [300, 732],
-  },
-}
-function chain(id: string) {
-  const c: string[] = []
-  for (let r: string | undefined = id; r; r = WAY[r]?.from)
-    c.unshift(r)
-  return c
-}
-// the points walked from one room to another, in cm: up to the room both hang off, then down
-export function walk(a: string, b: string): P[] {
-  const ca = chain(a)
-  const cb = chain(b)
-  let k = 0
-  while (k < ca.length && k < cb.length && ca[k] === cb[k])
-    k++
-  const pts: P[] = [WAY[a].at]
-  for (let i = ca.length - 1; i >= k; i--) {
-    pts.push(...[...WAY[ca[i]].via].reverse())
-    pts.push(WAY[ca[i - 1]].at)
-  }
-  for (let i = k; i < cb.length; i++) {
-    pts.push(...WAY[cb[i]].via)
-    pts.push(WAY[cb[i]].at)
-  }
-  return pts.filter((p, i) => !i || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1])
-}
-export function spot(id: string): P {
-  return (WAY[id] || WAY.hall).at
-}
+// the plan in cm -> the picture's pixels (house-grid.ts lays the walk grid on the same scale)
+export const PX = { x: 6, y: 40, cm: 0.5, w: 295, h: 420 }

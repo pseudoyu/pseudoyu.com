@@ -1,19 +1,26 @@
-// Everything on the desk but the CRT: the payphone (Chat), the receipt printer (Daily), the prints (Photos), a stack of
-// tapes (the latest posts), the floor plan (House), and two props that carry nothing but the light: a desk lamp, a pen.
+// Everything on the desk: the payphone (Chat), the receipt printer (Daily), the prints (Photos), a stack of tapes (the
+// latest posts), the floor plan (House), the mini (the agents running on it), and two props that carry nothing but the light: a desk lamp, a pen.
 import type { Ref } from 'vue'
 import type { DailyPost } from '../../../api/daily/_shared'
 import type { MachineRecord } from '../../logics/machine'
 import type { PropId } from './layout'
 import type { Ctx, Hit, Thing } from './thing'
-import { Box3, BufferGeometry, CanvasTexture, Curve, CylinderGeometry, Group, LatheGeometry, LinearFilter, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, QuadraticBezierCurve3, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3 } from 'three'
+import { BufferGeometry, CanvasTexture, Curve, CylinderGeometry, Euler, Group, LatheGeometry, LinearFilter, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, QuadraticBezierCurve3, Quaternion, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3 } from 'three'
 import { plan as housePlan } from '../../logics/heyanpo-plan'
 import { PX } from '../../logics/house'
 import { dailyText, jst, recordNo } from '../../logics/machine'
 import { aim, shake, spring, stepSpring } from './ease'
 import { canvasTex, HAND, hash, join, mesh, MONO, part, rbox } from './kit'
 import { TOKEN } from './materials'
+import { LONG_PRESS_MS } from './rewind'
 
 export interface Photo { name: string, url: string, text?: string }
+
+/** what opens in the page's window over the desk, to be read at full size: a print held up, the slip, a tape */
+export type Reading
+  = | { kind: 'print', photo: Photo, n: number, of: number }
+    | { kind: 'slip', rows: { head: string, text: string, to: string }[] }
+    | { kind: 'tape', record: MachineRecord }
 
 export interface Things {
   /** the latest posts, newest first: the tapes */
@@ -27,6 +34,15 @@ export interface Things {
   phone: (up: boolean, answered: boolean) => void
   /** what a thing shows under the marks: a tape's title, a room's name */
   label: (id: string, text: string) => void
+  /** a long press on the phone holds the rewind, where there is no R to hold */
+  hold: (on: boolean) => void
+  read: (r: Reading) => void
+  /** the agents running on the mini, counts and kinds only (now.ts); null before the first word or while it is down */
+  agents: Readonly<Ref<{ n: number, kinds: Record<string, number> } | null>>
+  /** the hero's CRT turns to its channel 4 */
+  assets: () => void
+  /** a finger, not a mouse: the lines say TAP */
+  tap: boolean
 }
 
 interface Prop { id: PropId, root: Group, head: Object3D }
@@ -69,8 +85,8 @@ class Coil extends Curve<Vector3> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Line 4: a payphone on a stand, the CRT's maker. The handset lifts on an arc with its coiled cord; the keys press in
-// one by one; when the Machine calls, the bells shake it and its lamp blinks.
+// Line 4: a payphone on a stand. The handset lifts on an arc with its coiled cord; the keys press in one by one; when the
+// Machine calls, the bells shake it and its lamp blinks. A long press on it holds the rewind.
 function buildPhone(ctx: Ctx, o: Things): Thing {
   const { mats } = ctx
   const root = new Group()
@@ -295,6 +311,8 @@ function buildPhone(ctx: Ctx, o: Things): Thing {
 
   let ringAt = 0
   let overPart: string | null = null
+  let longT: ReturnType<typeof setTimeout> | undefined
+  let rewound = false
   function setUp(v: boolean) {
     isUp = v
     dialed = ''
@@ -372,12 +390,25 @@ function buildPhone(ctx: Ctx, o: Things): Thing {
         : Math.min(260 - (now % 260), 3000 - t)
     },
     down(h) {
+      rewound = false
       const k = keys[KEYS.indexOf(h.part.slice(4))]
-      if (h.part.startsWith('key.') && k)
+      if (h.part.startsWith('key.') && k) {
         aim(k.s, 1)
+      }
+      else {
+        longT = setTimeout(() => {
+          rewound = true
+          o.hold(true)
+        }, LONG_PRESS_MS)
+      }
       return false
     },
     click(h: Hit) {
+      // the press that ran the rewind is not also a click
+      if (rewound) {
+        rewound = false
+        return
+      }
       if (h.part.startsWith('key.')) {
         const k = keys[KEYS.indexOf(h.part.slice(4))]
         aim(k.s, 0)
@@ -393,18 +424,21 @@ function buildPhone(ctx: Ctx, o: Things): Thing {
     },
     up() {
       for (const k of keys) aim(k.s, 0)
+      clearTimeout(longT)
+      if (rewound)
+        o.hold(false)
     },
     activate: () => setUp(!isUp),
+    dispose: () => clearTimeout(longT),
     over: say,
   }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Daily as a receipt printer: a slip feeds out of the slot and curls back; FEED prints the next intercept, a drag on the
-// slip tears it off, and the Machine may print once by itself.
-export interface Printer extends Thing { print: (lines: string[], to: string) => void }
+// slip tears it off.
 
-function buildPrinter(ctx: Ctx, o: Things): Printer {
+function buildPrinter(ctx: Ctx, o: Things): Thing {
   const { mats } = ctx
   const root = new Group()
   const lift = new Group()
@@ -476,7 +510,7 @@ function buildPrinter(ctx: Ctx, o: Things): Printer {
   lift.add(part(slip, 'slip'))
   slip.userData.nobox = true
 
-  interface Row { head: string, body: string[], to: string }
+  interface Row { head: string, body: string[], text: string, to: string }
   let rows: Row[] = []
   let length = 0.6
   let goal = 0.6
@@ -538,9 +572,11 @@ function buildPrinter(ctx: Ctx, o: Things): Printer {
       return
     const p = d[at++ % d.length]
     const t = jst(p.datetime)
+    const text = dailyText(p)
     rows.push({
       head: `${t.slice(0, 10)} ${t.slice(11, 16)} · #${p.id}`,
-      body: wrap(dailyText(p)),
+      body: wrap(text),
+      text,
       to: `/daily/${p.id}`,
     })
     if (rows.length > 6)
@@ -603,16 +639,6 @@ function buildPrinter(ctx: Ctx, o: Things): Printer {
     id: 'printer',
     root,
     lift,
-    print(lines, to) {
-      rows.push({
-        head: lines[0],
-        body: lines.slice(1).flatMap(l => wrap(l)).slice(0, 3),
-        to,
-      })
-      if (rows.length > 6)
-        rows.shift()
-      fill()
-    },
     step(dt, now) {
       let moving = stepSpring(feedS, 0.05, dt)
       feedBtn.position.z = 9 - feedS.value * 0.5
@@ -670,9 +696,12 @@ function buildPrinter(ctx: Ctx, o: Things): Printer {
     },
     click(h) {
       if (h.part === 'slip') {
-        const r = rows[rows.length - 1]
-        if (r)
-          o.go(r.to)
+        if (rows.length) {
+          o.read({
+            kind: 'slip',
+            rows: rows.map(({ head, text, to }) => ({ head, text, to })),
+          })
+        }
       }
       else {
         aim(feedS, 0)
@@ -681,7 +710,7 @@ function buildPrinter(ctx: Ctx, o: Things): Printer {
     },
     over(p) {
       o.label('printer', p === 'slip'
-        ? 'DRAG TO TEAR · CLICK TO READ'
+        ? `DRAG TO TEAR · ${o.tap ? 'TAP' : 'CLICK'} TO READ`
         : 'FEED THE NEXT INTERCEPT')
     },
     cursor: p => (p === 'slip'
@@ -692,7 +721,8 @@ function buildPrinter(ctx: Ctx, o: Things): Printer {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The prints: a little pile of photos. The top one picks up and turns over to its back; another one comes to the top.
+// The prints: a little pile of photos. The top one is picked up and held toward you, and the page's window shows it at
+// full size; closing that puts it back under the pile, and another one comes to the top.
 function buildPrints(ctx: Ctx, o: Things): Thing {
   const { mats } = ctx
   const root = new Group()
@@ -701,7 +731,7 @@ function buildPrints(ctx: Ctx, o: Things): Thing {
   const list = o.photos.slice(0, 4)
   const PW = 8.8
   const PH = 10.7
-  interface Print { g: Group, flip: Group, s: ReturnType<typeof spring>, f: ReturnType<typeof spring>, y: ReturnType<typeof spring>, i: number, off: [number, number, number] }
+  interface Print { g: Group, s: ReturnType<typeof spring>, y: ReturnType<typeof spring>, i: number, off: [number, number, number] }
   const prints: Print[] = list.map((ph, i) => {
     const front = liveTex(352, 428)
     const draw = (im?: HTMLImageElement) => {
@@ -732,45 +762,17 @@ function buildPrints(ctx: Ctx, o: Things): Thing {
     im.decoding = 'async'
     im.onload = () => draw(im)
     im.src = ph.url
-    const back = canvasTex(352, 428, (c, w, h) => {
-      c.fillStyle = '#ece6d6'
-      c.fillRect(0, 0, w, h)
-      c.strokeStyle = 'rgba(90,80,60,0.12)'
-      for (let y = 120; y < h; y += 44) {
-        c.beginPath()
-        c.moveTo(24, y)
-        c.lineTo(w - 24, y)
-        c.stroke()
-      }
-      c.fillStyle = '#2b3350'
-      c.font = `600 34px ${HAND}`
-      c.fillText(ph.name, 30, 106)
-      c.font = `500 26px ${HAND}`
-      const cap = ph.text || `print ${i + 1} of ${o.photos.length}`
-      c.fillText(cap.slice(0, 22), 30, 154)
-      c.fillText('the rest on /photos →', 30, 198)
-      c.fillStyle = 'rgba(80,70,50,0.35)'
-      c.font = `500 14px ${MONO}`
-      c.fillText('PSEUDOYU · PRINT', 30, h - 30)
-    })
     const fm = mats.printed(front.t, 0.7)
-    const bm = mats.printed(back, 0.9)
-    ctx.own(front.t, back, fm, bm)
+    ctx.own(front.t, fm)
     const g = new Group()
-    const flip = new Group()
-    flip.add(mesh(rbox(PW, 0.08, PH, 0.04, 1), mats.paper))
+    g.add(mesh(rbox(PW, 0.08, PH, 0.04, 1), mats.paper))
     const f = mesh(new PlaneGeometry(PW, PH).rotateX(-Math.PI / 2), fm, '', false)
     f.position.y = 0.085
-    const b = mesh(new PlaneGeometry(PW, PH).rotateX(Math.PI / 2).rotateY(Math.PI), bm, '', false)
-    b.position.y = -0.005
-    flip.add(f, b)
-    g.add(flip)
+    g.add(f)
     lift.add(part(g, `print.${i}`))
     return {
       g,
-      flip,
       s: spring(0),
-      f: spring(0),
       y: spring(0),
       i,
       off: [(hash(i, 41) - 0.5) * 3.2, 0, (hash(i, 42) - 0.5) * 2.6] as [number, number, number],
@@ -784,31 +786,39 @@ function buildPrints(ctx: Ctx, o: Things): Thing {
   }
   restack(true)
   const topI = () => order[order.length - 1]
+  // what the pointer is on says what a click does there; it changes when the pile does
+  let overP: string | null = null
+  function say(p: string | null) {
+    overP = p
+    const i = p
+      ? +p.slice(6)
+      : topI()
+    o.label('prints', upI === i
+      ? 'PUT IT BACK'
+      : i === topI()
+        ? 'PICK IT UP'
+        : 'TO THE TOP')
+  }
   function pick(i: number) {
-    const p = prints[i]
-    if (upI === i) {
-      if (p.f.target < 0.5) {
-        aim(p.f, 1, ctx.reduce)
-      }
-      else {
-        // put back at the bottom of the pile
-        aim(p.f, 0, ctx.reduce)
-        aim(p.s, 0, ctx.reduce)
-        upI = -1
-        order = [
-          i,
-          ...order.filter(x => x !== i),
-        ]
-        restack()
-      }
-    }
-    else if (upI >= 0) {
-      pick(upI)
-      pick(upI)
+    if (upI >= 0) {
+      // put back at the bottom of the pile
+      aim(prints[upI].s, 0, ctx.reduce)
+      order = [
+        upI,
+        ...order.filter(x => x !== upI),
+      ]
+      upI = -1
+      restack()
     }
     else if (i === topI()) {
       upI = i
-      aim(p.s, 1, ctx.reduce)
+      aim(prints[i].s, 1, ctx.reduce)
+      o.read({
+        kind: 'print',
+        photo: list[i],
+        n: i + 1,
+        of: o.photos.length,
+      })
     }
     else {
       order = [
@@ -817,6 +827,7 @@ function buildPrints(ctx: Ctx, o: Things): Thing {
       ]
       restack()
     }
+    say(overP)
     ctx.invalidate()
   }
   return {
@@ -827,15 +838,13 @@ function buildPrints(ctx: Ctx, o: Things): Thing {
       let moving = false
       for (const p of prints) {
         moving = stepSpring(p.s, 0.14, dt) || moving
-        moving = stepSpring(p.f, 0.12, dt) || moving
         moving = stepSpring(p.y, 0.08, dt) || moving
         const u = p.s.value
         const k = order.indexOf(p.i)
         const r = (hash(p.i, 43) - 0.5) * 0.5
-        p.g.position.set(p.off[0] * (1 - u), p.y.value + u * 15 + Math.sin(Math.PI * u) * 3, p.off[2] * (1 - u) + u * 7)
-        // picked up, it is held facing you
+        // picked up, it is held low and toward you, facing you, clear of the printer behind
+        p.g.position.set(p.off[0] * (1 - u), p.y.value + u * 8 + Math.sin(Math.PI * u) * 2, p.off[2] * (1 - u) + u * 9)
         p.g.rotation.set(u * 1.0, r * (1 - u), 0)
-        p.flip.rotation.z = Math.PI * p.f.value
         p.g.renderOrder = k
       }
       return moving
@@ -843,26 +852,40 @@ function buildPrints(ctx: Ctx, o: Things): Thing {
     click(h) {
       pick(+h.part.slice(6) || 0)
     },
-    over(p) {
-      const i = p
-        ? +p.slice(6)
-        : topI()
-      o.label('prints', upI === i
-        ? (prints[i].f.target > 0.5
-            ? 'PUT IT BACK'
-            : 'TURN IT OVER')
-        : i === topI()
-          ? 'PICK IT UP'
-          : 'TO THE TOP')
-    },
+    over: say,
     activate: () => pick(upI >= 0
       ? upI
       : topI()),
+    shut() {
+      if (upI >= 0)
+        pick(upI)
+    },
+    // the pile, a print at a time: → puts the held one back under it and picks up the next; ← takes the one at the
+    // bottom (the one just put back) up again, and the held one goes down where it was
+    turn(d) {
+      if (upI < 0)
+        return
+      if (d > 0) {
+        pick(upI)
+        return pick(topI())
+      }
+      aim(prints[upI].s, 0, ctx.reduce)
+      upI = -1
+      const b = order[0]
+      order = [
+        ...order.slice(1),
+        b,
+      ]
+      restack()
+      pick(b)
+    },
   }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The tapes: the latest posts as a stack of cassettes. The one under the pointer slides out; a click opens it.
+// The tapes: the latest posts as a stack of cassettes. A hand on the stack fans them up toward you, faces to you, each
+// one far enough above the next to point at (44px at least); the one under it comes forward, and a click shows its
+// label in the page's window, with the way in.
 function buildTapes(ctx: Ctx, o: Things): Thing {
   const { mats } = ctx
   const root = new Group()
@@ -937,25 +960,69 @@ function buildTapes(ctx: Ctx, o: Things): Thing {
       g,
       r,
       s: spring(0),
+      x: g.position.x,
       y: g.position.y,
       z: g.position.z,
       ry: g.rotation.y,
+      fan: new Vector3(),
     }
   })
   let over = -1
+  const fan = spring(0)
+  const STEP = 48
+  // and as big as it takes for each face to reach the next, so there is no gap to fall through
+  let big = 1
+  const top = new Vector3()
+  const toYou = new Vector3()
+  const up = new Vector3()
+  const at = new Vector3()
+  const face = new Quaternion()
+  const inv = new Quaternion()
+  const stand = new Quaternion()
+  const e = new Euler()
+  const TURN = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
   return {
     id: 'tapes',
     root,
     lift,
     step(dt) {
-      let moving = false
-      // the one picked comes most of the way out toward you, squared up, its front lifted off the one below
+      let moving = stepSpring(fan, 0.1, dt)
+      const f = fan.value
+      if (f > 0) {
+        // fanned: a column over the stack, brought toward the camera, each tape a step up and a little further back
+        const cam = ctx.camera
+        top.set(0, posts.length * TH, 0)
+        lift.localToWorld(top)
+        toYou.copy(cam.position).sub(top).normalize()
+        up.set(0, 1, 0).applyQuaternion(cam.quaternion)
+        top.addScaledVector(toYou, 9)
+        const s = Math.max(STEP / ctx.pxPerCm(top), TH * 1.4)
+        big = Math.max(1, s / (TD * 0.8))
+        lift.getWorldQuaternion(inv).invert()
+        face.copy(inv).multiply(cam.quaternion).multiply(TURN)
+        // the newest at the front, lowest
+        tapes.forEach((t, i) => {
+          t.fan.copy(top).addScaledVector(up, (i - (tapes.length - 1) / 2 + 1) * s).addScaledVector(toYou, -i * (TH * big + 0.3))
+          lift.worldToLocal(t.fan)
+        })
+        toYou.transformDirection(lift.matrixWorld.clone().invert())
+      }
+      // the one picked comes most of the way out toward you, squared up, its front lifted off the one below; in the fan,
+      // a little toward you
       for (const t of tapes) {
         moving = stepSpring(t.s, 0.08, dt) || moving
         const k = t.s.value
-        t.g.position.z = t.z + k * 5.6
-        t.g.position.y = t.y + k * 0.35
-        t.g.rotation.set(-k * 0.07, t.ry * (1 - k), 0)
+        t.g.position.set(t.x, t.y + k * 0.35, t.z + k * 5.6 * (1 - f))
+        t.g.scale.setScalar(1 + (big - 1) * f)
+        e.set(-k * 0.07, t.ry * (1 - k), 0)
+        if (f > 0) {
+          at.copy(t.fan).addScaledVector(toYou, k * 1.2)
+          t.g.position.lerp(at, f)
+          t.g.quaternion.slerpQuaternions(stand.setFromEuler(e), face, f)
+        }
+        else {
+          t.g.rotation.copy(e)
+        }
       }
       return moving
     },
@@ -963,6 +1030,9 @@ function buildTapes(ctx: Ctx, o: Things): Thing {
       const i = p
         ? +p.slice(5)
         : -1
+      aim(fan, p
+        ? 1
+        : 0, ctx.reduce)
       if (i === over)
         return
       over = i
@@ -977,11 +1047,11 @@ function buildTapes(ctx: Ctx, o: Things): Thing {
     click(h) {
       const t = tapes[+h.part.slice(5)] ?? tapes[0]
       if (t)
-        o.go(t.r.path)
+        o.read({ kind: 'tape', record: t.r })
     },
     activate() {
       if (tapes[0])
-        o.go(tapes[0].r.path)
+        o.read({ kind: 'tape', record: tapes[0].r })
     },
   }
 }
@@ -1054,8 +1124,8 @@ function buildPlan(ctx: Ctx, o: Things): Thing {
     c.font = `500 15px ${MONO}`
     const name = housePlan.rooms.find(r => r.id === lit)?.name
     c.fillText(name
-      ? `${name} · CLICK TO OPEN`
-      : 'CLICK A ROOM', 22, h - 26)
+      ? `${name} · ${o.tap ? 'TAP' : 'CLICK'} TO OPEN`
+      : `${o.tap ? 'TAP' : 'CLICK'} A ROOM`, 22, h - 26)
     c.textAlign = 'right'
     c.fillText('/HOUSE', w - 22, h - 26)
     c.textAlign = 'left'
@@ -1131,7 +1201,7 @@ function buildPlan(ctx: Ctx, o: Things): Thing {
       }
       o.label('plan', r
         ? `${r.name} · OPEN IN /HOUSE`
-        : 'CLICK A ROOM')
+        : `${o.tap ? 'TAP' : 'CLICK'} A ROOM`)
     },
     click(h) {
       const r = roomAt(h.point)
@@ -1149,13 +1219,13 @@ function buildPlan(ctx: Ctx, o: Things): Thing {
 // Props: the desk lamp (the room's light at night) and a pen. They carry nothing but light and life.
 function buildLamp(ctx: Ctx): Prop {
   const { mats } = ctx
-  // dark green-grey enamel, so the CRT's light still finds its edges at night
+  // dark green-grey enamel, so the moonlight still finds its edges at night
   const enamel = mats.tint('#3b3f38', 0.38)
   const inside = mats.tint('#efe6d2', 0.8)
   ctx.own(enamel, inside)
   const root = new Group()
-  const arm1 = 32
-  const arm2 = 27
+  const arm1 = 26
+  const arm2 = 23
   const a1 = 0.32
   const a2 = -1.05
   root.add(mesh(join([
@@ -1243,42 +1313,104 @@ function buildPen(ctx: Ctx): Prop {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The mini: a small aluminium box with a row of lights on its front, one for each agent running on it, off when none
+// is. The lights only show which are on; their slow breath is the page's (glows: CSS over the canvas, no frames)
+const LEDS = 8
+export function agentsLine(a: Things['agents']['value']) {
+  if (!a?.n)
+    return 'ALL ASSETS IDLE'
+  const kinds = Object.entries(a.kinds).filter(([, n]) => n > 0).map(([k, n]) => `${k.toUpperCase()} ${n}`)
+  return [`${a.n} ${a.n === 1
+    ? 'AGENT'
+    : 'AGENTS'} RUNNING`, ...kinds].join(' · ')
+}
+function buildMini(ctx: Ctx, o: Things): Thing {
+  const { mats } = ctx
+  const root = new Group()
+  const lift = new Group()
+  root.add(lift)
+  // bead-blasted: a light matte grey, which reads as aluminium where there is no sky in it to mirror
+  const alu = mats.metal.clone()
+  alu.color.set('#d2d3cf')
+  alu.metalness = 0.15
+  alu.roughness = 0.42
+  const off = mats.ink
+  const on = mats.ledGreen.clone()
+  on.emissiveIntensity = 2
+  const W = 12.7
+  const H = 3.6
+  const FOOT_H = 0.3
+  lift.add(mesh(new CylinderGeometry(5.2, 5.2, FOOT_H, 40).translate(0, FOOT_H / 2, 0), mats.ink, '', false))
+  lift.add(mesh(rbox(W, H, W, 0.9, 3).translate(0, FOOT_H, 0), alu))
+  // its front: the name, small, and the row of lights to the right of it
+  const tex = canvasTex(512, 64, (c, w, h) => {
+    c.clearRect(0, 0, w, h)
+    c.fillStyle = 'rgba(46,46,43,0.85)'
+    c.font = `600 40px ${MONO}`
+    c.textBaseline = 'middle'
+    c.fillText('MINI · ASSETS', 4, h / 2 + 2)
+  })
+  const label = mats.printed(tex, 0.6)
+  label.transparent = true
+  ctx.own(alu, on, tex, label)
+  const plate = mesh(new PlaneGeometry(5.6, 0.7), label, '', false)
+  plate.position.set(-2.6, FOOT_H + H / 2, W / 2 + 0.02)
+  lift.add(plate)
+  const leds: Mesh[] = []
+  for (let i = 0; i < LEDS; i++) {
+    const m = mesh(rbox(0.42, 0.42, 0.12, 0.1, 1), off, '', false)
+    m.position.set(1.4 + i * 0.62, FOOT_H + H / 2 - 0.21, W / 2 - 0.04)
+    lift.add(m)
+    leds.push(m)
+  }
+  let lit = -1
+  const at = new Vector3()
+  return {
+    id: 'mini',
+    root,
+    lift,
+    step() {
+      const n = Math.min(LEDS, o.agents.value?.n ?? 0)
+      if (n !== lit) {
+        lit = n
+        leds.forEach((m, i) => (m.material = i < n
+          ? on
+          : off))
+        o.label('mini', agentsLine(o.agents.value))
+      }
+      return false
+    },
+    glows: () => leds.slice(0, Math.max(0, lit)).map(m => m.getWorldPosition(at).clone()),
+    over: () => o.label('mini', agentsLine(o.agents.value)),
+    click: () => o.assets(),
+    activate: () => o.assets(),
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 export function buildThings(ctx: Ctx, o: Things) {
   const phone = buildPhone(ctx, o)
   const printer = buildPrinter(ctx, o)
   const prints = buildPrints(ctx, o)
   const tapes = buildTapes(ctx, o)
   const plan = buildPlan(ctx, o)
-  const list: Thing[] = [phone, printer, prints, tapes, plan]
+  const list: Thing[] = [
+    phone,
+    printer,
+    prints,
+    tapes,
+    plan,
+    buildMini(ctx, o),
+  ]
   const props = [
     buildLamp(ctx),
     buildPen(ctx),
   ]
-  const box = new Box3()
-  const one = new Box3()
   return {
     list,
     props,
-    printer,
-    plan,
-    setNight(_n: number) {},
     step: (_dt: number, _now: number) => false,
     pace: (_now: number) => Infinity,
-    /** where a thing is, without its cords and lights */
-    boxOf(t: Thing) {
-      box.makeEmpty()
-      t.lift.updateWorldMatrix(true, true)
-      t.lift.traverseVisible((x) => {
-        const m = x as Mesh
-        if (!m.isMesh || m.userData.nobox)
-          return
-        if (!m.geometry.boundingBox)
-          m.geometry.computeBoundingBox()
-        one.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld)
-        box.union(one)
-      })
-      return box
-    },
     dispose() {},
   }
 }

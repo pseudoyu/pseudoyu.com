@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router/auto'
-import { englishOnly } from '../logics'
 import { machineRecords } from '../logics/machine'
 
 const route = useRoute()
@@ -27,14 +26,7 @@ const tabs = [
     to: '/talks',
     n: undefined,
     cmd: 'ls talks/',
-    note: 'said out loud',
-  },
-  {
-    name: 'Podcasts',
-    to: '/podcasts',
-    n: undefined,
-    cmd: 'ls podcasts/',
-    note: 'talked through',
+    note: 'said out loud: talks and podcast episodes',
   },
 ]
 const cur = computed(() => tabs.find(t => route.path === t.to) || tabs[0])
@@ -50,9 +42,6 @@ const since = computed(() => {
 const lines = computed(() => cur.value.n
   ? [`${cur.value.n} records since ${since.value}`, 'a dot marks the ones you finished']
   : [])
-function toggleEnglish() {
-  englishOnly.value = !englishOnly.value
-}
 </script>
 
 <template>
@@ -70,9 +59,6 @@ function toggleEnglish() {
           {{ t.name }}<i v-if="t.n">{{ t.n }}</i>
         </RouterLink>
       </nav>
-      <button class="chk" role="checkbox" :aria-checked="englishOnly" @click="toggleEnglish">
-        <i />English only
-      </button>
     </div>
   </PageHead>
 </template>

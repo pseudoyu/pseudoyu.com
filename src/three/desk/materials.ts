@@ -7,19 +7,15 @@ import { canvasTex, grain, hash } from './kit'
 
 /** Theme tokens (sRGB, as written in tokens.css); three turns them linear */
 export const TOKEN = {
-  bg: '#d4ccb8',
   fill: '#c9c1ac',
   fillStrong: '#bdb49d',
-  edgeLo: '#8c8471',
   edgeK: '#3b362d',
   term: '#0c1a3d',
   termText: '#ece4cf',
   termDim: '#8d93a8',
-  termEdge: '#2a3f73',
   sel: '#f2e02a',
   ok: '#5ec98b',
   paper: '#f3ecd9',
-  title: '#0e0e0d',
 } as const
 
 /** Moulded plastic: a fine speck, a few soft blots from the mould, and edges worn a little lighter where hands go */
@@ -141,7 +137,6 @@ export function createMaterials() {
   const m = {
     plastic: std('#ddd5c1', plastic, 0.56),
     plasticDeep: std(TOKEN.fillStrong, plastic, 0.6),
-    plasticDark: std('#8c8471', plastic, 0.55),
     rubber: std('#1f1d1a', rubber, 0.9),
     ink: std('#26241f', rubber, 0.45),
     smoke: std('#2c2a27', white, 0.3),
@@ -149,10 +144,6 @@ export function createMaterials() {
     paper: std(TOKEN.paper, paper, 0.95),
     desk: std('#5a4532', woodMap(), 0.58),
     wall: std('#8a8273', wallMap(), 1),
-    navy: std(TOKEN.term, white, 0.25, 0, {
-      emissive: new Color(TOKEN.term),
-      emissiveIntensity: 0.25,
-    }),
     tape: std('#e9dcb4', paper, 0.9, 0, { transparent: true, opacity: 0.9 }),
     lamp: std('#cfc8b8', white, 0.35, 0, {
       emissive: new Color('#ffd9a0'),
@@ -164,10 +155,6 @@ export function createMaterials() {
     }),
     ledYellow: std('#3a3412', white, 0.3, 0, {
       emissive: new Color(TOKEN.sel),
-      emissiveIntensity: 0,
-    }),
-    ledRed: std('#3a1512', white, 0.3, 0, {
-      emissive: new Color('#ff5a3c'),
       emissiveIntensity: 0,
     }),
   }

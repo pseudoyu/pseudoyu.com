@@ -2,7 +2,8 @@
 import type { DailyPost } from '../../api/daily/_shared'
 import { useHead } from '@unhead/vue'
 import { isDark } from '~/logics'
-import { CHANNEL, dailyDateParts } from '../../api/daily/_shared'
+import { jst } from '~/logics/jst'
+import { CHANNEL } from '../../api/daily/_shared'
 
 const route = useRoute('/daily/[id]')
 
@@ -17,11 +18,11 @@ const { data, error, statusCode, isFetching, execute } = useFetch(() => `/api/da
 onMounted(execute)
 
 const missing = computed(() => statusCode.value === 400 || statusCode.value === 404)
-// The day column only shows the day, so the month and year go above the post
-const month = computed(() => {
-  const date = data.value && dailyDateParts(data.value.datetime)
-  return date
-    ? `${date.month} ${date.year}`
+// The day column only shows the day, so the whole time it was sent goes above the post, in Tokyo
+const sent = computed(() => {
+  const t = data.value && jst(data.value.datetime)
+  return t
+    ? `${t.slice(0, 10)} ${t.slice(11, 16)} JST`
     : ''
 })
 
@@ -53,7 +54,7 @@ useHead({
     <div v-if="missing" class="tbl">
       <div class="tr state">
         <span class="sec">This post isn't on the channel.</span>
-        <RouterLink class="btn sm" to="/daily">
+        <RouterLink class="btn" to="/daily">
           Back to daily
         </RouterLink>
       </div>
@@ -61,7 +62,7 @@ useHead({
     <div v-else-if="error" class="tbl">
       <div class="tr state">
         <span class="sec">Couldn't load this post from Telegram.</span>
-        <button class="btn sm" @click="execute()">
+        <button class="btn" @click="execute()">
           Try again
         </button>
       </div>
@@ -74,7 +75,7 @@ useHead({
     <template v-else>
       <div class="tbl">
         <div class="tr band">
-          <span>{{ month }}</span>
+          <span>{{ sent }}</span>
         </div>
         <DailyEntry :post="data" />
       </div>

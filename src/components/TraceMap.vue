@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { corners } from '~/logics/machine'
+import { asakusaDay } from '~/logics/eggs'
+import { corners, jstDay, reducedMotion } from '~/logics/machine'
 
 // Where pseudoyu has lived, city level only: the stops on one dotted line in the order lived, a small landmark over
 // each, a pointer travelling it, the last stop (now) in the theme's corner marks. After Yu's portfolio
@@ -8,30 +9,32 @@ const W = 400
 const H = 96
 const STOPS = [
   {
-    code: 'HKG',
+    code: 'SUQ',
     x: 28,
     y: 64,
+    // Xiangwang Guli's paifang: three bays, the middle one raised
+    mark: '<path d="M-2.2 -6 V-13 M2.2 -6 V-13 M-5.5 -6 V-10.5 M5.5 -6 V-10.5 M-4.2 -13 H4.2 M-4.8 -15 Q0 -14.2 4.8 -15 L5.6 -16 M-4.8 -15 L-5.6 -16 M-7 -10.5 H-2.2 M2.2 -10.5 H7"/>',
+  },
+  {
+    code: 'HGH',
+    x: 114,
+    y: 42,
+    over: true,
+    // a Three Pools stone pagoda: round belly with its holes, a gourd on top
+    mark: '<path d="M-1 -6 V-8 M1 -6 V-8 M-2.5 -8 H2.5 M-3.4 -13.2 Q0 -14.6 3.4 -13.2 M0 -17.4 V-18.4"/><circle cx="0" cy="-10.5" r="2.4"/><circle cx="0" cy="-15.6" r="0.9"/><circle cx="-1" cy="-10.5" r="0.35"/><circle cx="1" cy="-10.5" r="0.35"/>',
+  },
+  {
+    code: 'HKG',
+    x: 200,
+    y: 60,
     mark: '<path d="M-3 -6 V-13 M3 -6 V-13 M-3 -13 L0 -16.5 L3 -13 M-4.5 -6 H4.5"/><circle cx="0" cy="-10.5" r="1.1"/>',
   },
   {
     code: 'BJS',
-    x: 114,
-    y: 42,
-    over: true,
-    mark: '<path d="M-5.5 -6 Q0 -9 5.5 -6 M-4 -9.5 Q0 -12 4 -9.5 M-2.2 -12.5 Q0 -14.2 2.2 -12.5 M0 -14.2 V-16.5"/>',
-  },
-  {
-    code: 'SFO',
-    x: 200,
-    y: 60,
-    mark: '<path d="M-2.2 -6 V-16 M2.2 -6 V-16 M-2.2 -9 H2.2 M-2.2 -12.5 H2.2 M-7 -6 Q-4.5 -9.5 -2.2 -13 M7 -6 Q4.5 -9.5 2.2 -13"/>',
-  },
-  {
-    code: 'SIN',
     x: 286,
     y: 38,
     over: true,
-    mark: '<path d="M-4.5 -6 V-12.5 M0 -6 V-12.5 M4.5 -6 V-12.5 M-6.5 -12.5 H6.5 M-7 -14 H7"/>',
+    mark: '<path d="M-5.5 -6 Q0 -9 5.5 -6 M-4 -9.5 Q0 -12 4 -9.5 M-2.2 -12.5 Q0 -14.2 2.2 -12.5 M0 -14.2 V-16.5"/>',
   },
   {
     code: 'TYO',
@@ -43,16 +46,40 @@ const STOPS = [
 const ROUTE = 'M28 64 Q71 32 114 42 Q157 72 200 60 Q243 22 286 38 Q329 70 372 54'
 const now = STOPS[STOPS.length - 1]
 const lock = corners(now.x - 11, now.y - 23, 22, 30, 5)
+
+// the pointer travels only under a mouse (with the route's march, machine.css); at rest it holds where it is
+const svg = ref<SVGSVGElement>()
+// B4: on Sanja Matsuri's three days, paper lanterns hang by the TYO landmark (the day is the browser's, not the build's)
+const sanja = ref(false)
+onMounted(() => {
+  svg.value?.pauseAnimations()
+  sanja.value = asakusaDay(jstDay()) === 'sanja'
+})
+function ride(e: PointerEvent, on: boolean) {
+  if (e.pointerType !== 'mouse' || reducedMotion())
+    return
+  if (on)
+    svg.value?.unpauseAnimations()
+  else
+    svg.value?.pauseAnimations()
+}
 </script>
 
 <template>
-  <figure class="trace" aria-hidden="true">
+  <figure class="trace" aria-hidden="true" @pointerenter="ride($event, true)" @pointerleave="ride($event, false)">
     <figcaption><span>TRACE · {{ STOPS.length }} FIX</span><span>NOW · TYO · ASAKUSA, TOKYO</span></figcaption>
     <div class="plot">
-      <svg :viewBox="`0 0 ${W} ${H}`" focusable="false">
+      <svg ref="svg" :viewBox="`0 0 ${W} ${H}`" focusable="false">
         <path id="trace-route" class="route" :d="ROUTE" />
         <g v-for="s in STOPS" :key="s.code" class="stop" :class="{ now: s === now }" :transform="`translate(${s.x} ${s.y})`">
           <g class="mk" v-html="s.mark" />
+          <g v-if="s === now && sanja" class="lantern">
+            <!-- strung left of the lock, clear of the landmark and the route -->
+            <path d="M-37 -21 Q-25.5 -14 -14 -21" />
+            <rect x="-33.5" y="-19" width="4.5" height="6" rx="1.8" />
+            <rect x="-27.75" y="-17.5" width="4.5" height="6" rx="1.8" />
+            <rect x="-22" y="-19" width="4.5" height="6" rx="1.8" />
+          </g>
           <rect class="node" x="-2.5" y="-2.5" width="5" height="5" />
         </g>
         <path class="lock-o" :d="lock" />
@@ -117,6 +144,12 @@ svg :deep(*) {
 }
 .stop.now .mk {
   stroke: var(--color-text);
+}
+.lantern {
+  stroke: var(--color-text);
+}
+.lantern rect {
+  fill: var(--color-bg);
 }
 .stop.now .node,
 .ptr {

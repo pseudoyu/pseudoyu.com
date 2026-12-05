@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { englishOnly } from '~/logics'
-import { channels, railOn, reducedMotion } from '~/logics/machine'
+import { channels, railCur as cur, railItems as found, railSide, reducedMotion } from '~/logics/machine'
 
-// The channel rail (the portfolio's): on a wide screen, a numbered list of the page's sections on the desk left of
-// the window, the one across the middle of the screen marked. Its sections are the heads marked data-ch and an
-// article's h2 (its h3 too when there are fewer than three); a page can hand it its own list instead (channels)
-interface Ch { id: string, label: string, no: string }
+// The channel rail (the portfolio's): a numbered list of the page's sections, the one across the middle of the screen
+// marked. Its sections are the heads marked data-ch and an article's h2 (its h3 too when there are fewer than three);
+// a page can hand it its own list instead (channels). Where it sits goes by the page and the width, one place at a
+// time: 1440 and up on the desk left of the window (App's, the one that looks for the sections); on a record, 1100 up
+// beside the text, so the reading column has its outline next to it instead of empty window, and narrower as a
+// folded Contents under its head (WrapperPost's)
+const props = withDefaults(defineProps<{ place?: 'desk' | 'side' | 'fold' }>(), { place: 'desk' })
 
 const route = useRoute()
 const wide = useMediaQuery('(min-width: 1440px)')
-const found = shallowRef<Ch[]>([])
-const cur = ref('')
+const mid = useMediaQuery('(min-width: 1100px)')
+const fold = ref<HTMLDetailsElement>()
 
 function label(el: HTMLElement) {
   return el.dataset.ch || (el.textContent || '').replace(/^#\s*|\s*#$/g, '').trim()
@@ -46,6 +48,7 @@ function update() {
   cur.value = c
 }
 function go(id: string) {
+  fold.value?.removeAttribute('open')
   document.getElementById(id)?.scrollIntoView({
     behavior: reducedMotion()
       ? 'auto'
@@ -54,30 +57,46 @@ function go(id: string) {
   history.replaceState(history.state, '', `#${id}`)
 }
 
-const { y } = useWindowScroll()
-watch(y, update)
 let timers: ReturnType<typeof setTimeout>[] = []
-watch([
-  () => route.path,
-  englishOnly,
-], () => {
-  timers.forEach(clearTimeout)
-  found.value = []
-  // markdown renders at once; lists that wait on data a little later
-  timers = [0, 400, 1500].map(ms => setTimeout(scan, ms))
-}, { immediate: true })
+if (props.place === 'desk') {
+  const { y } = useWindowScroll()
+  watch(y, update)
+  watch(() => route.path, () => {
+    timers.forEach(clearTimeout)
+    found.value = []
+    // markdown renders at once; lists that wait on data a little later
+    timers = [0, 400, 1500].map(ms => setTimeout(scan, ms))
+  }, { immediate: true })
+}
 onUnmounted(() => timers.forEach(clearTimeout))
+if (props.place === 'side') {
+  railSide.value++
+  onUnmounted(() => railSide.value--)
+}
 
-const shown = computed(() => wide.value && (channels.value
+const shown = computed(() => (props.place === 'desk'
+  ? wide.value && railSide.value === 0
+  : props.place === 'side'
+    ? mid.value
+    : !mid.value) && (channels.value
   ? channels.value.length >= 3
   : found.value.length >= 3))
-watchEffect(() => railOn.value = shown.value)
 const pad = (i: number) => String(i + 1).padStart(2, '0')
 </script>
 
 <template>
-  <nav v-if="shown" class="rail" aria-label="On this page" print:hidden>
-    <p>Channels</p>
+  <details v-if="shown && place === 'fold'" ref="fold" class="rail-fold" print:hidden>
+    <summary class="btn">
+      Contents <span>{{ found.length }}</span>
+    </summary>
+    <ol>
+      <li v-for="c in found" :key="c.id" :class="{ sub: !c.no }">
+        <a :href="`#${c.id}`" :aria-current="c.id === cur ? 'location' : undefined" @click.prevent="go(c.id)"><b>{{ c.no || '–' }}</b>{{ c.label }}</a>
+      </li>
+    </ol>
+  </details>
+  <nav v-else-if="shown" class="rail" :class="place" aria-label="On this page" print:hidden>
+    <p>{{ place === 'side' ? 'Contents' : 'Channels' }}</p>
     <template v-if="channels">
       <RouterLink v-for="(c, i) in channels" :key="c.to" :to="c.to" :aria-current="c.on ? 'location' : undefined" :title="c.label">
         <b>{{ pad(i) }}</b><span>{{ c.label }}</span>

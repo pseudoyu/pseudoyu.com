@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { talks } from '../../data/talks'
-import { englishOnly } from '../logics'
 
 function getSlug(title: string) {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+/g, '-')
@@ -16,23 +15,20 @@ function daysLeft(date: string) {
 }
 
 const LANG: Record<string, string> = { zh: '中文', ja: '日本語' }
-const shown = computed(() => talks
-  .filter(t => !englishOnly.value || !t.lang || t.lang === 'en')
-  .map(t => ({
-    ...t,
-    presentations: t.presentations.filter(p => !englishOnly.value || !p.lang || p.lang === 'en'),
-  })))
+// talks and podcast episodes in one table, a band per talk and a row each time it was given
+const shown = talks.filter(t => t.presentations.length)
+/** The head counts rows, as the table shows them */
+const rows = (podcast: boolean) => shown.filter(t => (t.kind === 'podcast') === podcast).reduce((n, t) => n + t.presentations.length, 0)
+const given = rows(false)
+const episodes = rows(true)
 </script>
 
 <template>
   <section class="sect">
-    <SectHead :no="1" title="Latest talks" glyph="talks" :status="`${shown.length} talks`" />
+    <SectHead :no="1" title="Talks and episodes" glyph="talks" :status="`${given} talks · ${episodes} ${episodes === 1 ? 'episode' : 'episodes'}`" />
     <div class="tbl talks">
       <div class="tr head">
-        <span>Date</span><span>Event</span><span>Place</span><span class="r">Files</span>
-      </div>
-      <div v-if="!shown.length" class="tr">
-        <span class="muted">No talks in English yet.</span>
+        <span>Date</span><span>Kind</span><span>Event</span><span>Place</span><span class="r">Files</span>
       </div>
       <template v-for="talk in shown" :key="talk.title">
         <div :id="getSlug(talk.title)" class="tr band" :lang="talk.lang" :data-ch="talk.title">
@@ -44,10 +40,12 @@ const shown = computed(() => talks
         </div>
         <div v-for="p in talk.presentations" :key="p.date + p.conference" class="tr" :lang="p.lang">
           <time class="mono">{{ p.date }}</time>
+          <span class="kind">{{ talk.kind === 'podcast' ? 'Podcast' : 'Talk' }}</span>
           <span class="t"><a class="a" :href="p.conferenceUrl" target="_blank" rel="noopener noreferrer">{{ p.conference }}</a></span>
           <span class="sec venue">{{ p.location }}</span>
           <span class="fl">
             <a v-if="p.recording" class="btn sm" :href="p.recording" target="_blank" rel="noopener noreferrer">Watch</a>
+            <a v-if="p.listen" class="btn sm" :href="p.listen" target="_blank" rel="noopener noreferrer">Listen</a>
             <a v-if="p.transcript" class="btn sm" :href="p.transcript" target="_blank" rel="noopener noreferrer">Transcript</a>
             <a v-if="p.spa" class="btn sm" :href="p.spa" target="_blank" rel="noopener noreferrer">Slides</a>
             <a v-if="p.pdf" class="btn sm" :href="p.pdf" target="_blank" rel="noopener noreferrer">PDF</a>
@@ -61,7 +59,7 @@ const shown = computed(() => talks
 
 <style scoped>
 .tr {
-  grid-template-columns: 92px minmax(0, 1fr) 140px 200px;
+  grid-template-columns: 92px 64px minmax(0, 1fr) 140px 200px;
   padding-top: 4px;
   padding-bottom: 4px;
 }
@@ -78,7 +76,8 @@ const shown = computed(() => talks
   grid-template-columns: minmax(0, 1fr);
   min-height: 26px;
 }
-.tr time {
+.tr time,
+.tr .kind {
   font: 400 12px/20px var(--font-mono);
   color: var(--color-text-muted);
 }
@@ -94,13 +93,18 @@ const shown = computed(() => talks
 }
 @media (max-width: 720px) {
   .tr:not(.head):not(.band):not(.desc) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 12px;
     padding-top: 8px;
     padding-bottom: 8px;
   }
   .tr.head {
     display: none;
+  }
+  .tr .t,
+  .tr .venue,
+  .fl {
+    grid-column: 1 / -1;
   }
   .fl {
     justify-content: flex-start;

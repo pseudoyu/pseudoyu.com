@@ -1,6 +1,18 @@
 <script setup lang="ts">
-import { analysis, machineRecords, recordNo } from '~/logics/machine'
+import { later } from '~/logics/later'
+import { analysis, machineRecords, recordNo, reducedMotion } from '~/logics/machine'
 import photos from '../../photos/data'
+
+// out of the first script: the CRT comes as soon as the page is up, the rest once the page is idle, each in a box its
+// size until then (the sizes are in the styles). The DOM objects only show where the desk cannot run
+const MachineCrt = later(() => import('./MachineCrt.vue'), { box: 'crt-box', when: 'now' })
+const AdminWatch = later(() => import('./AdminWatch.vue'), { box: 'watch-box' })
+const TraceMap = later(() => import('./TraceMap.vue'), { box: 'trace-box' })
+const ReceiptPrinter = later(() => import('./ReceiptPrinter.vue'), { box: 'box-printer' })
+const PhoneBooth = later(() => import('./PhoneBooth.vue'), { box: 'box-booth' })
+const HouseBlueprint = later(() => import('./HouseBlueprint.vue'), { box: 'box-bp' })
+const PhotoPrints = later(() => import('./PhotoPrints.vue'), { box: 'box-prints' })
+const TapeShelf = later(() => import('./TapeShelf.vue'), { box: 'box-tapes' })
 
 // The home page, laid out like the theme site's: a hero (the subject, one sentence, where he has lived) with the CRT,
 // then grooved sections. The first is a desk where the sections of the site are things to play with
@@ -8,14 +20,43 @@ const router = useRouter()
 const records = machineRecords(router.getRoutes())
 const blogs = records.filter(r => r.type.split('+').includes('blog'))
 
-// underlined words are facts with a source; a click shows the next one
+// what pseudoyu is doing, each with one word it corrects itself on (struck through a beat after it shows); a click
+// shows the next one
 const facts = [
-  ['shipping side projects', '/projects'],
-  ['maintaining RSSHub', 'github.com/DIYgod/RSSHub'],
-  ['founding Web3Insight', 'github.com/web3insight-ai'],
-  ['writing weekly reviews', '/posts'],
+  ['shipping', 'boring', 'projects'],
+  ['talking to', 'humans', 'agents'],
+  ['writing', 'short', 'long reviews'],
+  ['taking', 'sharp', 'photos'],
+  ['posting', 'weekly', 'daily'],
+  ['reviewing', 'few', 'RSSHub PRs'],
+  ['reading', 'docs', 'diffs'],
+  ['sleeping', '8h', '6h'],
 ] as const
 const at = ref(0)
+const struck = ref(false)
+let strikeAt: ReturnType<typeof setTimeout> | undefined
+function strike(delay: number) {
+  clearTimeout(strikeAt)
+  struck.value = reducedMotion()
+  if (!struck.value)
+    strikeAt = setTimeout(() => struck.value = true, delay)
+}
+function nextFact() {
+  at.value = (at.value + 1) % facts.length
+  strike(450)
+}
+onMounted(() => strike(900))
+onBeforeUnmount(() => clearTimeout(strikeAt))
+// it moves on by itself every few seconds, but only while the line is on screen, the tab is seen and nobody is
+// pointing at it; reduced motion keeps the first one
+const fact = ref<HTMLElement>()
+const seen = useElementVisibility(fact)
+const tab = useDocumentVisibility()
+const held = ref(false)
+useIntervalFn(() => {
+  if (seen.value && tab.value === 'visible' && !held.value && !reducedMotion())
+    nextFact()
+}, 5200)
 const stats = analysis(records)
 </script>
 
@@ -26,10 +67,17 @@ const stats = analysis(records)
         <div class="lbl">
           Subject · pseudoyu
         </div>
+        <!-- the place comes first and the rotating fact last, on a line of its own (CSS), so a longer or shorter fact
+             moves nothing. Its words and the full stop are new with each fact (keyed), so nothing on the page counts as
+             moved; the button stays, and keeps the focus -->
         <h1 class="nmv">
-          pseudoyu is
-          <button class="u" :data-lock="`source: ${facts[at][1]} · click for the next`" @click="at = (at + 1) % facts.length" v-text="facts[at][0]" />
-          in <span class="u" data-lock="source: /about">Asakusa, Tokyo</span>.
+          pseudoyu, in <span class="u" data-lock="source: /about">Asakusa, Tokyo</span>, is
+          <button
+            ref="fact" class="u" :data-lock="`activity ${at + 1}/${facts.length} · click for another`" :aria-label="`${facts[at][0]} ${facts[at][2]}`"
+            @click="nextFact" @pointerenter="held = true" @pointerleave="held = false" @focus="held = true" @blur="held = false"
+          >
+            <span :key="at" class="said">{{ facts[at][0] }} <s class="x" :class="{ on: struck }" aria-hidden="true">{{ facts[at][1] }}</s> {{ facts[at][2] }}</span><span :key="at">.</span>
+          </button>
         </h1>
         <p class="lead nmv">
           Writing here since {{ stats.first.slice(0, 4) }}: posts, notes, a Daily feed and photos.
@@ -117,6 +165,8 @@ const stats = analysis(records)
       </DeskScene>
     </section>
 
+    <AdminWatch />
+
     <section class="sect">
       <div>
         <div class="lbl">
@@ -147,10 +197,16 @@ const stats = analysis(records)
         <div class="bio">
           <slot />
         </div>
-        <div class="ph admin">
-          <img src="/avatar.webp" alt="pseudoyu" class="no-preview">
-          <span class="bx mv-only" style="inset: 12% 14% 8% 14%"><b>ADMIN</b></span>
-        </div>
+        <aside class="file">
+          <figure class="shot">
+            <div class="ph admin">
+              <img src="/avatar.webp" alt="pseudoyu" class="no-preview">
+              <span class="bx mv-only" style="inset: 10% 30% 6% 30%"><b>ADMIN</b></span>
+            </div>
+            <figcaption>PSEUDOYU · ASAKUSA, TOKYO</figcaption>
+          </figure>
+          <slot name="card" />
+        </aside>
       </div>
     </section>
   </div>
@@ -159,18 +215,75 @@ const stats = analysis(records)
 <style scoped>
 .hero h1 {
   color: var(--color-text);
+  /* the line changes every few seconds; its box holds the tallest so nothing under it moves */
+  min-height: 2lh;
+}
+/* the sentence's lines with its longest fact, measured every 2px over all eight (the type scales with the width, so
+   the steps are exact): no line short, none held empty */
+@media (width < 433px) {
+  .hero h1 {
+    min-height: 3lh;
+  }
+}
+@media (width < 391px) {
+  .hero h1 {
+    min-height: 4lh;
+  }
 }
 .hero h1 .u {
   padding: 0;
   font: inherit;
+  /* a fact on a line of its own sits at the left, as the words round it do */
+  text-align: inherit;
   color: inherit;
   background: none;
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-decoration-color: var(--edge-lo);
-  text-underline-offset: 6px;
+  text-underline-offset: 0.14em;
+  text-decoration-skip-ink: auto;
   cursor: pointer;
   transition: background-color 120ms;
+}
+/* the fact: a box of its own from the start of a line, only as wide as its words, so a short one never rides up beside
+   "is" and a long one never drops; the line goes under its words, not the full stop */
+.hero h1 button.u {
+  display: block;
+  width: fit-content;
+  text-decoration: none;
+}
+.hero h1 .said {
+  text-decoration: underline 2px var(--edge-lo);
+}
+/* the word it takes back: a line drawn through it, left to right, then the word steps back */
+.hero h1 .x {
+  position: relative;
+  text-decoration: none;
+  transition: color 200ms 260ms;
+}
+.hero h1 .x::after {
+  content: '';
+  position: absolute;
+  left: -0.04em;
+  right: -0.04em;
+  top: 54%;
+  height: 0.08em;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+.hero h1 .x.on {
+  color: var(--color-text-secondary);
+}
+.hero h1 .x.on::after {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero h1 .x,
+  .hero h1 .x::after {
+    transition: none;
+  }
 }
 .hero h1 .u:hover {
   background: var(--color-sel);
@@ -179,9 +292,74 @@ const stats = analysis(records)
 .hero .lead {
   font: var(--type-body);
 }
-/* the trace sits under the sentence; in its view, under the subject card */
-.tr-map {
+/* the trace sits under the sentence; in its view, under the subject card. Its own styles come later than these (it
+   loads late) and set its margin to 0, so this one is the more specific */
+.hero .tr-map {
   margin-top: 28px;
+}
+/* the boxes that hold the late parts' places: each the size the part comes in at (the CRT's set has one height per
+   breakpoint, the objects a fixed size each), so nothing moves when it does */
+.crt-box {
+  height: 527px;
+}
+/* the trace's: its caption's line, then the plot at 400:96 of its width */
+.trace-box {
+  max-width: 480px;
+  margin: 28px 0 14px;
+  padding-top: 18px;
+}
+.trace-box::after {
+  content: '';
+  display: block;
+  aspect-ratio: 400 / 96;
+}
+.watch-box {
+  height: 683px;
+}
+.box-printer {
+  width: 230px;
+  height: 263px;
+}
+.box-booth {
+  width: 224px;
+  height: 296px;
+}
+.box-bp {
+  width: 244px;
+  height: 381.5px;
+}
+.box-prints {
+  width: 262px;
+  height: 210px;
+}
+.box-tapes {
+  width: 210px;
+  height: 321px;
+}
+@media (max-width: 1100px) {
+  .watch-box {
+    height: 917px;
+  }
+}
+@media (max-width: 720px) {
+  .watch-box {
+    height: 1445px;
+  }
+  .box-printer {
+    height: 283px;
+  }
+  .box-booth {
+    width: 260px;
+    height: 372px;
+  }
+  .box-tapes {
+    height: 459px;
+  }
+}
+@media (max-width: 640px) {
+  .crt-box {
+    height: 495px;
+  }
 }
 html.mv .nmv {
   display: none;
@@ -297,49 +475,66 @@ html.mv .nmv {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* the bio reads at a line length; the file card beside it holds the portrait and everything you'd look up */
 .me {
   margin-top: 6px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px;
-  gap: 48px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 64px;
   align-items: start;
-}
-.admin {
-  width: 200px;
-  height: 240px;
-}
-.admin img {
-  object-position: center 30%;
-}
-.bio {
-  max-width: 640px;
 }
 .bio :deep(.lead) {
   margin: 0;
   font: var(--type-title);
   color: var(--color-text);
 }
-.bio :deep(.facts) {
-  margin-top: 16px;
-}
 .bio :deep(.prose) {
   margin: 20px 0 0;
+  max-width: 68ch;
 }
 .bio :deep(.prose > :first-child) {
   margin-top: 0;
 }
-.bio :deep(.find) {
-  margin-top: 24px;
-  display: flex;
-  flex-wrap: wrap;
+.shot {
+  margin: 0;
+  padding: 8px 8px 0;
+  background: var(--color-surface);
+  border: 1px solid var(--edge-k);
+  box-shadow: 2px 2px 0 var(--edge-k);
+}
+.admin {
+  height: 192px;
+}
+.admin img {
+  object-position: center 22%;
+}
+.shot figcaption {
+  font: 400 10px/26px var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+.file :deep(.facts) {
+  margin-top: 20px;
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+.file :deep(.find) {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
-.bio :deep(.find .lbl) {
-  width: 100%;
-  margin-bottom: 2px;
+.file :deep(.find .lbl) {
+  grid-column: 1 / -1;
+}
+.file :deep(.find .btn) {
+  padding: 0 6px;
+}
+.file :deep(.find .btn > span) {
+  flex: none;
 }
 .bio :deep(.acts) {
   margin-top: 28px;
+  max-width: 68ch;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -347,6 +542,40 @@ html.mv .nmv {
 }
 .bio :deep(.acts .note) {
   width: 100%;
+  margin: 0;
+}
+/* under two readable columns, the card goes first, then the bio */
+/* the set takes most of the first screen (its glass 640px wide at 1440); the title keeps a reading column */
+@media (min-width: 1101px) {
+  .hero {
+    grid-template-columns: minmax(320px, 1fr) minmax(0, 704px);
+    gap: 40px;
+  }
+  /* in the narrower column the sentence takes four lines at most, five where the column is narrowest; the box holds
+     them so nothing under it moves */
+  .hero h1 {
+    min-height: 4lh;
+  }
+}
+@media (min-width: 1101px) and (width < 1159px) {
+  .hero h1 {
+    min-height: 5lh;
+  }
+}
+@media (max-width: 1100px) {
+  .hero > .obj {
+    max-width: 720px;
+  }
+}
+@media (max-width: 960px) {
+  .me {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .file {
+    grid-row: 1;
+    max-width: 420px;
+  }
 }
 @media (max-width: 1100px) {
   .bays {
@@ -408,16 +637,7 @@ html.mv .nmv {
     grid-row: 1 / span 2;
     grid-column: 2;
   }
-  .me {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-  .admin {
-    grid-row: 1;
-    width: 160px;
-    height: 190px;
-  }
-  .bio :deep(.find .btn),
+  .file :deep(.find .btn),
   .bio :deep(.acts .btn) {
     height: 44px;
   }

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ringing as called, useVisitor } from '~/logics/machine'
+import { found } from '~/logics/finds'
+import { ringing as called, jst, machineRecords, notice, recordNo, useVisitor } from '~/logics/machine'
+import { ringTone } from '~/logics/sound'
 
 // Line 4: a payphone from the same maker as the CRT. Lift the handset and the two lines appear (the two Cal.com
 // bookings on /chat); the keypad dials, and a few numbers get an answer. It rings on /chat, and wherever it is once
@@ -10,19 +12,147 @@ const ringing = computed(() => props.ringing || called.value)
 
 const up = ref(false)
 const dialed = ref('')
+// a key pressed with the handset down: the LCD says so for a moment
+const onHook = ref(false)
+let hookT: ReturnType<typeof setTimeout> | undefined
+// a called record's title, a word at a time
+const reading = ref('')
+// idle, the display is a clock: Tokyo time, read once a second (useNow's own clock is a frame loop, and it takes no
+// `interval`)
+const now = useNow({
+  scheduler: cb => useIntervalFn(cb, 1000),
+})
 const lcd = computed(() => {
+  if (onHook.value)
+    return 'PICK UP'
+  if (reading.value)
+    return reading.value
   if (up.value && !dialed.value)
     return 'CONNECTED'
   const d = dialed.value
-  if (!d)
-    return ringing.value ? 'RINGING' : '— — — —'
+  if (!d) {
+    return ringing.value
+      ? 'RINGING'
+      : `${jst(now.value.toISOString()).slice(11, 16)} JST`
+  }
   if (d.slice(-4) === no.value)
     return 'THAT\'S YOU'
   if (d.slice(-3) === '911' || d.slice(-3) === '110')
     return 'NO. ONLY ME'
   if (d === '4')
     return 'LINE 4…'
+  if (d === '0')
+    return 'OPERATOR'
   return d
+})
+// a number dialled and left for a moment (or ended with #) is a call: 404 goes nowhere, a record's number (or 2020, the
+// first year) reads its title out a word at a time and opens it; anything else is irrelevant
+const router = useRouter()
+const records = machineRecords(router.getRoutes())
+const callTimers = new Set<ReturnType<typeof setTimeout>>()
+function after(fn: () => void, ms: number) {
+  const t = setTimeout(() => {
+    callTimers.delete(t)
+    fn()
+  }, ms)
+  callTimers.add(t)
+}
+// a title a word at a time, cut to what the display holds: a dozen letters, or six characters of Chinese
+const cut = (title: string) => title.split(/\s+/).flatMap(w => w.match(/\p{ASCII}{1,12}|\P{ASCII}{1,6}/gu) ?? [])
+// the Machine's call, picked up: its record's title in cut-out words, then the offer to open it (1, or a tap)
+const answer = ref<{ r: typeof records[number], words: string[], shown: number, offer: boolean } | null>(null)
+function hangUp() {
+  callTimers.forEach(clearTimeout)
+  callTimers.clear()
+  reading.value = ''
+  answer.value = null
+}
+function answerCall(r: typeof records[number]) {
+  const words = cut(r.title).filter(w => /[\p{L}\p{N}]/u.test(w)).map(w => w.toUpperCase())
+  const fast = matchMedia('(prefers-reduced-motion: reduce)').matches
+  answer.value = {
+    r,
+    words,
+    shown: fast ? words.length : 0,
+    offer: fast,
+  }
+  if (fast)
+    return
+  words.forEach((_, i) => after(() => answer.value && (answer.value.shown = i + 1), 500 + i * 340))
+  after(() => answer.value && (answer.value.offer = true), 500 + words.length * 340 + 300)
+}
+onUnmounted(hangUp)
+function call(d: string) {
+  if (!up.value || !/^\d+$/.test(d) || d === '0' || d === '4' || d.slice(-4) === no.value || /(?:911|110)$/.test(d))
+    return
+  if (d === '404') {
+    found('phone-404')
+    reading.value = 'NOT FOUND'
+    return after(() => router.push('/dialled-404'), 900)
+  }
+  const r = records.find(x => x.no === (d === '2020'
+    ? 1
+    : Number(d)))
+  if (!r) {
+    reading.value = 'IRRELEVANT'
+    return
+  }
+  found('phone-record')
+  const words = cut(r.title)
+  const fast = typeof window !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  reading.value = recordNo(r.no)
+  if (fast)
+    return after(() => router.push(r.path), 1200)
+  words.forEach((w, i) => after(() => reading.value = w, 600 + i * 340))
+  after(() => router.push(r.path), 600 + words.length * 340 + 500)
+}
+watch(dialed, (d) => {
+  hangUp()
+  if (!d)
+    return
+  if (d.endsWith('#'))
+    return call(d.slice(0, -1))
+  after(() => call(d), 1500)
+})
+
+// while it rings, the display says one sentence cut out of the titles: each word from a record (hover for which;
+// a click opens it). The first sentence whose every word is in some title; the newest record for each, none twice
+const SENTENCES = [
+  ['look', 'for', 'a', 'person'],
+  ['a', 'whole', 'person'],
+]
+const borrowed = (() => {
+  for (const words of SENTENCES) {
+    const used = new Set<string>()
+    const out = words.map((w) => {
+      const r = records.find(x => !used.has(x.path) && new RegExp(`(^|[^a-z])${w}([^a-z]|$)`, 'i').test(x.title))
+        ?? records.find(x => new RegExp(`(^|[^a-z])${w}([^a-z]|$)`, 'i').test(x.title))
+      if (r)
+        used.add(r.path)
+      return r && {
+        w: w.toUpperCase(),
+        r,
+      }
+    })
+    if (out.every(Boolean))
+      return out as { w: string, r: typeof records[number] }[]
+  }
+  return []
+})()
+
+// 0: the operator reads the first hint of the nearest anomaly not yet found
+const route = useRoute()
+const operator = ref('')
+watch(dialed, async (d) => {
+  operator.value = ''
+  if (d !== '0')
+    return
+  found('phone-0')
+  const { nearest } = await import('~/logics/finds-list')
+  const f = nearest(route.path)
+  operator.value = f
+    ? `"${f.hint[0]}"`
+    : 'YOU HAVE FOUND EVERYTHING. I HAVE NOTHING LEFT TO TELL YOU.'
 })
 const state = computed(() => up.value
   ? 'OFF HOOK'
@@ -30,13 +160,52 @@ const state = computed(() => up.value
     ? 'CALLING'
     : 'ON HOOK')
 const ring = computed(() => ringing.value && !up.value && !dialed.value)
+// ringing, the top line says who calls, then from which record (short enough for the desk's phone at the line's size) (the one its sentence opens with), two seconds each
+const caller = computed(() => borrowed[0]?.r ?? records[0])
+let rangAt = 0
+const calling = computed(() => !caller.value || Math.floor(Math.max(0, now.value.getTime() - rangAt) / 2000) % 2 === 0
+  ? 'MACHINE CALLING'
+  : `CALLER · ${recordNo(caller.value.no)}`)
+let hush: (() => void) | undefined
+watch(ring, (r) => {
+  hush?.()
+  hush = undefined
+  rangAt = Date.now()
+  if (r)
+    hush = ringTone()
+}, { immediate: true })
+onUnmounted(() => hush?.())
 function lift() {
+  // answering clears the "INCOMING" line in the status bar too
+  if (called.value && notice.value?.text.startsWith('INCOMING'))
+    notice.value = null
+  const answering = ring.value && !!caller.value
   called.value = false
   up.value = !up.value
   dialed.value = ''
+  hangUp()
+  onHook.value = false
+  if (answering)
+    answerCall(caller.value!)
 }
 function press(k: string) {
+  if (!up.value) {
+    onHook.value = true
+    clearTimeout(hookT)
+    hookT = setTimeout(() => (onHook.value = false), 1400)
+    return
+  }
+  if (answer.value && k === '1')
+    return router.push(answer.value.r.path)
   dialed.value = (dialed.value + k).slice(-8)
+}
+const KEYS = '123456789*0#'
+// with the phone focused, the keyboard's digits, * and # dial too
+function onKey(e: KeyboardEvent) {
+  if (e.metaKey || e.ctrlKey || e.altKey || !KEYS.includes(e.key) || e.key.length !== 1)
+    return
+  e.preventDefault()
+  press(e.key)
 }
 
 // the coiled cord, drawn from the lifted handset's mouthpiece down to the socket at the foot of the cradle
@@ -78,12 +247,11 @@ const cord = computed(() => {
   const my = 18 + half + half * Math.cos(Math.PI / 10) - 26
   return coil(mx, my, mx - 40, h + 56, 38, h - 16)
 })
-const KEYS = '123456789*0#'
 </script>
 
 <template>
   <div class="booth">
-    <div class="phone" :class="{ up, ring }">
+    <div class="phone" :class="{ up, ring }" @keydown="onKey">
       <span class="cradle" aria-hidden="true">
         <i class="hook" /><i class="sock" />
       </span>
@@ -99,8 +267,28 @@ const KEYS = '123456789*0#'
         </div>
         <div class="bezel">
           <div class="lcd" aria-live="polite">
-            <span class="st"><span>LINE 4</span><span>{{ state }}</span></span>
-            <span class="rd" :class="{ blink: ring }">{{ lcd }}</span>
+            <RouterLink v-if="answer?.offer" :to="answer.r.path" class="st calling offer" data-lock="open the caller's record">
+              OPEN {{ recordNo(answer.r.no) }}?
+            </RouterLink>
+            <span v-else-if="ring" class="st calling">{{ calling }}</span>
+            <span v-else class="st"><span>LINE 4</span><span>{{ state }}</span></span>
+            <span v-if="ring && borrowed.length" class="rd cut">
+              <RouterLink
+                v-for="b in borrowed" :key="b.w" :to="b.r.path" class="w" :aria-label="`${b.w}, cut from ${recordNo(b.r.no)}: ${b.r.title}`"
+                :data-lock="`cut from ${recordNo(b.r.no)}`" @click="found('borrowed-words')"
+              >{{ b.w }}</RouterLink>
+            </span>
+            <!-- the caller's title: the newest words at the right, the first ones run off the left of a long one -->
+            <RouterLink v-else-if="answer?.offer" :to="answer.r.path" class="rd offer" tabindex="-1" aria-hidden="true">
+              PRESS 1
+            </RouterLink>
+            <span v-else-if="answer" class="rd cut">
+              <RouterLink
+                v-for="(w, i) in answer.words.slice(0, answer.shown)" :key="i" :to="answer.r.path" class="w"
+                :aria-label="`${w}, cut from ${recordNo(answer.r.no)}: ${answer.r.title}`" :data-lock="`cut from ${recordNo(answer.r.no)}`"
+              >{{ w }}</RouterLink>
+            </span>
+            <span v-else class="rd" :class="{ blink: ring }">{{ lcd }}</span>
           </div>
         </div>
         <div class="keys">
@@ -114,6 +302,9 @@ const KEYS = '123456789*0#'
         </div>
       </div>
     </div>
+    <p v-if="up && operator" class="op" aria-live="polite">
+      OPERATOR · {{ operator }}
+    </p>
     <div v-if="up" class="tbl call">
       <div class="tr head">
         <span>Line</span><span>Length</span>
@@ -129,13 +320,13 @@ const KEYS = '123456789*0#'
 </template>
 
 <style scoped>
-/* the case is the CRT's: theme faces, one dark outline, a 2px bevel lit from the top-left */
+/* the case is the CRT's: the hardware's plastic, one dark outline, a 2px bevel lit from the top-left */
 .booth {
-  --case-a: var(--face-a);
-  --case-b: var(--face-b);
-  --case-c: var(--color-fill-strong);
-  --case-hi: var(--edge-hi);
-  --case-lo: var(--edge-lo);
+  --case-a: var(--plastic-a);
+  --case-b: var(--plastic-b);
+  --case-c: var(--plastic-c);
+  --case-hi: var(--plastic-hi);
+  --case-lo: var(--color-plastic-edge);
   --case-ink: var(--color-text-secondary);
   --w: 224px;
   --h: 296px;
@@ -216,11 +407,52 @@ const KEYS = '123456789*0#'
   letter-spacing: 0.08em;
   color: var(--color-term-dim);
 }
+/* at most 15 letters: what the desk's phone (106px) holds at the line's size */
+.st.calling {
+  color: var(--color-term-text);
+  white-space: nowrap;
+}
+/* the offer to open the caller's record, over both lines: the display's one thing to press */
+.offer {
+  justify-content: flex-start;
+  color: var(--color-term-accent);
+  text-decoration: none;
+}
+.offer:hover,
+.offer:focus-visible {
+  outline: none;
+  text-decoration: underline;
+}
 .rd {
   font: 500 15px/20px var(--font-mono);
   letter-spacing: 0.06em;
   text-align: right;
   white-space: nowrap;
+  overflow: hidden;
+}
+/* the sentence it calls with: each word cut out of a title and pasted in its own box */
+.rd.cut {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+}
+.w {
+  padding: 0 1px;
+  font: 600 10px/13px var(--font-mono);
+  letter-spacing: 0;
+  color: var(--color-term);
+  background: var(--color-term-text);
+  text-decoration: none;
+}
+.w:nth-child(even) {
+  transform: translateY(1px);
+}
+.w:hover,
+.w:focus-visible {
+  outline: none;
+  background: var(--color-term-accent);
+  color: var(--color-on-sel);
 }
 .blink {
   animation: blink 1s steps(1) infinite;
@@ -395,6 +627,15 @@ html.dark :is(.ear, .mouth)::after {
 }
 .call {
   margin-top: 14px;
+}
+.op {
+  margin-top: 14px;
+  padding: 6px 8px;
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--color-term-text);
+  background: var(--color-term);
+  border: 1px solid var(--color-term-edge);
 }
 .call .tr {
   grid-template-columns: 1fr auto;

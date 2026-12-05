@@ -8,4 +8,6 @@ head: false
 
 <SubNav />
 
+<RecordNetwork />
+
 <ListPosts only-date type="blog" />

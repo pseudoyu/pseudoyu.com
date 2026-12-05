@@ -5,19 +5,34 @@ import { dailyText, jst, reducedMotion, useDaily } from '~/logics/machine'
 const props = withDefaults(defineProps<{ n?: number }>(), { n: 2 })
 const daily = useDaily()
 
-const printed = ref<number[]>([])
+// an intercept by its place in the feed, or a clue slip's text
+const printed = ref<(number | string)[]>([])
 let at = 0
+let feeds = 0
 const strip = ref<HTMLElement>()
 const roll = ref<HTMLElement>()
 const height = ref(0)
 const animate = ref(false)
 const torn = ref(false)
 
-const items = computed(() => printed.value.map(i => daily.value[i % daily.value.length]).filter(Boolean).map(p => ({
-  id: p.id,
-  at: jst(p.datetime),
-  t: dailyText(p).slice(0, 64),
-})))
+const items = computed(() => printed.value.flatMap((i) => {
+  if (typeof i === 'string') {
+    return [
+      { id: 'clue', at: '', t: i, clue: true },
+    ]
+  }
+  const p = daily.value[i % daily.value.length]
+  if (!p)
+    return []
+  return [
+    {
+      id: p.id,
+      at: jst(p.datetime),
+      t: dailyText(p).slice(0, 64),
+      clue: false,
+    },
+  ]
+}))
 
 function size() {
   nextTick(() => {
@@ -29,11 +44,20 @@ function fresh(n: number) {
   printed.value = Array.from({ length: n }, () => at++)
   size()
 }
+// the strip holds five; past that the oldest goes, so FEED never pushes the desk down
 function feed() {
-  if (!daily.value.length)
+  if (!daily.value.length || torn.value)
     return
   animate.value = true
-  printed.value = [...printed.value, at++]
+  // one FEED in five prints a clue to an anomaly not yet found instead
+  if (++feeds % 5 === 0) {
+    import('~/logics/finds-list').then(({ clueSlip }) => {
+      printed.value = [...printed.value, clueSlip() || at++].slice(-5)
+      size()
+    })
+    return
+  }
+  printed.value = [...printed.value, at++].slice(-5)
   size()
 }
 function tear() {
@@ -81,9 +105,14 @@ watch(() => daily.value.length, (n) => {
           @PSEUDOYULIFE
         </div>
         <hr>
-        <RouterLink v-for="(it, i) in items" :key="`${it.id}-${i}`" :to="`/daily/${it.id}`" class="it">
-          <time>{{ it.at.slice(0, 10) }} {{ it.at.slice(11, 16) }} · #{{ it.id }}</time>{{ it.t }}
-        </RouterLink>
+        <template v-for="(it, i) in items" :key="`${it.id}-${i}`">
+          <p v-if="it.clue" class="it clue">
+            {{ it.t }}
+          </p>
+          <RouterLink v-else :to="`/daily/${it.id}`" class="it">
+            <time>{{ it.at.slice(0, 10) }} {{ it.at.slice(11, 16) }} · #{{ it.id }}</time>{{ it.t }}
+          </RouterLink>
+        </template>
       </div>
     </div>
     <p v-if="!daily.length" class="idle">
@@ -93,10 +122,10 @@ watch(() => daily.value.length, (n) => {
 </template>
 
 <style scoped>
-/* the CRT's case and keys: theme faces, a 2px bevel lit from the top-left, a sunken slot the paper comes out of */
+/* the CRT's case and keys: the hardware's plastic, a 2px bevel lit from the top-left, a sunken slot the paper comes out of */
 .printer {
-  --case-hi: var(--edge-hi);
-  --case-lo: var(--edge-lo);
+  --case-hi: var(--plastic-hi);
+  --case-lo: var(--color-plastic-edge);
   --case-ink: var(--color-text-secondary);
   width: 230px;
   display: flex;
@@ -111,7 +140,7 @@ watch(() => daily.value.length, (n) => {
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px 12px;
-  background: linear-gradient(170deg, var(--face-a), var(--face-b) 70%, var(--color-fill-strong));
+  background: linear-gradient(170deg, var(--plastic-a), var(--plastic-b) 70%, var(--plastic-c));
   border: 1px solid var(--edge-k);
   box-shadow:
     inset 2px 2px var(--case-hi),
@@ -232,7 +261,14 @@ html.dark hr {
 .it:last-child {
   margin-bottom: 0;
 }
-.it:hover {
+.clue {
+  padding: 6px 4px;
+  border: 1px dashed var(--edge-lo);
+  text-align: center;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+a.it:hover {
   background: var(--color-sel);
   color: var(--color-on-sel);
 }

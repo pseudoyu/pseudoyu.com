@@ -1,5 +1,5 @@
 // What every object on the desk is to the scene: where it stands, the part of it that lifts, and how it answers a hand.
-import type { Group, Material, Texture, Vector3 } from 'three'
+import type { Group, Material, PerspectiveCamera, Texture, Vector3 } from 'three'
 import type { DeskId } from './layout'
 import type { Mats } from './materials'
 
@@ -18,6 +18,10 @@ export interface Ctx {
   night: () => boolean
   /** materials and textures made by an object, freed with the scene */
   own: (...x: (Material | Texture)[]) => void
+  /** what sees the desk, for a thing that turns to face it */
+  camera: PerspectiveCamera
+  /** CSS pixels a centimetre makes on screen at a point (world) */
+  pxPerCm: (at: Vector3) => number
 }
 
 export interface Thing {
@@ -41,6 +45,12 @@ export interface Thing {
   over?: (part: string | null, point?: Vector3) => void
   /** Enter on its button in the list */
   activate: () => void
+  /** the page's window it opened (Things.read) was closed */
+  shut?: () => void
+  /** ← or → in that window: the one before or after in what it holds */
+  turn?: (d: 1 | -1) => void
+  /** where its lights are lit (world), for the page to glow over them */
+  glows?: () => Vector3[]
   /** what the cursor looks like over a part */
   cursor?: (part: string) => string
   dispose?: () => void

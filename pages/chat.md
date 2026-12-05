@@ -10,7 +10,7 @@ head: false
 
 <!-- @layout-full-width -->
 
-<Payphone title="聊聊天！" />
+<Payphone />
 
 <section class="sect chat">
 <div class="lbl">Why the line is open</div>
