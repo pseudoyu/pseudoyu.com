@@ -62,7 +62,8 @@ watch(room, (r) => {
             Home
           </RouterLink><span>/</span><span>House</span>
         </div>
-        <h1>へやんぽ</h1>
+        <h1>House</h1>
+        <span class="lbl jp">へやんぽ</span>
         <p class="lead">
           The flat pseudoyu lives in, as heyanpo draws it in pixels. Send the admin to a room; its camera follows.
         </p>
@@ -81,7 +82,7 @@ watch(room, (r) => {
           </button>
         </div>
         <div class="acts">
-          <a class="btn primary" href="https://heyanpo.com" target="_blank" rel="noopener">Open the full 3D home ↗</a>
+          <a class="a" href="https://heyanpo.com" target="_blank" rel="noopener">Open the full 3D home</a>
           <span class="note">heyanpo.com, in a new tab</span>
         </div>
         <ShowFrame moment="bear" />
@@ -141,6 +142,10 @@ watch(room, (r) => {
 .acts .note {
   font: var(--type-data);
   color: var(--color-text-muted);
+}
+/* the flat's own name, under the English one */
+.left .jp {
+  margin-top: -12px;
 }
 .analysis {
   margin-top: 20px;
@@ -348,14 +353,16 @@ watch(room, (r) => {
   .plan :deep(.well) {
     width: 297px;
   }
-  .acts .btn {
-    height: 44px;
-  }
 }
 /* a finger needs 44px */
 @media (max-width: 720px), (pointer: coarse) {
   .go .btn {
     height: 44px;
+  }
+  .acts .a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
 </style>

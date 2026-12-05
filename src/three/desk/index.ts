@@ -479,6 +479,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
         ? 0
         : 1000 / 30, now)
     }
+    if (moving)
+      repick()
     mark()
     glow()
     if (first) {
@@ -501,16 +503,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
   }
 
   // ---- the corner marks: the projected bounds of what is in focus ----
-  let lastMark = ''
-  function mark() {
-    const id = marked()
-    if (!id) {
-      if (lastMark) {
-        lastMark = ''
-        o.onMark(null)
-      }
-      return
-    }
+  /** where a thing is on screen: the projected bounds of what lifts, in CSS px in the canvas */
+  function boxOf(id: string) {
     let x0 = Infinity
     let y0 = Infinity
     let x1 = -Infinity
@@ -522,13 +516,25 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       y0 = Math.min(y0, c.y)
       y1 = Math.max(y1, c.y)
     })
-    const m = {
+    return {
       id,
       x: (x0 + 1) / 2 * size.w,
       y: (1 - y1) / 2 * size.h,
       w: (x1 - x0) / 2 * size.w,
       h: (y1 - y0) / 2 * size.h,
     }
+  }
+  let lastMark = ''
+  function mark() {
+    const id = marked()
+    if (!id) {
+      if (lastMark) {
+        lastMark = ''
+        o.onMark(null)
+      }
+      return
+    }
+    const m = boxOf(id)
     const key = `${id}${Math.round(m.x)},${Math.round(m.y)},${Math.round(m.w)},${Math.round(m.h)}`
     if (key !== lastMark) {
       lastMark = key
@@ -591,6 +597,13 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     invalidate()
   }
   let held: { t: Thing, h: Hit, x: number, y: number, drag: boolean, moved: boolean, id: number } | null = null
+  // what is under a mouse that stands still changes as things lift and settle under it: picked again on each frame
+  // while anything moves, so the line it reads says what a click there does
+  let pointer: { clientX: number, clientY: number } | null = null
+  function repick() {
+    if (pointer && !held)
+      point(pointer)
+  }
   function onMove(e: PointerEvent) {
     if (held && held.id === e.pointerId) {
       const dx = e.clientX - held.x
@@ -603,7 +616,11 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     }
     if (e.pointerType === 'touch')
       return
-    const p = pick(e)
+    pointer = { clientX: e.clientX, clientY: e.clientY }
+    point(pointer)
+  }
+  function point(at: { clientX: number, clientY: number }) {
+    const p = pick(at)
     hover(p?.t.id ?? null)
     for (const t of things) {
       t.over?.(p?.t === t
@@ -687,6 +704,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     }
   }
   function onLeave(e: PointerEvent) {
+    pointer = null
     // a finger leaves as it lifts: what it chose stays chosen
     if (!held && e.pointerType !== 'touch') {
       hover(null)
@@ -738,6 +756,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       byId.get(id as Thing['id'])?.activate()
       invalidate()
     },
+    boxOf,
     /** the window a thing opened over the desk was closed */
     shut() {
       for (const t of things) t.shut?.()

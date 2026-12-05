@@ -59,21 +59,24 @@ const px = BEAR.flatMap((row, y) => [...row].flatMap((c, x) => c === '.'
       <span class="t"><b>EVERY VISIT IS A RECORD.</b><span>PSEUDOYU · MODEL 4</span></span>
     </template>
 
-    <svg v-else-if="moment === 'irrelevant'" viewBox="0 0 640 200">
-      <path d="M0 150 H640 M0 175 H640 M320 150 L120 200 M320 150 L520 200 M320 150 V200" />
-      <g class="who">
-        <circle cx="250" cy="62" r="14" /><path d="M226 150 Q228 92 250 88 Q272 92 274 150 Z" />
-        <circle cx="410" cy="72" r="12" /><path d="M390 150 Q392 102 410 98 Q428 102 430 150 Z" />
-      </g>
-      <g class="box">
-        <path d="M214 38 h12 M214 38 v12 M286 38 h-12 M286 38 v12 M214 152 h12 M214 152 v-12 M286 152 h-12 M286 152 v-12" />
-        <rect x="214" y="156" width="72" height="14" /><text x="250" y="166.5">IRRELEVANT</text>
-      </g>
-      <g class="box">
-        <path d="M380 52 h10 M380 52 v10 M440 52 h-10 M440 52 v10 M380 152 h10 M380 152 v-10 M440 152 h-10 M440 152 v-10" />
-      </g>
-      <text class="hud" x="12" y="18">CAM 404 · NOT IN THE RECORDS</text>
-    </svg>
+    <!-- the labels are type over the drawing, so they keep their size however small the drawing scales -->
+    <div v-else-if="moment === 'irrelevant'" class="art">
+      <svg viewBox="0 0 640 200">
+        <path d="M0 150 H640 M0 175 H640 M320 150 L120 200 M320 150 L520 200 M320 150 V200" />
+        <g class="who">
+          <circle cx="250" cy="62" r="14" /><path d="M226 150 Q228 92 250 88 Q272 92 274 150 Z" />
+          <circle cx="410" cy="72" r="12" /><path d="M390 150 Q392 102 410 98 Q428 102 430 150 Z" />
+        </g>
+        <g class="box">
+          <path d="M214 38 h12 M214 38 v12 M286 38 h-12 M286 38 v12 M214 152 h12 M214 152 v-12 M286 152 h-12 M286 152 v-12" />
+        </g>
+        <g class="box">
+          <path d="M380 52 h10 M380 52 v10 M440 52 h-10 M440 52 v10 M380 152 h10 M380 152 v-10 M440 152 h-10 M440 152 v-10" />
+        </g>
+      </svg>
+      <span class="hud">CAM 404 · NOT IN THE RECORDS</span>
+      <span class="tag">IRRELEVANT</span>
+    </div>
 
     <template v-else-if="moment === 'samaritan'">
       <span class="t"><b>SAMARITAN</b><span>ASSESSING VISITOR</span><i /></span>
@@ -190,7 +193,19 @@ const px = BEAR.flatMap((row, y) => [...row].flatMap((c, x) => c === '.'
     margin-top: 12px;
   }
 }
+.irrelevant {
+  container-type: size;
+}
+/* the drawing's own 640:200, as large as the panel allows, centred in it */
+.irrelevant .art {
+  position: absolute;
+  inset: 0;
+  width: min(100cqw, 100cqh * 3.2);
+  aspect-ratio: 3.2;
+  margin: auto;
+}
 .irrelevant svg {
+  display: block;
   width: 100%;
   height: 100%;
 }
@@ -207,17 +222,24 @@ const px = BEAR.flatMap((row, y) => [...row].flatMap((c, x) => c === '.'
 .irrelevant .box path {
   stroke-width: 2;
 }
-.irrelevant .box rect {
-  fill: currentColor;
+.irrelevant .hud,
+.irrelevant .tag {
+  position: absolute;
+  font: 600 10px/14px var(--font-mono);
+  white-space: nowrap;
 }
-.irrelevant text {
-  font: 600 10px var(--font-mono);
-  text-anchor: middle;
-  fill: var(--color-bg);
+.irrelevant .hud {
+  left: 1.9%;
+  top: 2%;
 }
-.irrelevant text.hud {
-  text-anchor: start;
-  fill: currentColor;
+/* under the left one's box, centred on it (x 250, y 156 of the drawing) */
+.irrelevant .tag {
+  left: 39.06%;
+  top: 78%;
+  padding: 0 4px;
+  transform: translateX(-50%);
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 
 /* Samaritan takes the screen: white, black type, a bar filling */

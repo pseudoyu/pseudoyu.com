@@ -34,7 +34,7 @@ const { no } = useVisitor()
         </div>
       </div>
       <div class="stand">
-        <PhoneBooth />
+        <PhoneBooth listed />
         <div class="capline">
           Pseudoyu · line 4 · lift the handset
         </div>

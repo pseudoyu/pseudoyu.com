@@ -68,7 +68,7 @@ const groups = computed(() => {
       g = {
         name,
         posts: [],
-        months: Array.from({ length: 12 }).fill(0),
+        months: Array.from<number>({ length: 12 }).fill(0),
       }
       out.push(g)
     }

@@ -3,11 +3,96 @@
    from poi-theme site/site.css where the theme site has the same thing. Rules (poi-theme DESIGN.md): yellow is
    the one thing in focus; red only for a threat; square corners and one-pixel edges, raised = press,
    sunken = type. No blur; only floating things get the hard 3px shadow. The glow lives in the CRT. */
+
+/* Until the Plex files arrive, a font already on the machine stands in at Plex's size: scaled to Plex's widths
+   (measured over the site's own words) and given its ascent and descent, so nothing moves when Plex comes. Latin
+   only, as Plex is; Chinese goes on to PingFang and the rest. Arial for the sans (Liberation Sans and Arimo share
+   its widths), Menlo for the mono, Courier New where there is no Menlo (the same widths). Numbers from fontTools:
+   size-adjust = Plex width / fallback width, then Plex's ascent 1.025 and descent 0.275 over that */
+@font-face {
+  font-family: 'IBM Plex Sans Fallback';
+  font-weight: 100 400;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo');
+  size-adjust: 98.92%;
+  ascent-override: 103.62%;
+  descent-override: 27.8%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Fallback';
+  font-weight: 500;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo');
+  size-adjust: 100.74%;
+  ascent-override: 101.75%;
+  descent-override: 27.3%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* the bold one is set on the home's title itself (its eight sentences, as Chrome sets them): there a line one word
+   longer is a line more */
+@font-face {
+  font-family: 'IBM Plex Sans Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold');
+  size-adjust: 95%;
+  ascent-override: 107.89%;
+  descent-override: 28.95%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono Fallback';
+  font-weight: 100 500;
+  src:
+    local('Menlo Regular'), local('Menlo-Regular'), local('Courier New'), local('CourierNewPSMT'),
+    local('Liberation Mono'), local('Cousine');
+  size-adjust: 99.66%;
+  ascent-override: 102.85%;
+  descent-override: 27.59%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono Fallback';
+  font-weight: 600 900;
+  src:
+    local('Menlo Bold'), local('Menlo-Bold'), local('Courier New Bold'), local('CourierNewPS-BoldMT'),
+    local('Liberation Mono Bold'), local('Cousine Bold');
+  size-adjust: 99.66%;
+  ascent-override: 102.85%;
+  descent-override: 27.59%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* the posts' link chips (markdown.css, font-condensed): Arial brought to Roboto Condensed's widths */
+@font-face {
+  font-family: 'Roboto Condensed Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo');
+  size-adjust: 85.63%;
+  ascent-override: 108.34%;
+  descent-override: 28.51%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 :root {
   --font-body:
-    'IBM Plex Sans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei',
-    system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, Consolas, 'PingFang SC', monospace;
+    'IBM Plex Sans', 'IBM Plex Sans Fallback', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Noto Sans CJK SC',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono:
+    'IBM Plex Mono', 'IBM Plex Mono Fallback', 'SF Mono', ui-monospace, Menlo, Consolas, 'PingFang SC', monospace;
   --c-bg: var(--desk);
   --c-scrollbar: #3c3c3a;
   --c-scrollbar-hover: #8b8b88;
@@ -52,6 +137,13 @@ body {
   background-image: none;
   background-color: var(--face-press);
   box-shadow: var(--press);
+}
+/* an ask that waits its turn: a plain button, the primary's yellow only under the pointer or the keyboard */
+.btn.ask:is(:hover, :focus-visible) {
+  background-image: linear-gradient(var(--color-primary-a), var(--color-primary-b));
+  color: var(--color-primary-text);
+  border-color: var(--color-primary-edge);
+  box-shadow: var(--primary-raise);
 }
 /* a link reads as text over a muted underline, and under the pointer takes the selection fill, as text selected;
    rows and controls do in the theme. One that leaves the site carries a small mono ↗, except in the Machine's view,
@@ -281,12 +373,15 @@ html.dark .sect-glyph .g-ink {
 }
 
 /* ---------- the channel rail (ChannelRail.vue): a page's sections, on the desk left of the window ---------- */
+/* as wide as the desk beside the window allows (112px at 1440, up to 220), 12px off the window's edge; a long name
+   takes a second line rather than losing its end */
 .rail {
+  --rail-w: clamp(112px, 50vw - 608px, 220px);
   position: fixed;
   top: 50%;
-  left: calc(50% - 704px);
+  left: calc(50% - 592px - var(--rail-w));
   z-index: 30;
-  width: 112px;
+  width: var(--rail-w);
   max-height: 72vh;
   overflow-y: auto;
   scrollbar-width: none;
@@ -318,9 +413,7 @@ html.dark .sect-glyph .g-ink {
     box-shadow 120ms;
 }
 .rail a span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .rail a b {
   font: 500 11px/15px var(--font-mono);
@@ -368,6 +461,25 @@ html.dark .sect-glyph .g-ink {
 }
 .rail.side a[aria-current] b {
   color: var(--color-text);
+}
+/* its room, held from the first paint: the HTML has no list (the rail finds the sections once the page runs), so a
+   record with the three heads the rail asks for keeps the button's height and its gap, and nothing under it moves
+   when the button comes. From 1100 the slot steps out of the record's grid */
+.rail-fold-slot {
+  display: flow-root;
+}
+.pbody:has(> article > .prose > :is(h2, h3)[id] ~ :is(h2, h3)[id] ~ :is(h2, h3)[id]) > .rail-fold-slot {
+  min-height: calc(var(--ctl-h) + 24px);
+}
+@media (max-width: 720px), (pointer: coarse) {
+  .pbody:has(> article > .prose > :is(h2, h3)[id] ~ :is(h2, h3)[id] ~ :is(h2, h3)[id]) > .rail-fold-slot {
+    min-height: calc(var(--ctl-touch) + 24px);
+  }
+}
+@media (min-width: 1100px) {
+  .rail-fold-slot {
+    display: contents;
+  }
 }
 /* below 1100: folded under the record's head, the theme's button to open it, a numbered list */
 .rail-fold {
@@ -840,6 +952,9 @@ a.tr:hover .rd {
 .lockf.on {
   opacity: 1;
 }
+.lockf.snap {
+  transition-property: opacity;
+}
 .lockf b {
   position: absolute;
   left: 0;
@@ -994,9 +1109,10 @@ html .prose {
   line-height: 1.75;
   counter-reset: ch;
 }
-/* a record is read at length, mostly in Chinese: 17px, 1.8 apart, at most 70ch */
+/* a record is read at length, mostly in Chinese: 17px, 1.8 apart, at most 70 Plex digits (42em: ch would follow
+   whichever font is drawing, and the column would widen when Plex arrives) */
 .page.rec .prose {
-  --prose-max-width: 70ch;
+  --prose-max-width: 42em;
   font-size: 17px;
   line-height: 1.8;
 }

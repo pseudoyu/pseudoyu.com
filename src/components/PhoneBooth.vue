@@ -6,7 +6,8 @@ import { ringTone } from '~/logics/sound'
 // Line 4: a payphone from the same maker as the CRT. Lift the handset and the two lines appear (the two Cal.com
 // bookings on /chat); the keypad dials, and a few numbers get an answer. It rings on /chat, and wherever it is once
 // the Machine calls (ring(): the visitor went quiet); picking up answers it
-const props = defineProps<{ ringing?: boolean }>()
+// listed: the page beside it already lists the two lines (/chat), so picking up shows no second table
+const props = defineProps<{ ringing?: boolean, listed?: boolean }>()
 const { no } = useVisitor()
 const ringing = computed(() => props.ringing || called.value)
 
@@ -305,7 +306,7 @@ const cord = computed(() => {
     <p v-if="up && operator" class="op" aria-live="polite">
       OPERATOR · {{ operator }}
     </p>
-    <div v-if="up" class="tbl call">
+    <div v-if="up && !listed" class="tbl call">
       <div class="tr head">
         <span>Line</span><span>Length</span>
       </div>

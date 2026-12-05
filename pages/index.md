@@ -23,7 +23,7 @@ When not online, I love hanging out with my camera and do video-editing. Some of
 
 <div class="acts">
   <p class="note">If you enjoy my work and find them useful, consider sponsor me to help my creative work sustainable. Thank you!</p>
-  <a class="btn primary" href="https://github.com/sponsors/pseudoyu" target="_blank">Sponsor to support pseudoyu</a>
+  <a class="btn ask" href="https://github.com/sponsors/pseudoyu" target="_blank">Sponsor to support pseudoyu</a>
   <a class="btn" href="https://afdian.com/a/pseudoyu" target="_blank">Support me on Afdian</a>
 </div>
 

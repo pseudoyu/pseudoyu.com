@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router/auto'
+import { talks } from '../../data/talks'
 import { machineRecords } from '../logics/machine'
 
 const route = useRoute()
@@ -39,9 +40,28 @@ const since = computed(() => {
     ? own[own.length - 1].date.slice(0, 4)
     : ''
 })
+// talks count as ListTalks's table does: a row each time one was given
+const given = (podcast: boolean) => talks.filter(t => (t.kind === 'podcast') === podcast).reduce((n, t) => n + t.presentations.length, 0)
+function talkLine() {
+  const [n, e] = [
+    given(false),
+    given(true),
+  ]
+  return `${n} ${n === 1
+    ? 'talk'
+    : 'talks'} · ${e} ${e === 1
+    ? 'episode'
+    : 'episodes'}`
+}
+// the seg counts every kind, talks by the same rows
+const segN = (t: typeof tabs[number]) => t.n ?? given(false) + given(true)
 const lines = computed(() => cur.value.n
   ? [`${cur.value.n} records since ${since.value}`, 'a dot marks the ones you finished']
-  : [])
+  : cur.value.to === '/talks'
+    ? [
+        talkLine(),
+      ]
+    : [])
 </script>
 
 <template>
@@ -56,7 +76,7 @@ const lines = computed(() => cur.value.n
     <div class="acts">
       <nav class="seg" aria-label="Kinds">
         <RouterLink v-for="t in tabs" :key="t.to" :to="t.to" :class="{ on: t.to === cur.to }">
-          {{ t.name }}<i v-if="t.n">{{ t.n }}</i>
+          {{ t.name }}<i v-if="segN(t)">{{ segN(t) }}</i>
         </RouterLink>
       </nav>
     </div>

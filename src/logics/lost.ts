@@ -11,30 +11,30 @@ export function likelyMeant(path: string, records: MachineRecord[], n = 3) {
       g.add(t.slice(i, i + 2))
     return g
   }
-  // Dice coefficient: shared letter pairs over all letter pairs
-  const dice = (a: Set<string>, b: Set<string>) => {
+  // half Dice (shared letter pairs over all), half how much of the asked path the record holds, so a short path
+  // inside a long title still counts
+  const like = (a: Set<string>, b: Set<string>) => {
     let k = 0
     a.forEach(x => b.has(x) && k++)
-    return a.size + b.size
-      ? 2 * k / (a.size + b.size)
+    return a.size && b.size
+      ? (2 * k / (a.size + b.size) + k / a.size) / 2
       : 0
   }
-  const asked = grams(decodeURIComponent(path).replace(/^\/|\.html$/g, ''))
+  // the section and a dated path's date say nothing about which record it was
+  const asked = grams(decodeURIComponent(path).replace(/\.html$/, '').replace(/^\/((posts|zh|notes)(\/|$))?(\d{4}\/\d{2}\/\d{2}\/)?/, ''))
+  // in nats: 0.012 more alike counts as much as 30 records newer, the lean that parts near-ties, as more links
+  // point at newer records
   const top = records
     .map(r => ({
       record: r,
-      s: Math.max(dice(asked, grams(r.path.split('/').pop() || '')), dice(asked, grams(r.title))),
+      l: Math.max(like(asked, grams(r.path.split('/').pop() || '')), like(asked, grams(r.title))) / 0.012 + r.no / 30,
     }))
-    .sort((a, b) => b.s - a.s)
+    .sort((a, b) => b.l - a.l)
     .slice(0, n)
-  const sum = top.reduce((a, x) => a + x.s, 0)
-  // shares of the three, so they read as which one it meant; nothing alike at all leaves them even
-  return top.map(x => ({
-    record: x.record,
-    p: sum
-      ? x.s / sum
-      : 1 / top.length,
-  }))
+  // shares of the three, so a clear match takes most of it and the tree reads as a decision
+  const w = top.map(x => Math.exp(x.l - top[0].l))
+  const sum = w.reduce((a, x) => a + x, 0)
+  return top.map((x, i) => ({ record: x.record, p: w[i] / sum }))
 }
 
 /** 404: the path, hashed into a number the way the Machine hands them out */

@@ -38,9 +38,11 @@ export const TALL: Layout = {
   phone: { x: -11, z: -10, r: 0.12 },
   printer: { x: 12, z: -8, r: -0.12 },
   mini: { x: -13, z: 4.4, r: 0.06 },
-  tapes: { x: -15, z: 16.5, r: -0.1 },
+  // the tapes stand a hand's width before the mini: a stack three tall, seen from above, reaches back on screen over
+  // whatever is closer behind it
+  tapes: { x: -15, z: 20, r: -0.1 },
   plan: { x: 5, z: 19, r: -0.05 },
-  prints: { x: -14, z: 30, r: 0.1 },
+  prints: { x: -14, z: 32.5, r: 0.1 },
   pen: { x: 1, z: 39.5, r: 1.3 },
   lamp: { x: -100, z: -26, r: -0.3 },
 }

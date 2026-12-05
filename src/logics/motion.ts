@@ -212,7 +212,9 @@ function reticle() {
     if (!long)
       return
     const wb = win.getBoundingClientRect()
-    top = (bar?.getBoundingClientRect().bottom ?? 0) + 12
+    // clear of the window's title bar as it stands unscrolled (on a phone the window starts at the strip's bottom + 12)
+    const head = win.querySelector(':scope > .wbar')?.getBoundingClientRect().bottom ?? wb.top
+    top = Math.max(bar?.getBoundingClientRect().bottom ?? 0, head + window.scrollY) + 12
     len = vh - top - 12
     Object.assign(el.style, {
       top: `${top}px`,

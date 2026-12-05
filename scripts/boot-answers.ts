@@ -1,11 +1,10 @@
-// The Machine's answers to the boot's four suggestions (PICKS in src/logics/crt.ts), asked once through api/ask.ts and
+// The Machine's answers to the boot's suggestions (PICKS in src/logics/crt.ts) but the house, which is a channel, asked once through api/ask.ts and
 // kept in api/_data/boot-answers.json, so they answer at once and cost nothing. Run by hand after the persona or the
 // records change: GEMINI_API_KEY=… tsx scripts/boot-answers.ts
 import { writeFileSync } from 'node:fs'
 
 const PICKS = [
   'what should I read?',
-  'show me the house',
   'what is on the daily feed?',
   'who is pseudoyu?',
 ]

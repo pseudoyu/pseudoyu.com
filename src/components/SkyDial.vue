@@ -62,7 +62,7 @@ watch(crossing, (c) => {
         </template>
         <path v-else d="M8.6 9.2A4.5 4.5 0 0 1 4.4 1.6A4.5 4.5 0 1 0 10.6 7.6A4.5 4.5 0 0 1 8.6 9.2Z" />
       </svg>
-      <span class="t"><b>{{ sky.jst }}</b> JST · {{ PHASE }}</span>
+      <span class="t"><b>{{ sky.jst }}</b> JST · <span class="sky-phase">{{ PHASE }}</span></span>
     </button>
     <SkyPop v-if="open" :cell="cell" @close="close" />
   </span>
@@ -82,6 +82,12 @@ watch(crossing, (c) => {
   stroke: currentColor;
   stroke-width: 1;
   stroke-linecap: square;
+}
+/* the phase holds the width of the longest (GOLDEN), so the cells beside it stay put as the build's time gives way to
+   the visitor's, or the sun crosses */
+.sky-phase {
+  display: inline-block;
+  min-width: calc(6 * (1ch + 0.06em));
 }
 .sky-cell[aria-expanded='true'] {
   color: var(--bar-text);

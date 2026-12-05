@@ -43,6 +43,8 @@ export interface Things {
   assets: () => void
   /** a finger, not a mouse: the lines say TAP */
   tap: boolean
+  /** the printer printed an intercept for the hand that fed it, to be read in the page */
+  fed?: (row: { head: string, text: string, to: string }) => void
 }
 
 interface Prop { id: PropId, root: Group, head: Object3D }
@@ -566,22 +568,26 @@ function buildPrinter(ctx: Ctx, o: Things): Thing {
     paint()
     ctx.invalidate()
   }
-  function feed() {
+  // `asked`: a hand fed it, not the two it prints by itself at the start
+  function feed(asked = false) {
     const d = o.daily.value
     if (!d.length)
       return
     const p = d[at++ % d.length]
     const t = jst(p.datetime)
     const text = dailyText(p)
-    rows.push({
+    const row = {
       head: `${t.slice(0, 10)} ${t.slice(11, 16)} · #${p.id}`,
       body: wrap(text),
       text,
       to: `/daily/${p.id}`,
-    })
+    }
+    rows.push(row)
     if (rows.length > 6)
       rows.shift()
     fill()
+    if (asked)
+      o.fed?.({ head: row.head, text, to: row.to })
   }
   function shape() {
     // up out of the slot leaning toward you, then curling back over itself as it gets long
@@ -630,7 +636,7 @@ function buildPrinter(ctx: Ctx, o: Things): Thing {
     fill()
     shape()
     // a fresh strip, and the next intercept on it
-    setTimeout(feed, ctx.reduce ? 0 : 700)
+    setTimeout(feed, ctx.reduce ? 0 : 700, true)
   }
 
   let tug = 0
@@ -705,7 +711,7 @@ function buildPrinter(ctx: Ctx, o: Things): Thing {
       }
       else {
         aim(feedS, 0)
-        feed()
+        feed(true)
       }
     },
     over(p) {
@@ -716,7 +722,7 @@ function buildPrinter(ctx: Ctx, o: Things): Thing {
     cursor: p => (p === 'slip'
       ? 'grab'
       : 'pointer'),
-    activate: feed,
+    activate: () => feed(true),
   }
 }
 

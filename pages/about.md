@@ -3,8 +3,13 @@ title: About - pseudoyu
 display: About
 description: About pseudoyu
 image: https://www.pseudoyu.com/og.png
-cmd: 'cat about.md'
-cmdNote: 'about'
+cmd: 'ls about/'
+cmdLines:
+  - 'about.md   who writes here'
+  - 'media/     books, films, shows'
+  - 'friends/   associates, backers'
+  - 'house/     home, as a floor plan'
+  - 'chat/      line 4'
 ---
 
 <!-- @layout-full-width -->

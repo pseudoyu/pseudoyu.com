@@ -20,8 +20,10 @@ const props = defineProps<{
   phoneUp: boolean
   answered?: ReturnType<typeof pickNext>
   reading: Reading | null
+  fed: { head: string, text: string, to: string } | null
+  fedAt: Record<string, string>
 }>()
-const emit = defineEmits<{ shut: [], dismiss: [] }>()
+const emit = defineEmits<{ shut: [], dismiss: [], unfeed: [] }>()
 const win = ref<HTMLElement>()
 const readTitle = computed(() => !props.reading
   ? ''
@@ -97,6 +99,16 @@ watch(() => props.reading?.kind, (k) => {
       <span class="lbl dim">The last record you read</span>
     </template>
     <button class="btn sm x" aria-label="Close" @click="emit('dismiss')">
+      ×
+    </button>
+  </div>
+
+  <div v-if="fed && !reading" class="pop fed" :style="fedAt" role="status">
+    <span class="lbl">Intercept · {{ fed.head }}</span>
+    <RouterLink :to="fed.to" class="t">
+      {{ fed.text }}
+    </RouterLink>
+    <button class="btn sm x" aria-label="Close" @click="emit('unfeed')">
       ×
     </button>
   </div>
@@ -316,6 +328,18 @@ watch(() => props.reading?.kind, (k) => {
 .offer .t {
   font-weight: 600;
   color: var(--color-text);
+}
+/* the intercept just printed, by the printer: three lines of it, the rest on its page */
+.fed {
+  padding-right: 40px;
+}
+.fed .t {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 .x {
   position: absolute;

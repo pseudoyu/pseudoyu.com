@@ -70,11 +70,11 @@ const FindNotice = later(() => import('./FindNotice.vue'))
     <!-- in its view the record's own tracker (P(FINISH), text seen) stands in for this, so the two never sit side by side -->
     <span v-if="read !== undefined && !machineView" class="cell read" title="How far down this page you are">Read <b>{{ read }}%</b></span>
     <span class="cell up" title="Days since the first record">Uptime <b>{{ up }}</b> days</span>
-    <AdminLamp />
+    <span class="admin-slot"><AdminLamp /></span>
     <button class="cell wide" title="Your file" @click="openFile">
-      Visitor <b>{{ no }}</b> · {{ cls }}
+      Visitor <b class="vn">{{ no }}</b> · <span class="vc">{{ cls }}</span>
     </button>
-    <button class="cell" title="Search and commands (⌘K)" @click="openPalette">
+    <button class="cell pal" title="Search and commands (⌘K)" @click="openPalette">
       <span class="k">⌘K</span> <b>&gt;#</b>
     </button>
     <button class="cell" :aria-pressed="soundOn" title="Sound: a blip when the frame locks, line 4's ring" @click="soundOn = !soundOn">
@@ -174,6 +174,34 @@ a.nl:hover {
 .bar .cell.up b {
   font-variant-numeric: tabular-nums;
 }
+/* the admin's cell is in its own chunk: when the script draws the page anew over the prerendered one (it is not
+   hydrated), the cell comes a frame later, so its room (AdminLamp's 152px) is kept until it does */
+.admin-slot {
+  display: contents;
+}
+.admin-slot:empty {
+  display: block;
+  flex: none;
+  width: 152px;
+}
+@media (max-width: 1100px) {
+  .admin-slot:empty {
+    display: none;
+  }
+}
+/* the visitor: the server's blank (····, IRRELEVANT) gives way to this browser's number and class once the page runs;
+   both hold their width (four digits; IRRELEVANT, the longest a reader gets to), so the cells left of it stay put */
+.vn,
+.vc {
+  display: inline-block;
+  text-align: left;
+}
+.vn {
+  min-width: calc(4 * (1ch + 0.06em));
+}
+.vc {
+  min-width: calc(10 * (1ch + 0.06em));
+}
 @media (max-width: 1599px) {
   .bar .cell.up {
     display: none;
@@ -194,6 +222,11 @@ a.nl:hover {
   a.nl {
     min-height: var(--ctl-touch);
     align-items: center;
+  }
+  /* a finger's width too, where ⌘K is hidden and ># alone is 34px */
+  .bar .cell.pal {
+    min-width: var(--ctl-touch);
+    justify-content: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

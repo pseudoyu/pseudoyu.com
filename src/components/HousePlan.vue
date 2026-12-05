@@ -560,7 +560,7 @@ const plannedPts = computed(() => planned.value.map(c => toPx(cmOf(c)).join(',')
         <text x="0" y="4">{{ hoverTag.t }}</text>
       </g>
       <rect
-        v-if="play" ref="adminEl" class="hit-admin" :x="pos[0] - 11" :y="pos[1] - 27" width="22" height="31" role="button" tabindex="0"
+        v-if="props.play" ref="adminEl" class="hit-admin" :x="pos[0] - 11" :y="pos[1] - 27" width="22" height="31" role="button" tabindex="0"
         :aria-label="mode === 'pick' ? 'Choose where the admin goes: arrow keys, then Enter; Esc cancels' : 'The admin: play a turn'"
         @click="onAdmin" @keydown.enter.prevent="onAdminKey" @keydown.space.prevent="onAdminKey"
       />

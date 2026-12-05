@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { later } from '~/logics/later'
 import { analysis, machineRecords, recordNo, reducedMotion } from '~/logics/machine'
+import { useNow } from '~/logics/now'
 import photos from '../../photos/data'
 
 // out of the first script: the CRT comes as soon as the page is up, the rest once the page is idle, each in a box its
@@ -22,7 +23,7 @@ const blogs = records.filter(r => r.type.split('+').includes('blog'))
 
 // what pseudoyu is doing, each with one word it corrects itself on (struck through a beat after it shows); a click
 // shows the next one
-const facts = [
+const FIXED: (readonly [string, string, string])[] = [
   ['shipping', 'boring', 'projects'],
   ['talking to', 'humans', 'agents'],
   ['writing', 'short', 'long reviews'],
@@ -31,8 +32,30 @@ const facts = [
   ['reviewing', 'few', 'RSSHub PRs'],
   ['reading', 'docs', 'diffs'],
   ['sleeping', '8h', '6h'],
-] as const
+]
+// and, once the live state is in (never in the prerendered page), what the admin is doing right now, after the fixed
+// ones so the one showing never changes under you. One that would run longer than the longest fixed one is left out:
+// the line's box is measured on those
+const longest = Math.max(...FIXED.map(f => f.join(' ').length))
+const fact = ref<HTMLElement>()
+const { now } = useNow(fact)
+const facts = computed(() => {
+  const n = now.value
+  const live: [string, string, string][] = []
+  if (n?.agents && n.agents.n > 1)
+    live.push(['running', 'one', `${n.agents.n} agents`])
+  if (n?.song?.title)
+    live.push(['playing', 'jazz', n.song.title])
+  if (n?.playlists?.likes?.total)
+    live.push(['keeping', 'a few', `${n.playlists.likes.total} songs`])
+  return [
+    ...FIXED,
+    ...live.filter(f => f.join(' ').length <= longest),
+  ]
+})
 const at = ref(0)
+// a live one can drop out (the agents stop) while it shows: the count wraps
+const cur = computed(() => facts.value[at.value % facts.value.length])
 const struck = ref(false)
 let strikeAt: ReturnType<typeof setTimeout> | undefined
 function strike(delay: number) {
@@ -42,14 +65,13 @@ function strike(delay: number) {
     strikeAt = setTimeout(() => struck.value = true, delay)
 }
 function nextFact() {
-  at.value = (at.value + 1) % facts.length
+  at.value = (at.value % facts.value.length + 1) % facts.value.length
   strike(450)
 }
 onMounted(() => strike(900))
 onBeforeUnmount(() => clearTimeout(strikeAt))
 // it moves on by itself every few seconds, but only while the line is on screen, the tab is seen and nobody is
 // pointing at it; reduced motion keeps the first one
-const fact = ref<HTMLElement>()
 const seen = useElementVisibility(fact)
 const tab = useDocumentVisibility()
 const held = ref(false)
@@ -73,10 +95,10 @@ const stats = analysis(records)
         <h1 class="nmv">
           pseudoyu, in <span class="u" data-lock="source: /about">Asakusa, Tokyo</span>, is
           <button
-            ref="fact" class="u" :data-lock="`activity ${at + 1}/${facts.length} · click for another`" :aria-label="`${facts[at][0]} ${facts[at][2]}`"
+            ref="fact" class="u" :data-lock="`activity ${at % facts.length + 1}/${facts.length} · click for another`" :aria-label="`${cur[0]} ${cur[2]}`"
             @click="nextFact" @pointerenter="held = true" @pointerleave="held = false" @focus="held = true" @blur="held = false"
           >
-            <span :key="at" class="said">{{ facts[at][0] }} <s class="x" :class="{ on: struck }" aria-hidden="true">{{ facts[at][1] }}</s> {{ facts[at][2] }}</span><span :key="at">.</span>
+            <span :key="at" class="said">{{ cur[0] }} <s class="x" :class="{ on: struck }" aria-hidden="true">{{ cur[1] }}</s> {{ cur[2] }}</span><span :key="at">.</span>
           </button>
         </h1>
         <p class="lead nmv">
@@ -385,12 +407,9 @@ html.mv .nmv {
 .card .face img {
   object-position: center 30%;
 }
+/* each label over its value: beside it, LONGEST SILENCE left the values 65px at 1440 and they broke mid-date */
 .card dl {
   margin: 0;
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 4px 16px;
-  align-content: start;
   font: 500 12px/18px var(--font-mono);
   letter-spacing: 0.06em;
 }
@@ -398,10 +417,15 @@ html.mv .nmv {
   color: var(--color-term-dim);
   text-transform: uppercase;
   font-size: 10px;
+  line-height: 14px;
   letter-spacing: 0.1em;
+}
+.card dt:not(:first-child) {
+  margin-top: 6px;
 }
 .card dd {
   margin: 0;
+  white-space: nowrap;
 }
 .card dd:nth-of-type(2) {
   color: var(--color-term-accent);
@@ -490,7 +514,7 @@ html.mv .nmv {
 }
 .bio :deep(.prose) {
   margin: 20px 0 0;
-  max-width: 68ch;
+  max-width: 40.8em; /* 68 Plex digits, in em so the measure stays put when Plex arrives */
 }
 .bio :deep(.prose > :first-child) {
   margin-top: 0;
@@ -534,7 +558,7 @@ html.mv .nmv {
 }
 .bio :deep(.acts) {
   margin-top: 28px;
-  max-width: 68ch;
+  max-width: 40.8em;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -108,6 +108,32 @@ const LOOKS = [
   ['screen', 'Night'],
 ] as const
 
+// ---- the intercept a hand just fed out of the printer, readable in the page by the printer for a while: the slip's
+// own type is too small to read on the picture. Beside it where there is room, else above or below it ----
+const fed = shallowRef<{ head: string, text: string, to: string } | null>(null)
+const fedAt = shallowRef<Record<string, string>>({})
+let fedTimer: ReturnType<typeof setTimeout> | undefined
+function onFed(row: { head: string, text: string, to: string }) {
+  const b = desk?.boxOf('printer')
+  const w = canvas.value?.clientWidth ?? 0
+  const h = canvas.value?.clientHeight ?? 0
+  if (!b || !w)
+    return
+  const W = Math.min(260, w - 20)
+  fedAt.value = b.x - W - 12 >= 10
+    ? { left: `${b.x - W - 12}px`, top: `${Math.max(10, b.y)}px`, width: `${W}px` }
+    : {
+        left: `${Math.min(Math.max(10, b.x + b.w / 2 - W / 2), w - W - 10)}px`,
+        width: `${W}px`,
+        ...(b.y + b.h / 2 > h / 2
+          ? { bottom: `${h - b.y + 10}px` }
+          : { top: `${b.y + b.h + 10}px` }),
+      }
+  fed.value = row
+  clearTimeout(fedTimer)
+  fedTimer = setTimeout(() => (fed.value = null), 9000)
+}
+
 // ---- line 4, lifted ----
 const phoneUp = ref(false)
 const answered = ref<ReturnType<typeof pickNext>>()
@@ -244,6 +270,7 @@ async function start() {
         agents,
         assets: () => toCrt('ch 4'),
         tap: coarse.value,
+        fed: onFed,
       },
       onMark(m) {
         mk.value = m
@@ -306,6 +333,7 @@ onUnmounted(() => {
   removeEventListener('keyup', onKey)
   seen?.disconnect()
   clearTimeout(offerTimer)
+  clearTimeout(fedTimer)
   desk?.dispose()
   desk = null
 })
@@ -336,8 +364,8 @@ onUnmounted(() => {
       <DeskOverlay
         v-if="live"
         :mk="mk" :label="mkLabel" :line="mkLine" :glows="glows" :rew="rew" :hour="hour" :offer="offer"
-        :phone-up="phoneUp" :answered="answered" :reading="reading"
-        @shut="shut" @dismiss="offer = null"
+        :phone-up="phoneUp" :answered="answered" :reading="reading" :fed="fed" :fed-at="fedAt"
+        @shut="shut" @dismiss="offer = null" @unfeed="fed = null"
       />
     </div>
     <ol class="keys" aria-label="On the desk">
@@ -504,7 +532,7 @@ html.desk3d .skybar,
   height: 26px;
   padding: 0;
   justify-content: center;
-  font-size: 9px;
+  font-size: 10px;
 }
 .looks {
   flex: none;

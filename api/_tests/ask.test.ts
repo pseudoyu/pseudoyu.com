@@ -222,7 +222,6 @@ describe('POST /api/ask', () => {
     delete process.env.GEMINI_API_KEY
     const boot = JSON.parse(readFileSync(new URL('../_data/boot-answers.json', import.meta.url), 'utf8')) as Record<string, string>
     assert.deepEqual(Object.keys(boot).sort(), [
-      'show me the house',
       'what is on the daily feed',
       'what should i read',
       'who is pseudoyu',
@@ -474,6 +473,31 @@ describe('POST /api/ask', () => {
       ],
     })
     assert.equal(said(out), 'TWO SUBJECTS [IMG img7]')
+  })
+
+  it('puts a named subject\'s whole count and newest sighting before the hits', async () => {
+    useSearch(async () => [], q => q.includes('捏捏')
+      ? {
+          entity: '捏捏',
+          key: 'nienie',
+          kind: 'pet',
+          sightings: 81,
+          first: '2022-11-17',
+          last: '2025-12-02',
+          photos: [],
+          records: [
+            {
+              no: 203,
+              path: '/posts/r203',
+              title: '2025 年末回顾',
+              date: '2025-12-31',
+            },
+          ],
+        }
+      : null)
+    const calls = stubFetch(stream(['SUBJECT LOCATED']))
+    await (await ask('where is 捏捏')).text()
+    assert.match(turnOf(calls.at(-1)!), /SUBJECT 捏捏 · 81 sightings in the archive · first seen 2022-11-17 · last seen 2025-12-02 · newest records R-203 2025-12-31/)
   })
 
   it('answers from the records alone when the archive\'s search fails', async () => {

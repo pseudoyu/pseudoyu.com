@@ -172,8 +172,13 @@ useHead({
       <RouterLink v-if="paged && mounted" class="btn" :to="tag ? { path: '/daily', query: { tag } } : '/daily'">
         Show latest
       </RouterLink>
-      <a class="btn" :href="`https://t.me/${CHANNEL}`" target="_blank" rel="noopener">Telegram</a>
-      <a class="btn" href="/daily/feed.xml" target="_blank">RSS</a>
+      <span class="follow">
+        <span class="lbl" aria-hidden="true">Follow</span>
+        <span class="seg" role="group" aria-label="Follow">
+          <a :href="`https://t.me/${CHANNEL}`" target="_blank" rel="noopener">Telegram</a>
+          <a href="/daily/feed.xml" target="_blank">RSS</a>
+        </span>
+      </span>
     </div>
 
     <div class="tbl daily">
@@ -221,6 +226,13 @@ useHead({
   align-items: center;
   gap: 8px;
   margin-bottom: 16px;
+}
+/* the two ways to follow as one control, at the row's end */
+.follow {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .tr.band {
   grid-template-columns: minmax(0, 1fr);

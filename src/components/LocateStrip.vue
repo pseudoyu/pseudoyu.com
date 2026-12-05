@@ -3,7 +3,8 @@ import type { Located } from '../../api/_lib/memory-core'
 import { recordNo } from '~/logics/machine'
 
 // LOCATE's photos in the CRT (src/logics/locate.ts): each a camera frame, the picture in the glass's ink, the subject in
-// the yellow corner box, everything else seen in a white one. A frame opens the record at that photo. Two to the glass,
+// a corner box and everything else seen in a plain white one. The subject's box and name are white too, and turn yellow
+// only on the frame under the pointer or the keys: yellow is for the one thing in focus. A frame opens the record at that photo. Two to the glass,
 // three from 1100 px; a finger or the wheel slides the rest in
 const props = defineProps<{ frames: Located['photos'], name: string }>()
 
@@ -130,6 +131,9 @@ function tag(f: Located['photos'][number]) {
   text-shadow: none;
   /* the camera tag's height: two lines, one without a day */
   --tag: 30px;
+  /* the subject's corners and name: white, as the irrelevant are; yellow in focus */
+  --m: var(--color-term-text);
+  --m-ink: var(--color-term);
 }
 .frame.one {
   --tag: 17px;
@@ -141,6 +145,8 @@ function tag(f: Located['photos'][number]) {
 }
 .frame:hover,
 .frame:focus-visible {
+  --m: var(--mark);
+  --m-ink: var(--color-on-sel);
   border-color: var(--mark);
   outline: none;
 }
@@ -165,7 +171,6 @@ img {
 }
 .box.y {
   border: 0;
-  --m: var(--mark);
   background:
     linear-gradient(var(--m), var(--m)) 0 0 / 10px 2px,
     linear-gradient(var(--m), var(--m)) 0 0 / 2px 10px,
@@ -204,8 +209,8 @@ img {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: var(--mark);
-  color: var(--color-on-sel);
+  background: var(--m);
+  color: var(--m-ink);
 }
 .tag {
   position: absolute;
@@ -234,7 +239,7 @@ img {
   }
   .tag {
     padding: 1px 5px;
-    font-size: 9px;
+    font-size: 10px;
     line-height: 12px;
   }
   .tag span + span {

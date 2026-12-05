@@ -305,6 +305,7 @@ const title = computed(() => route.path.startsWith('/daily/') && 'id' in route.p
       :lead="frontmatter.subtitle"
       :cmd="isRecord ? undefined : command"
       :note="frontmatter.cmdNote"
+      :lines="frontmatter.cmdLines"
       :lang="frontmatter.lang"
       :class="[frontmatter.wrapperClass]"
     >
@@ -336,9 +337,12 @@ const title = computed(() => route.path.startsWith('/daily/') && 'id' in route.p
       </p>
     </PageHead>
     <div class="sect pbody">
-      <ClientOnly v-if="isRecord">
-        <ChannelRail place="fold" />
-      </ClientOnly>
+      <!-- the folded Contents is drawn once the page runs; its room is in the HTML (machine.css, .rail-fold-slot) -->
+      <div v-if="isRecord" class="rail-fold-slot">
+        <ClientOnly>
+          <ChannelRail place="fold" />
+        </ClientOnly>
+      </div>
       <article
         ref="content"
         :lang="frontmatter.lang"

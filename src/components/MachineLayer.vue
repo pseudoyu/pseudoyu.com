@@ -282,11 +282,13 @@ const labelAt = ref<[number, number] | null>(null)
 const frameOn = ref(false)
 let framed: Element | null = null
 let relabel: MutationObserver | undefined
-function place(t: Element, pad = 4) {
+function place(t: Element, pad = 4, snap = false) {
   const f = frame.value
   if (!f)
     return
   const r = t.getBoundingClientRect()
+  // a scroll moves the frame with its target at once; the slide is for moving to another target
+  f.classList.toggle('snap', snap)
   f.style.transform = `translate(${r.left - pad}px,${r.top - pad}px)`
   f.style.width = `${r.width + pad * 2}px`
   f.style.height = `${r.height + pad * 2}px`
@@ -302,7 +304,7 @@ function place(t: Element, pad = 4) {
     })
   }
   framed = t
-  nextTick(() => labelAt.value = labelSpot(r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2))
+  nextTick(() => labelAt.value = labelSpot(t, r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2))
 }
 onMounted(() => relabel = new MutationObserver(() => framed && place(framed)))
 /** Any text of the page under the box (x, y, w, h): a grid of points, each checked against the text it lands on */
@@ -327,13 +329,21 @@ function textUnder(x: number, y: number, w: number, h: number) {
   }
   return false
 }
-// the label goes where it covers no text: above the frame, out to its left or right, or below; nowhere if all are taken
-function labelSpot(x: number, y: number, w: number, h: number): [number, number] | null {
+// the label goes where it covers no text and stays inside the window round the thing (else the screen): above the
+// frame, out to its left or right, below, or above and ending at its right edge; nowhere if all are taken
+function labelSpot(t: Element, x: number, y: number, w: number, h: number): [number, number] | null {
   const b = frame.value?.querySelector('b')
   if (!b || !frameLabel.value)
     return null
   const lw = b.offsetWidth
   const lh = b.offsetHeight
+  const win = t.closest('.win')?.getBoundingClientRect()
+  const [lo, hi] = win
+    ? [
+        Math.max(0, win.left),
+        Math.min(innerWidth, win.right),
+      ]
+    : [0, innerWidth]
   const spots: [number, number][] = [
     [0, -lh - 3],
     [-lw - 6, 0],
@@ -341,7 +351,7 @@ function labelSpot(x: number, y: number, w: number, h: number): [number, number]
     [0, h + 3],
     [w - lw, -lh - 3],
   ]
-  return spots.find(([dx, dy]) => x + dx >= 0 && x + dx + lw <= innerWidth && y + dy >= 0 && !textUnder(x + dx, y + dy, lw, lh)) ?? null
+  return spots.find(([dx, dy]) => x + dx >= lo && x + dx + lw <= hi && y + dy >= 0 && !textUnder(x + dx, y + dy, lw, lh)) ?? null
 }
 function unframe() {
   frameOn.value = false
@@ -370,7 +380,7 @@ useEventListener(document, 'pointerdown', (e: PointerEvent) => {
 useEventListener(document, 'pointerup', () => framed && place(framed))
 useEventListener(window, 'scroll', () => {
   if (framed && framed.isConnected)
-    place(framed)
+    place(framed, 4, true)
   else if (framed)
     unframe()
 }, { passive: true })

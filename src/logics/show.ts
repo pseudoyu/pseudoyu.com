@@ -1,8 +1,9 @@
 import type { Ref } from 'vue'
-import manifest from '../../public/assets/show/manifest.json'
+import manifest from './show-manifest.json'
 
 // Slots Yu can fill with files of their own (public/assets/show/README.md). The manifest is bundled, so an empty
-// slot costs no request; a slot not listed falls back to what we draw and synthesise ourselves
+// slot costs no request; a slot not listed falls back to what we draw and synthesise ourselves. It lives here, not
+// beside the files: Vite won't bundle a JSON imported from public/
 export type Slot = 'boot' | 'irrelevant' | 'samaritan' | 'grid' | 'bear' | 'blip' | 'ring'
 
 const files = manifest as Partial<Record<Slot, string>>

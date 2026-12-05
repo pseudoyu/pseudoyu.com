@@ -26,7 +26,7 @@ const items = computed(() => printed.value.flatMap((i) => {
     return []
   return [
     {
-      id: p.id,
+      id: String(p.id),
       at: jst(p.datetime),
       t: dailyText(p).slice(0, 64),
       clue: false,

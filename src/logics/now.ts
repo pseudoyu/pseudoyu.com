@@ -1,6 +1,6 @@
 import type { MaybeElementRef } from '@vueuse/core'
 import type { Now } from '../../api/now'
-import { crtSay } from './machine'
+import { say } from './machine'
 
 export type { Now }
 
@@ -37,7 +37,9 @@ async function ask() {
     down.value = true
     if (!saidDown) {
       saidDown = true
-      crtSay([DOWN_LINE], 'd')
+      // on the notice line over the page, as its RESTORED is: in the CRT it came seconds after the boot and pushed its
+      // lines up a row (a layout shift)
+      say(DOWN_LINE)
     }
   }
 }

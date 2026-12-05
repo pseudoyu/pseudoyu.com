@@ -189,7 +189,7 @@ svg * {
 .when {
   position: absolute;
   transform: translate(-50%, 6px);
-  font: 500 9px/1 var(--font-mono);
+  font: 500 10px/1 var(--font-mono);
   letter-spacing: 0.04em;
   color: var(--color-text-secondary);
   pointer-events: none;
@@ -205,7 +205,7 @@ svg * {
   display: flex;
   justify-content: space-between;
   padding: 0 1px;
-  font: 500 9px/12px var(--font-mono);
+  font: 500 10px/12px var(--font-mono);
   color: var(--color-text-muted);
   pointer-events: none;
 }

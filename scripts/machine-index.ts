@@ -528,7 +528,7 @@ async function caption(im: Img): Promise<Caption> {
 }
 
 async function embed(texts: string[]) {
-  const out: (number[] | null)[] = Array.from({ length: texts.length }).fill(null)
+  const out: (number[] | null)[] = texts.map(() => null)
   const todo: number[] = []
   for (let i = 0; i < texts.length; i++) {
     const f = `${CACHE}/embed/${sha1(`${EMBED}|${DIMS}|${texts[i]}`)}.json`

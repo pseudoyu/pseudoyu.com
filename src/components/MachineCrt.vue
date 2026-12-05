@@ -105,13 +105,22 @@ useIntervalFn(() => {
 }, 4000)
 // the newest line stays in view unless the visitor has scrolled back; typing brings it back
 let stuck = true
+// lines above the glass: its top line fades, so a half-cut line never shows
+const cut = ref(false)
 function onScroll() {
   const s = scroller.value!
   stuck = s.scrollHeight - s.scrollTop - s.clientHeight < 8
+  cut.value = s.scrollTop > 0
 }
 function toEnd() {
   stuck = true
-  nextTick(() => scroller.value && (scroller.value.scrollTop = scroller.value.scrollHeight))
+  nextTick(() => {
+    const s = scroller.value
+    if (!s)
+      return
+    s.scrollTop = s.scrollHeight
+    cut.value = s.scrollTop > 0
+  })
 }
 watch([lines, cmd, picks], () => stuck && toEnd(), { deep: true, flush: 'post' })
 function onKey(e: KeyboardEvent) {
@@ -168,12 +177,17 @@ function pickKey(e: KeyboardEvent, i: number) {
     pickEls.value[to]?.focus()
 }
 
-// a letter typed anywhere on the set while it shows another channel: back to the terminal, the letter at its prompt
+// a letter typed anywhere on the set but the prompt (a channel button, a knob): the terminal, the letter at its prompt.
+// It goes no further, so M or G there is a letter, not the site's shortcut as well (MachineLayer.vue)
 function onSetKey(e: KeyboardEvent) {
-  if (!on.value || ch.value === 1 || e.key.length !== 1 || e.key === ' ' || e.metaKey || e.ctrlKey || e.altKey)
+  if (e.target === input.value || e.key.length !== 1 || e.key === ' ' || e.metaKey || e.ctrlKey || e.altKey)
+    return
+  e.stopPropagation()
+  if (!on.value)
     return
   e.preventDefault()
-  setCh(1)
+  if (ch.value !== 1)
+    setCh(1)
   cmd.value += e.key
   nextTick(() => input.value?.focus({ preventScroll: true }))
 }
@@ -641,7 +655,7 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
           <div class="in" @click="onGlass">
             <ShowFrame v-if="card" moment="boot" />
             <template v-if="ch === 1">
-              <div ref="scroller" class="scroll" @scroll.passive="onScroll">
+              <div ref="scroller" class="scroll" :class="{ cut }" @scroll.passive="onScroll">
                 <!-- only once it has lines: an empty one at the foot would move up as the boot fills it (a layout shift) -->
                 <div v-if="lines.length" class="out" aria-live="polite">
                   <template v-for="(l, i) in lines" :key="i">
@@ -843,7 +857,7 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 .plate {
@@ -861,11 +875,11 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
   font-weight: 600;
   color: var(--color-title-dim);
 }
-/* a paper label stuck on a little crooked */
+/* a paper label stuck on a little crooked; its type at the 10px floor, closer set to keep its width */
 .sticker {
   padding: 1px 4px;
-  font: 500 8px/10px var(--font-mono);
-  letter-spacing: 0.08em;
+  font: 500 10px/11px var(--font-mono);
+  letter-spacing: 0.02em;
   white-space: nowrap;
   color: var(--color-text-secondary);
   background: var(--face-a);
@@ -967,9 +981,13 @@ html.sam .glass {
   );
   transform: translateX(var(--sx));
 }
-/* off: a dark tube; on the way off the picture folds to a line, then a dot; on the way back it overshoots a little */
+/* off: a dark tube, the phosphor unlit; on the way off the picture folds to a line, then a dot; on the way back it
+   overshoots a little */
 .glass.dark .pic {
   visibility: hidden;
+}
+.glass.dark {
+  background: radial-gradient(120% 130% at 50% 45%, #0c0e12 0%, #060708 60%, #020203 100%);
 }
 .glass.pwr-off .pic {
   animation: pwr-off 300ms ease-in forwards;
@@ -1043,8 +1061,13 @@ html.sam .glass {
 .scroll::-webkit-scrollbar {
   display: none;
 }
-.out {
+/* whatever comes first (the lines, else the picks, else the prompt alone) takes the room above, so the prompt is on the
+   foot from the first paint and the boot's lines come in above it instead of pushing it down (a layout shift) */
+.scroll:not(.from-top) > :first-child {
   margin-top: auto;
+}
+.scroll.cut {
+  mask-image: linear-gradient(transparent, #000 1lh);
 }
 .scroll.from-top {
   top: 40px;
@@ -1338,8 +1361,8 @@ html.sam .glass {
   font: 600 12px/1 var(--font-mono);
 }
 .ch span {
-  font-size: 9px;
-  letter-spacing: 0.04em;
+  font-size: 10px;
+  letter-spacing: 0;
   color: inherit;
 }
 .chs.seg > .on::before {
@@ -1596,11 +1619,13 @@ html.sam .glass {
     order: 2;
     width: 100%;
   }
+  /* six channels and 10px names still fit a 375px phone */
   .chs.seg > .ch {
     flex: 1;
     flex-direction: row;
-    gap: 6px;
+    gap: 4px;
     height: 44px;
+    padding-inline: 3px;
   }
   .key {
     height: 44px;
@@ -1618,9 +1643,18 @@ html.sam .glass {
     height: 44px;
   }
 }
-/* a desk with a finger: the questions and keys at 44px too */
+/* a desk with a finger: the questions and keys at 44px too, and so is every line that opens something and the prompt */
 @media (pointer: coarse) {
   .pick {
+    min-height: 44px;
+  }
+  .hit,
+  .icp {
+    line-height: 44px;
+  }
+  .inp {
+    display: flex;
+    align-items: center;
     min-height: 44px;
   }
   .chs.seg > .ch,

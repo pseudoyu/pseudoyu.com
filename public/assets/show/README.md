@@ -1,7 +1,7 @@
 # Show slots
 
 Each moment below is drawn or synthesised by the site itself. To use a file of your own instead, put it in this folder
-and list it in `manifest.json` under its slot, e.g. `{ "boot": "boot.webp", "blip": "blip.mp3" }`. A slot not in the
+and list it in `src/logics/show-manifest.json` under its slot, e.g. `{ "boot": "boot.webp", "blip": "blip.mp3" }`. A slot not in the
 manifest is never requested. The manifest is bundled at build time, so a change needs a redeploy.
 
 | Slot         | File                  | Size                                     | Where                                                              |

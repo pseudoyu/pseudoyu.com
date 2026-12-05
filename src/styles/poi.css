@@ -75,8 +75,9 @@
   --ime-on-sel: #0a0a0a;
   --ime-pre: #f2e02a;
   --font-body:
-    'IBM Plex Sans', 'PingFang SC', 'Hiragino Sans', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+    'IBM Plex Sans', 'IBM Plex Sans Fallback', 'PingFang SC', 'Hiragino Sans', 'Noto Sans CJK SC', 'Microsoft YaHei',
+    system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'IBM Plex Mono Fallback', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
   --type-label: 500 11px/16px var(--font-mono);
   --type-data: 400 13px/20px var(--font-body);
   --type-body: 400 15px/24px var(--font-body);

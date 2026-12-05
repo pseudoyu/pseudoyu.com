@@ -2,7 +2,8 @@ import type { Rec } from '../crt-intent.js'
 import assert from 'node:assert/strict'
 // eslint-disable-next-line test/no-import-node-test
 import { describe, it } from 'node:test'
-import { intent, REFUSAL, topTopics, tune, typingLine, WHERE, yearsOf } from '../crt-intent.js'
+import { intent, REFUSAL, SELF_LINES, topTopics, tune, typingLine, WHERE, yearsOf } from '../crt-intent.js'
+import { isLocate } from '../locate.js'
 
 // newest first, as machineRecords gives them
 const T: [string, string, string][] = [
@@ -68,8 +69,6 @@ describe('the CRT in plain words', () => {
     for (const q of [
       'who is pseudoyu?',
       'about',
-      'who are you',
-      '你是谁',
     ]) {
       const a = ask(q)
       assert.equal(a.k, 'say', q)
@@ -78,6 +77,24 @@ describe('the CRT in plain words', () => {
         ? a.lines.join('\n')
         : '', /PSEUDOYU[\s\S]*CLASS[\s\S]*ASAKUSA, TOKYO[\s\S]*RECORDS {2}10 SINCE 2020/)
     }
+  })
+
+  it('answers who it is as itself, then offers the admin\'s file', () => {
+    for (const q of [
+      'who are you',
+      'who are you?',
+      '你是谁',
+      'what are you',
+    ]) {
+      const a = ask(q)
+      assert.deepEqual(a, { k: 'say', lines: SELF_LINES }, q)
+    }
+    assert.match(SELF_LINES[0], /^I AM THE MACHINE/)
+    // the offer it ends on is a line that gives the file
+    const file = ask(SELF_LINES.at(-1)!.split(': TYPE ')[1])
+    assert.match(file.k === 'say'
+      ? file.lines[0]
+      : '', /^SUBJECT {2}PSEUDOYU/)
   })
 
   it('says where only to the city', () => {
@@ -101,12 +118,26 @@ describe('the CRT in plain words', () => {
       '你的公司',
       '2023 work',
       '工作',
+      '你在哪家公司上班',
+      'where is your office',
     ]) {
       assert.deepEqual(ask(q), {
         k: 'say',
         lines: [REFUSAL],
       }, q)
     }
+  })
+
+  it('leaves a job question to the refusal, not LOCATE, so it is refused once', () => {
+    for (const q of [
+      '你在哪家公司上班',
+      '公司在哪',
+      'where is your office',
+      'locate the company',
+    ])
+      assert.equal(isLocate(q), false, q)
+    for (const q of ['locate 捏捏', '捏捏在哪', 'where is 饭饭'])
+      assert.equal(isLocate(q), true, q)
   })
 
   it('counts a year and lists its latest five', () => {
@@ -144,6 +175,68 @@ describe('the CRT in plain words', () => {
     assert.match(a.k === 'say'
       ? a.lines[0]
       : '', /^NO MATCH IN 10 RECORDS\. TRY weekly, \w+, \w+$/)
+  })
+})
+
+describe('the search behind a question', () => {
+  // titles as the archive has them, newest first
+  const S: [string, string][] = [
+    ['/zh/2023/06/01/weekly_review_20230601', '周报 #40 - 东京'],
+    ['/zh/2022/07/01/two_phase_commit_contract_practice_in_solidity', '通过状态锁在 Solidity 智能合约中实现两阶段提交'],
+    ['/zh/2022/06/09/learn_solidity_from_scratch_hardhat', 'Solidity 智能合约开发 - Hardhat 框架使用'],
+    ['/zh/2022/06/08/learn_solidity_from_scratch_ethersjs', 'Solidity 智能合约开发 - 玩转 ethers.js'],
+    ['/zh/2022/05/22/migrate_your_files_to_onedrive_using_mover_io', '通过 mover.io 服务无缝迁移云端网盘文件至 OneDrive'],
+    ['/zh/2021/04/02/docker_self_host_notes', 'Docker 自建服务笔记'],
+  ]
+  const rs: Rec[] = S.map(([path, title], i) => ({
+    path,
+    title,
+    date: '2022-01-01T12:00:00+09:00',
+    no: S.length - i,
+  }))
+  const q = (s: string) => intent(s, rs, 2026)
+  const nomatch = (s: string) => {
+    const a = q(s)
+    assert.equal(a.k, 'say', s)
+    assert.ok(a.k === 'say' && a.miss && /^NO MATCH IN 6 RECORDS\. TRY /.test(a.lines[0]), s)
+  }
+
+  it('matches whole words, so "so" is not in Solidity', () => {
+    const a = q('why does it watch me so closely')
+    assert.ok(!(a.k === 'list' && a.hits.some(r => /solidity/i.test(r.title))))
+    nomatch('why does it watch me so closely')
+  })
+
+  it('does not take "move" for mover.io', () => {
+    const a = q('how did pseudoyu decide to move to tokyo')
+    assert.ok(!(a.k === 'list' && /mover/.test(a.hits[0].title)))
+    // one word of three (tokyo) is under half: no match, and the hints
+    nomatch('how did pseudoyu decide to move to tokyo')
+  })
+
+  it('drops stopwords and Latin words under three letters', () => {
+    nomatch('is it so')
+    nomatch('me an ox')
+    assert.equal(q('ethers').k, 'list')
+  })
+
+  it('ranks by how many of the words a record holds', () => {
+    const a = q('solidity hardhat')
+    assert.equal(a.k === 'list' && a.hits[0].title, 'Solidity 智能合约开发 - Hardhat 框架使用')
+    // half the words is enough to be listed, behind the record that holds both
+    assert.equal(a.k === 'list' && a.head, '3 MATCHES IN 6 RECORDS')
+    // a plural holds its singular, and a topic counts though no title says it
+    const b = q('docker contracts')
+    assert.deepEqual(b.k === 'list' && b.hits.map(r => r.no), [1, 5])
+    assert.equal((q('tokyo') as any).hits?.[0]?.no, 6)
+  })
+
+  it('finds a long Chinese phrase by half its pairs of characters', () => {
+    const a = q('智能合约的开发框架')
+    assert.equal(a.k, 'list')
+    assert.match(a.k === 'list'
+      ? a.hits[0].title
+      : '', /智能合约开发/)
   })
 })
 

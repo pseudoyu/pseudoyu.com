@@ -8,7 +8,7 @@
     <a
       href="https://github.com/sponsors/pseudoyu"
       target="_blank"
-      class="btn primary"
+      class="btn ask"
     >
       Sponsor to support pseudoyu
     </a>

@@ -2,12 +2,13 @@
 // the index knows (api/_data/index/entities.json, by scripts/machine-index.ts), loaded the first time; no network
 import type { Entities, Located } from '../../api/_lib/memory-core'
 import type { MachineRecord } from './machine'
+import { asksWork } from './crt-intent'
 
 const FORM = /^\s*(?:locate|where\s+is|where's|定位)\s*\S|\S\s*在哪/i
 
-/** Whether a line asks where something is */
+/** Whether a line asks where something is; where someone works is never one (crt-intent.ts refuses it once) */
 export function isLocate(s: string) {
-  return FORM.test(s)
+  return FORM.test(s) && !asksWork(s)
 }
 
 /** The subject the line names, or null */
