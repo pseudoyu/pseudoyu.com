@@ -1,8 +1,7 @@
 ---
 title: 和 pseudoyu 聊聊天！
 display: 聊聊天！
-description: 和 pseudoyu 聊聊天
-image: https://pseudoyu.com/og/chat.png
+description: Line 4. Lift the handset to book a chat or a consult with pseudoyu.
 cmd: 'pickup line-4'
 cmdNote: 'line 4'
 head: false

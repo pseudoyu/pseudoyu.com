@@ -1,5 +1,5 @@
 import type { PluginSimple as MarkdownItPlugin } from 'markdown-exit'
-import { basename, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import MarkdownItShiki from '@shikijs/markdown-exit'
 import { transformerNotationDiff, transformerNotationHighlight, transformerNotationWordHighlight } from '@shikijs/transformers'
 import { rendererRich, transformerTwoslash } from '@shikijs/twoslash'
@@ -25,10 +25,11 @@ import SVG from 'vite-svg-loader'
 import { VueRouterAutoImports } from 'vue-router/unplugin'
 import VueRouter from 'vue-router/vite'
 import { MachineData } from './scripts/machine-data.ts'
-import { generateOGImage } from './scripts/og.ts'
+import { ogMeta, ogPages } from './scripts/og/pages.ts'
 import { slugify } from './scripts/slugify.ts'
+import { routeOf } from './src/logics/og.ts'
 
-const promises: Promise<any>[] = []
+const previews = new Map(ogPages().map(p => [p.route, p]))
 // every linked picture's size, read once by scripts/image-sizes.ts: the page holds each box before the picture comes
 const imageSizes: Record<string, [number, number]> = fs.readJSONSync('data/image-sizes.json', { throws: false }) ?? {}
 
@@ -216,32 +217,12 @@ export default defineConfig({
           return `<span class="fig">${html}<span class="figcap">FIG ${String(env.fig).padStart(2, '0')}${said}</span></span>`
         }
       },
+      // every page's link preview (scripts/og/pages.ts): its card drawn by scripts/og/build.ts before this build, and
+      // the words a chat app shows beside it
       frontmatterPreprocess(frontmatter, options, id, defaults) {
-        (() => {
-          if (!id.endsWith('.md'))
-            return
-          const route = basename(id, '.md')
-          if (route === 'index' || frontmatter.image || !frontmatter.title)
-            return
-
-          // Try to extract the first image from markdown content
-          // Only match images hosted on image.pseudoyu.com/images/
-          const content = fs.readFileSync(id, 'utf-8')
-          const imageMatch = content.match(/!\[.*?\]\((https:\/\/image\.pseudoyu\.com\/images\/[^)]+)\)/)
-          if (imageMatch) {
-            frontmatter.image = imageMatch[1]
-            return
-          }
-
-          // Fallback: generate OG image if no image found in content
-          const path = `og/${route}.png`
-          promises.push(
-            fs.existsSync(`${id.slice(0, -3)}.png`)
-              ? fs.copy(`${id.slice(0, -3)}.png`, `public/${path}`)
-              : generateOg(frontmatter.title!.trim(), `public/${path}`),
-          )
-          frontmatter.image = `https://www.pseudoyu.com/${path}`
-        })()
+        const page = previews.get(routeOf(id))
+        if (page)
+          Object.assign(frontmatter, ogMeta(page, String(frontmatter.ogTitle || frontmatter.title || 'pseudoyu')))
         const head = defaults(frontmatter, options)
         return { head, frontmatter }
       },
@@ -279,13 +260,6 @@ export default defineConfig({
     }),
 
     Exclude(),
-
-    {
-      name: 'await',
-      async closeBundle() {
-        await Promise.all(promises)
-      },
-    },
 
     // Serve the Vercel functions in api/ during `pnpm dev`, with the /daily/feed.xml rewrite from vercel.json
     {
@@ -351,10 +325,3 @@ export default defineConfig({
     ],
   },
 })
-
-async function generateOg(title: string, output: string) {
-  if (fs.existsSync(output))
-    return
-
-  await generateOGImage({ title }, output)
-}

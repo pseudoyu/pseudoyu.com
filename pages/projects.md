@@ -2,7 +2,7 @@
 title: Projects - pseudoyu
 display: Projects
 subtitle: Projects that I created or maintain.
-description: List of projects that I am proud of
+description: Projects pseudoyu created or maintains, RSSHub and Web3Insight among them.
 projects:
   Current Focus:
     - name: 'Web3Insight'

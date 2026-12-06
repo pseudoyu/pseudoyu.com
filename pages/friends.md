@@ -1,8 +1,7 @@
 ---
 title: 友链
 display: Friends
-description: pseudoyu's Friends
-image: https://www.pseudoyu.com/og/friends.png
+description: Friends whose sites pseudoyu keeps reading.
 subtitle: Friends whose sites I keep reading. Each name goes to their site.
 cmd: 'associates'
 cmdNote: 'on file'

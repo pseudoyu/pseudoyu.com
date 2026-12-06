@@ -1,6 +1,6 @@
 ---
 title: Photos - pseudoyu
-description: Photos by pseudoyu
+description: Photos taken by pseudoyu, printed large.
 display: Photos
 subtitle: Photos I've taken. Open one to see it large, then flip through with ‹ › or the arrow keys.
 cmd: 'open photos/'

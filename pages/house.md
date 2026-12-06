@@ -1,7 +1,7 @@
 ---
 title: House - pseudoyu
 display: House
-description: pseudoyu's 2LDK, heyanpo
+description: The flat pseudoyu lives in, as heyanpo draws it in pixels. Send the admin to a room.
 head: false
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: pseudoyu
-description: pseudoyu's Portfolio
-image: https://www.pseudoyu.com/og.png
+ogTitle: pseudoyu, in Asakusa, Tokyo, is talking to agents.
+description: Indie developer & AI enthusiast. Posts, notes, a Daily feed and photos, written here since 2020.
 head: false
 ---
 

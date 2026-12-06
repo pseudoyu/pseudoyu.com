@@ -1,5 +1,6 @@
 ---
 title: Notes - pseudoyu
+description: Shorter ones by pseudoyu, translations and course notes among them.
 display: ''
 head: false
 ---

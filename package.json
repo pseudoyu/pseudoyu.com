@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.26.0",
   "scripts": {
-    "build": "tsx ./scripts/records.ts && cross-env NODE_ENV=production vite-ssg build && tsx ./scripts/check-client-index.ts && tsx ./scripts/copy-fonts.ts && tsx ./scripts/rss.ts && cp _redirects dist/_redirects",
+    "build": "tsx ./scripts/records.ts && tsx ./scripts/og/build.ts && cross-env NODE_ENV=production vite-ssg build && tsx ./scripts/check-client-index.ts && tsx ./scripts/copy-fonts.ts && tsx ./scripts/rss.ts && cp _redirects dist/_redirects",
     "dev": "vite --port 3333",
     "preview": "vite preview",
     "lint": "eslint .",

@@ -28,7 +28,7 @@ async function buildBlogRSS() {
 
   const options = {
     title: 'pseudoyu',
-    description: 'pseudoyu\'s Blog',
+    description: 'Posts by pseudoyu, indie developer & AI enthusiast in Asakusa, Tokyo. Since 2020.',
     id: 'https://www.pseudoyu.com/',
     link: 'https://www.pseudoyu.com/',
     copyright: 'CC BY-NC-SA 4.0 2020 © pseudoyu',
