@@ -7,14 +7,14 @@ import photos from '../../photos/data'
 // out of the first script: the CRT comes as soon as the page is up, the rest once the page is idle, each in a box its
 // size until then (the sizes are in the styles). The DOM objects only show where the desk cannot run
 const MachineCrt = later(() => import('./MachineCrt.vue'), { box: 'crt-box', when: 'now' })
-const AdminWatch = later(() => import('./AdminWatch.vue'), { box: 'watch-box' })
+const AdminWatch = later(() => import('./AdminWatch.vue'), { box: 'watch-box', when: 'visible' })
 const TraceMap = later(() => import('./TraceMap.vue'), { box: 'trace-box' })
 const ReceiptPrinter = later(() => import('./ReceiptPrinter.vue'), { box: 'box-printer' })
 const PhoneBooth = later(() => import('./PhoneBooth.vue'), { box: 'box-booth' })
 const HouseBlueprint = later(() => import('./HouseBlueprint.vue'), { box: 'box-bp' })
 const PhotoPrints = later(() => import('./PhotoPrints.vue'), { box: 'box-prints' })
 const TapeShelf = later(() => import('./TapeShelf.vue'), { box: 'box-tapes' })
-const YearRecord = later(() => import('./YearRecord.vue'), { box: 'year-box' })
+const YearRecord = later(() => import('./YearRecord.vue'), { box: 'year-box', when: 'visible' })
 
 // The home page, laid out like the theme site's: a hero (the admin, one sentence, where he has lived) with the CRT,
 // then grooved sections. The first is a desk where the sections of the site are things to play with
