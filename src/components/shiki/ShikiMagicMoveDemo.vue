@@ -2,6 +2,7 @@
 import { ShikiMagicMove } from '@shikijs/magic-move/vue'
 import { useShikiStore } from '~/store/shiki'
 import { code1, code2 } from './ShikiMagicMoveDemoCode'
+import '@shikijs/magic-move/style.css'
 
 const index = ref(1)
 const code = computed(() => index.value === 1

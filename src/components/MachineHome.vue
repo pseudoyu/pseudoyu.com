@@ -2,7 +2,7 @@
 import { later } from '~/logics/later'
 import { analysis, machineRecords, recordNo, reducedMotion } from '~/logics/machine'
 import { useNow } from '~/logics/now'
-import photos from '../../photos/data'
+import { remotePhotoFiles } from '../../photos/files'
 
 // out of the first script: the CRT comes as soon as the page is up, the rest once the page is idle, each in a box its
 // size until then (the sizes are in the styles). The DOM objects only show where the desk cannot run
@@ -83,6 +83,8 @@ useIntervalFn(() => {
 const stats = analysis(records)
 // the desk's objects that each open a section, the five bays below
 const OBJECTS = 5
+// the prints' count without their captions and boxes, which only the desk and /photos need
+const photoCount = remotePhotoFiles.length
 </script>
 
 <template>
@@ -172,9 +174,9 @@ const OBJECTS = 5
               <PhotoPrints />
             </div>
             <RouterLink class="plate" to="/photos" data-lock="/photos">
-              Photos <i>{{ photos.length }} · <span class="fine">click</span><span class="tap">tap</span> to shuffle</i>
+              Photos <i>{{ photoCount }} · <span class="fine">click</span><span class="tap">tap</span> to shuffle</i>
             </RouterLink>
-            <span class="an mv-only">{{ photos.length }} prints · shot by admin</span>
+            <span class="an mv-only">{{ photoCount }} prints · shot by admin</span>
           </div>
           <div class="bay tapes-bay">
             <div class="obj">

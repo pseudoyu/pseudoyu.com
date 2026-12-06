@@ -81,8 +81,8 @@ watch(() => route.path, () => setTimeout(relabel, 400))
 // the phone's Menu closes once a link in it is followed
 const menu = ref<HTMLDetailsElement>()
 watch(() => route.path, () => menu.value?.removeAttribute('open'))
-// the admin's cell and its live feed stay out of the first script
-const AdminLamp = defineAsyncComponent(() => import('./AdminLamp.vue'))
+// the admin's cell and its live feed stay out of the first script (later keeps vite-ssg from preloading it)
+const AdminLamp = later(() => import('./AdminLamp.vue'), { when: 'now' })
 // so do the anomaly notice and its list of names
 const FindNotice = later(() => import('./FindNotice.vue'))
 // the anomaly tag hangs under the notice line, moved there and not pushed, so a line said while it shows moves nothing

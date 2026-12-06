@@ -8,7 +8,6 @@ import { useNow } from '~/logics/now'
 import { clock, crossing, LOOKS, nextTurn, replay, sky, skyHeld, skyMode, stepAt } from '~/logics/sky'
 import { ringTone, sfx } from '~/logics/sound'
 import { deskMode } from '~/three/desk/quality'
-import photos from '../../photos/data'
 
 // what lies over the picture once the desk runs: its chunk is fetched with the scene's
 const overlay = () => import('./DeskOverlay.vue')
@@ -300,7 +299,11 @@ async function start() {
   await nextTick()
   await document.fonts?.ready
   overlay()
-  scene = await import('~/three/desk')
+  const [loadedScene, { default: photos }] = await Promise.all([
+    import('~/three/desk'),
+    import('../../photos/data'),
+  ])
+  scene = loadedScene
   if (!canvas.value)
     return
   try {

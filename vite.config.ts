@@ -43,8 +43,6 @@ export default defineConfig({
       'vue',
       'vue-router',
       '@vueuse/core',
-      'dayjs',
-      'dayjs/plugin/localizedFormat',
     ],
   },
   plugins: [
@@ -62,11 +60,26 @@ export default defineConfig({
         if (!path)
           return
 
-        if (!path.includes('projects.md') && path.endsWith('.md')) {
+        // only the lists of records read this (machineRecords, ListPosts), and it ships in every page's first script:
+        // records only, and only the fields those lists use. A page gets its own frontmatter from the markdown plugin
+        if (/\/pages\/(?:posts|zh|notes)\//.test(path) && path.endsWith('.md')) {
           const { data } = matter(fs.readFileSync(path, 'utf-8'))
-          route.addToMeta({
-            frontmatter: data,
-          })
+          if (data.date && !data.draft) {
+            const keep = [
+              'title',
+              'date',
+              'type',
+              'lang',
+              'duration',
+              'redirect',
+              'recording',
+              'upcoming',
+              'place',
+            ]
+            route.addToMeta({
+              frontmatter: Object.fromEntries(keep.filter(k => data[k] !== undefined).map(k => [k, data[k]])),
+            })
+          }
         }
       },
     }),

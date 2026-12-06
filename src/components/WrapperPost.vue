@@ -3,6 +3,7 @@ import { isDark } from '~/logics'
 import { lastSeen } from '~/logics/backup'
 import { found } from '~/logics/finds'
 import { jst } from '~/logics/jst'
+import { later } from '~/logics/later'
 import { jstDay, machineRecords, markOpened, markRead, pageName, recordNo } from '~/logics/machine'
 import { recordReads } from '~/logics/seen'
 
@@ -13,8 +14,8 @@ const { frontmatter } = defineProps({
   },
 })
 
-// only under a record, so not in the home's first script
-const RecordComplete = defineAsyncComponent(() => import('./RecordComplete.vue'))
+// only under a record, far below the fold: later keeps it out of first-screen preloads
+const RecordComplete = later(() => import('./RecordComplete.vue'))
 
 // Add TypeScript declarations for window properties
 declare global {
