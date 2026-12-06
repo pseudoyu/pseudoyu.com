@@ -927,8 +927,10 @@ const leaves = computed(() => {
   .cal li {
     overflow: visible;
   }
+  /* one line or two, the source grows up to a finger's height and its text stays on the tile's foot */
   .by {
-    padding-top: 12px;
+    min-height: 44px;
+    align-content: end;
   }
 }
 </style>

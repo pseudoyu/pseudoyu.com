@@ -285,4 +285,11 @@ function mediaBox(ratio = 1) {
     min-height: 44px;
   }
 }
+/* a link in the text gets a finger's height without moving the lines, on a touch screen of any width */
+@media (pointer: coarse) {
+  .daily-content :deep(a) {
+    padding: 13px 0;
+    background-clip: content-box;
+  }
+}
 </style>

@@ -145,7 +145,8 @@ function unfeed() {
     root.value?.querySelector<HTMLElement>('.keys [data-id="printer"]')?.focus({ preventScroll: true })
 }
 // where the printer and the mini stand in the picture, for the day's backup the one prints and the release the other
-// acknowledges (DeskOverlay); again when the picture resizes
+// acknowledges (DeskOverlay); again when the picture resizes, a frame later, once the desk has laid itself out for
+// the new size (its own observer runs after this one)
 type Box = { x: number, y: number, w: number, h: number } | null
 const boxes = shallowRef<{ printer: Box, mini: Box }>({ printer: null, mini: null })
 function measure() {
@@ -153,7 +154,7 @@ function measure() {
     ? { printer: desk.boxOf('printer') ?? null, mini: desk.boxOf('mini') ?? null }
     : { printer: null, mini: null }
 }
-useResizeObserver(canvas, measure)
+useResizeObserver(canvas, () => requestAnimationFrame(measure))
 watch(live, measure)
 
 // a press lands before the desk acts (on the release), so a press on the printer shuts this one and feeds the next

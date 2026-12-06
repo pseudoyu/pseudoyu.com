@@ -40,7 +40,6 @@
   --color-term-dim: #8d93a8;
   --color-term-edge: #2a3f73;
   --color-term-accent: #f2e02a;
-  --color-term-ok: #5ec98b;
   --face-a: #f3efe6;
   --face-b: #e2dccf;
   --face-hover-a: #faf8f3;
@@ -201,7 +200,6 @@ html.dark.sam {
   --color-term-dim: #7b827c;
   --color-term-edge: #3d423e;
   --color-term-accent: #eceeea;
-  --color-term-ok: #a9c7ab;
   --face-a: #ffffff;
   --face-b: #ffffff;
   --face-hover-a: #efefec;

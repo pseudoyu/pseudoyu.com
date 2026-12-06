@@ -14,7 +14,6 @@ export const TOKEN = {
   termText: '#ece4cf',
   termDim: '#8d93a8',
   sel: '#f2e02a',
-  ok: '#5ec98b',
   paper: '#f3ecd9',
 } as const
 
@@ -149,8 +148,9 @@ export function createMaterials() {
       emissive: new Color('#ffd9a0'),
       emissiveIntensity: 0,
     }),
-    ledGreen: std('#1d3324', white, 0.3, 0, {
-      emissive: new Color(TOKEN.ok),
+    // a status lamp lights cream, as the terminal's type: the Machine's grammar has no green
+    ledLamp: std('#2c2a25', white, 0.3, 0, {
+      emissive: new Color(TOKEN.termText),
       emissiveIntensity: 0,
     }),
     ledYellow: std('#3a3412', white, 0.3, 0, {

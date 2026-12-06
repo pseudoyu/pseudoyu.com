@@ -531,7 +531,7 @@ function buildPrinter(ctx: Ctx, o: Things): Thing {
   feedBtn.position.set(4.4, 2.2, 9)
   feedBtn.add(mesh(rbox(3.6, 1.6, 1, 0.3, 2).translate(0, -0.8, 0), mats.plasticDeep))
   lift.add(part(feedBtn, 'feed'))
-  const ledMat = mats.ledGreen.clone()
+  const ledMat = mats.ledLamp.clone()
   ctx.own(ledMat)
   const led = mesh(new SphereGeometry(0.34, 12, 8), ledMat, '', false)
   led.position.set(6.6, 5.6, 9.05)
@@ -1387,7 +1387,7 @@ function buildMini(ctx: Ctx, o: Things): Thing {
   alu.metalness = 0.15
   alu.roughness = 0.42
   const off = mats.ink
-  const on = mats.ledGreen.clone()
+  const on = mats.ledLamp.clone()
   on.emissiveIntensity = 2
   const W = 12.7
   const H = 3.6

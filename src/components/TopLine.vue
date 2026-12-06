@@ -85,6 +85,9 @@ watch(() => route.path, () => menu.value?.removeAttribute('open'))
 const AdminLamp = defineAsyncComponent(() => import('./AdminLamp.vue'))
 // so do the anomaly notice and its list of names
 const FindNotice = later(() => import('./FindNotice.vue'))
+// the anomaly tag hangs under the notice line, moved there and not pushed, so a line said while it shows moves nothing
+const nl = ref()
+const { height: nlH } = useElementSize(nl, undefined, { box: 'border-box' })
 </script>
 
 <template>
@@ -103,12 +106,13 @@ const FindNotice = later(() => import('./FindNotice.vue'))
     <span class="grow" />
     <!-- under the strip, over the page (never pushing it): the notice line, full width so any notice reads whole at
          any width, and the anomaly tag hanging under its right end -->
-    <div class="under">
+    <div class="under" :style="{ '--nl': `${nlH}px` }">
       <span class="nl-live" aria-live="polite">
         <Transition name="nl">
           <component
             :is="notice.to ? 'RouterLink' : 'span'"
             v-if="notice"
+            ref="nl"
             :key="notice.key"
             class="nl"
             :class="{ call: notice.to, threat: samaritanOn }"
@@ -212,9 +216,9 @@ a.nl:hover {
   text-decoration: underline;
 }
 .under :deep(.find) {
-  position: static;
-  align-self: flex-end;
-  margin-right: 8px;
+  top: 0;
+  transform: translateY(var(--nl));
+  transition: transform 120ms var(--ease-mark);
   pointer-events: auto;
 }
 .nl-enter-active {
@@ -352,7 +356,8 @@ a.nl:hover {
   .nl.call i {
     animation: none;
   }
-  .nl-enter-active {
+  .nl-enter-active,
+  .under :deep(.find) {
     transition: none;
   }
   .nl-enter-from {

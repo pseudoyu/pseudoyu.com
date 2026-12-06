@@ -1025,9 +1025,17 @@ button.c[aria-pressed='true'] .k::before {
   .yr {
     height: 688px;
   }
-  /* the streak's reading above is its tap; here a finger reads the week under it */
+  /* the bracket takes a finger's height down into the empty air over its weeks' bars; the plot stays put */
   .brk {
-    pointer-events: none;
+    z-index: 1;
+  }
+  .brk::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 44px;
   }
 }
 @media (pointer: coarse) and (720px < width < 1100px) {

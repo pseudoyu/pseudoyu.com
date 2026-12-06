@@ -63,7 +63,7 @@ const BURSTS = [
   {
     x: '90%',
     y: '9%',
-    c: '#8fe0a0',
+    c: '#f0b27a',
     d: '-3.1s',
   },
   {
@@ -355,7 +355,7 @@ watch(() => props.reading?.kind, (k) => {
 </template>
 
 <style scoped>
-/* the mini's lights breathing: a soft green over each lit one, slow, and still where motion is reduced */
+/* the mini's lights breathing: a soft cream over each lit one, slow, and still where motion is reduced */
 /* each burst: twelve 3px squares thrown out from a point in steps, so it reads as pixels, then gone for the rest of
    its 4.8s; the four are out of step with each other */
 .fw {
@@ -410,7 +410,7 @@ watch(() => props.reading?.kind, (k) => {
   height: calc(var(--r) * 2);
   margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(120 255 160 / 0.85), rgb(60 220 120 / 0.35) 45%, transparent);
+  background: radial-gradient(closest-side, rgb(255 248 230 / 0.85), rgb(236 228 207 / 0.35) 45%, transparent);
   mix-blend-mode: screen;
   animation: breathe 4.2s ease-in-out infinite;
 }

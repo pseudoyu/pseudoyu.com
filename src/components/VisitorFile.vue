@@ -342,7 +342,17 @@ watch(() => route.path, close)
 .done .wbar .meta {
   color: inherit;
 }
+.wbar > span:not(.grow) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* on a phone the file's name stays whole and the note gives way; the close never does */
+#vf-t {
+  flex-shrink: 0;
+}
 .wx {
+  flex: none;
   width: 24px;
   height: 22px;
   display: inline-flex;
