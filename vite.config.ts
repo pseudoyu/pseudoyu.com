@@ -344,10 +344,12 @@ export default defineConfig({
 
   ssgOptions: {
     formatting: 'minify',
-    // Daily posts load in the browser, so every /daily/:id shares one prerendered shell (rewritten in vercel.json)
+    // Daily posts load in the browser, so every /daily/:id shares one prerendered shell (rewritten in vercel.json).
+    // /404 is the lost page written out as 404.html, which Vercel serves for any path the site does not have
     includedRoutes: paths => [
       ...paths.filter(path => !path.includes(':') && !path.includes('*')),
       '/daily/0',
+      '/404',
     ],
   },
 })
