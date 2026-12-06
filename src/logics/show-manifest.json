@@ -1,1 +1,26 @@
-{}
+{
+  "boot-sound": "boot-sound.mp3",
+  "type": "type.mp3",
+  "scan": "scan.mp3",
+  "unscan": "unscan.mp3",
+  "tune": "tune.mp3",
+  "samaritan-sound": "samaritan-sound.mp3",
+  "blip": "blip.mp3",
+  "ring": "ring.mp3",
+  "press": "press.mp3",
+  "release": "release.mp3",
+  "latch": "latch.mp3",
+  "knob": "knob.mp3",
+  "power-off": "power-off.mp3",
+  "degauss": "degauss.mp3",
+  "keystroke": "keystroke.mp3",
+  "intercept": "intercept.mp3",
+  "desk-press": "desk-press.mp3",
+  "printer-feed": "printer-feed.mp3",
+  "printer-tear": "printer-tear.mp3",
+  "print": "print.mp3",
+  "handset-up": "handset-up.mp3",
+  "handset-down": "handset-down.mp3",
+  "dtmf": "dtmf.mp3",
+  "tape": "tape.mp3"
+}

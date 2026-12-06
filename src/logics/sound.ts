@@ -1,105 +1,66 @@
-import { showFile } from './show'
+import type { Sfx } from './sfx'
+import { machineView, samaritanOn } from './machine'
+import { showSounds } from './show'
 import { soundOn } from './sound-on'
 
 export { soundOn }
+export type { Sfx }
 
-// The site's two sounds, off until the visitor turns them on (remembered): a blip when the frame locks onto something,
-// and line 4's ring. Both are synthesised here; a file in the manifest (blip, ring) plays instead. Nothing is fetched
-// or played while it is off
-let ctx: AudioContext | undefined
-const buffers = new Map<string, Promise<AudioBuffer | undefined>>()
-
-function audio() {
-  if (!soundOn.value || typeof window === 'undefined' || document.hidden)
-    return
-  ctx ??= new AudioContext()
-  if (ctx.state === 'suspended')
-    ctx.resume().catch(() => {})
-  return ctx
-}
-
-function file(url: string, c: AudioContext) {
-  if (!buffers.has(url)) {
-    buffers.set(url, fetch(url)
-      .then(r => r.arrayBuffer())
-      .then(b => c.decodeAudioData(b))
-      .catch(() => undefined))
-  }
-  return buffers.get(url)!
-}
-
-/** A file from the manifest, if there is one; true if it took the call */
-function play(slot: 'blip' | 'ring', c: AudioContext) {
-  const url = showFile(slot)
-  if (!url)
-    return
-  const src = c.createBufferSource()
-  file(url, c).then((b) => {
-    if (!b || !soundOn.value)
+// The site's sounds: events the pages raise, each played from its file in the manifest (sfx.ts), silent without one.
+// On unless the visitor turns them off (remembered), and nothing at all, not even an AudioContext, before their first
+// click or key (the browser's rule), in a hidden tab, while off, or while the manifest lists no sound
+let armed = false
+// the player comes with the first gesture, never in the page's first script
+let bank: Promise<typeof import('./sfx')> | undefined
+if (typeof window !== 'undefined' && showSounds) {
+  const arm = (e: Event) => {
+    if (!e.isTrusted)
       return
-    src.buffer = b
-    src.connect(c.destination)
-    src.start()
+    armed = true
+    removeEventListener('pointerdown', arm, true)
+    removeEventListener('keydown', arm, true)
+    if (soundOn.value)
+      bank ??= import('./sfx')
+  }
+  addEventListener('pointerdown', arm, true)
+  addEventListener('keydown', arm, true)
+  // the view and the takeover each have a sound of their own, wherever they are started from
+  watch(machineView, v => sfx(v ? 'sweep' : 'unsweep'))
+  watch(samaritanOn, v => v && sfx('samaritan'))
+}
+
+function open() {
+  return showSounds && armed && soundOn.value && typeof window !== 'undefined' && !document.hidden
+}
+
+/**
+ * One of the machine's sounds: a key, a knob's notch, the tube, the printer, the handset. Rate-limited in sfx.ts, so a
+ * call per event is fine; one asked before the player has loaded and that would come late is dropped
+ */
+export function sfx(name: Sfx) {
+  if (!open())
+    return
+  const at = performance.now()
+  ;(bank ??= import('./sfx')).then(m => performance.now() - at < 150 && m.play(name))
+}
+
+/** The frame locks onto something */
+export function blip() {
+  sfx('blip')
+}
+
+/** Line 4 rings; returns its stop */
+export function ringTone() {
+  if (!open())
+    return () => {}
+  let stop: (() => void) | undefined
+  let hushed = false
+  ;(bank ??= import('./sfx')).then((m) => {
+    if (!hushed)
+      stop = m.play('ring')
   })
   return () => {
-    try {
-      src.stop()
-    }
-    catch {}
+    hushed = true
+    stop?.()
   }
-}
-
-function tone(c: AudioContext, freqs: number[], at: number, dur: number, vol: number, type: OscillatorType = 'sine') {
-  const g = c.createGain()
-  g.gain.setValueAtTime(0, at)
-  g.gain.linearRampToValueAtTime(vol, at + 0.004)
-  g.gain.setValueAtTime(vol, at + dur - 0.02)
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
-  g.connect(c.destination)
-  const oscs = freqs.map((f) => {
-    const o = c.createOscillator()
-    o.type = type
-    o.frequency.value = f
-    o.connect(g)
-    o.start(at)
-    o.stop(at + dur + 0.02)
-    return o
-  })
-  return oscs
-}
-
-let lastBlip = 0
-/** The frame locks: a short square blip, a fifth up, at most one in 70 ms */
-export function blip() {
-  const c = audio()
-  if (!c || performance.now() - lastBlip < 70)
-    return
-  lastBlip = performance.now()
-  if (play('blip', c))
-    return
-  const t = c.currentTime
-  tone(c, [1320], t, 0.035, 0.04, 'square')
-  tone(c, [1980], t + 0.04, 0.03, 0.03, 'square')
-}
-
-/** Line 4: `times` rings, each two short bursts of a two-tone bell, 1.6 s apart (the handset's shake). Returns stop */
-export function ringTone(times = 4) {
-  const c = audio()
-  if (!c)
-    return () => {}
-  const f = play('ring', c)
-  if (f)
-    return f
-  const t = c.currentTime + 0.02
-  const oscs: OscillatorNode[] = []
-  for (let i = 0; i < times; i++) {
-    for (const d of [0, 0.5])
-      oscs.push(...tone(c, [440, 480], t + i * 1.6 + d, 0.4, 0.05))
-  }
-  return () => oscs.forEach((o) => {
-    try {
-      o.stop()
-    }
-    catch {}
-  })
 }

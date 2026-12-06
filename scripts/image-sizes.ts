@@ -104,7 +104,7 @@ async function head(url: string, bytes: number) {
   return Buffer.from(await r.arrayBuffer())
 }
 
-async function probe(url: string) {
+export async function probe(url: string) {
   let b = await head(url, FIRST)
   let size = sizeOf(b)
   // a JPEG with a large EXIF block puts its frame header further in

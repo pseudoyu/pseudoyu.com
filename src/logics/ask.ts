@@ -9,10 +9,10 @@ import boot from '../../api/_data/boot-answers.json'
 import { norm, tierOf } from '../../api/_lib/tier'
 import { found } from './finds'
 import { recordNo } from './machine'
+import { fnv } from './number'
 
 export interface AskIO {
   q: string
-  visitor: string
   cls: string
   read: string[]
   records: MachineRecord[]
@@ -47,7 +47,8 @@ const SPIN = [
 // The wait, from the redesign's voice research: the show's own status lines, plus TRIANGULATING and RUNNING
 // SIMULATIONS (ours). ms from the start; the answer types once the last step is up, 2.4 s in (deep and sim 3.9 s),
 // 1.2 s for a visitor who has asked before. Deep and sim run options until the answer comes, up to 40 s for sim: each
-// new one strikes the one before UNDESIRED OUTCOME, and the count keeps climbing, so the glass never stands still
+// new one strikes the one before UNDESIRED OUTCOME, and the count keeps climbing, so the glass never stands still. An
+// option is numbered by the question's own hash; a simulation is one record weighed against one option still open
 const FLASH: [number, string][] = [
   [0, 'ROUTING TO THE MACHINE'],
   [250, 'VOICE ANALYSIS: UNKNOWN CALLER'],
@@ -122,7 +123,7 @@ export async function askMachine(io: AskIO) {
         const last = opts.at(-1)
         if (last)
           last.t += ' · UNDESIRED OUTCOME'
-        opts.push(push({ t: `OPTION ${comma(100000 + Math.floor(Math.random() * 3e6))}`, c: 'd' }))
+        opts.push(push({ t: `OPTION ${String(fnv(`${n}:${io.q}`) % 1e7).padStart(7, '0')}`, c: 'd' }))
         if (opts.length > 3)
           drop(opts.shift()!)
         later(option, ++n < 3
@@ -137,7 +138,7 @@ export async function askMachine(io: AskIO) {
         return
       wait.bar = SPIN[++k % SPIN.length]
       if (wait.t.startsWith('RUNNING SIMULATIONS')) {
-        runs += 9000 + Math.floor(Math.random() * 40000)
+        runs += io.records.length * Math.max(1, opts.length)
         wait.t = `RUNNING SIMULATIONS · ${comma(runs)}`
       }
       later(spin, 90)
@@ -168,8 +169,8 @@ export async function askMachine(io: AskIO) {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
+            // the visitor's Number stays in their browser
             q: io.q.slice(0, 240),
-            visitor: io.visitor,
             cls: io.cls,
             read: io.read,
           }),

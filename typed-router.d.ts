@@ -45,13 +45,6 @@ declare module 'vue-router/auto-routes' {
       { 404: ParamValue<false> },
       | never
     >,
-    '/about': RouteRecordInfo<
-      '/about',
-      '/about',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/chat': RouteRecordInfo<
       '/chat',
       '/chat',
@@ -1620,14 +1613,6 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | '404'
-    }
-    'pages/about.md': {
-      routes:
-        | '/about'
-      views:
-        | never
-      pathParamNames:
-        | never
     }
     'pages/chat.md': {
       routes:

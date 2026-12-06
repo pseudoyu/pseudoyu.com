@@ -43,6 +43,16 @@ const imageAt = computed(() => imageModel.value
   ? imageSet.value.indexOf(imageModel.value)
   : -1)
 
+// the open image's shape, from the size on its tag (the prints', the posts' figures') or what it has loaded: the window
+// takes its final size at once instead of growing as the full picture comes in
+const imageShape = computed(() => {
+  const img = imageModel.value
+  const w = Number(img?.getAttribute('width')) || img?.naturalWidth
+  const h = Number(img?.getAttribute('height')) || img?.naturalHeight
+  return w && h
+    ? { '--w': `${w}px`, '--r': w / h }
+    : undefined
+})
 function setImageModel(img: HTMLImageElement) {
   imageModel.value = img
   // a figure in a post is named by its number and alt ("FIG 03 · …"), as under it on the page
@@ -102,8 +112,11 @@ onKeyStroke('ArrowLeft', (e) => {
     e.preventDefault()
 })
 
+// closed from the keyboard, the image it returns to shows the ring; closed by a tap or click, it doesn't
+let byKey = false
 onKeyStroke('Escape', (e) => {
   if (imageModel.value) {
+    byKey = true
     imageModel.value = undefined
     e.preventDefault()
   }
@@ -123,8 +136,9 @@ watch(imageModel, async (img, was) => {
   else if (!img && opener) {
     if (!opener.hasAttribute('tabindex'))
       opener.tabIndex = -1
-    opener.focus({ preventScroll: true })
+    opener.focus({ preventScroll: true, focusVisible: byKey } as FocusOptions)
     opener = undefined
+    byKey = false
   }
 })
 function trap(e: KeyboardEvent) {
@@ -177,7 +191,7 @@ function trap(e: KeyboardEvent) {
             <span i-carbon-close />
           </button>
         </div>
-        <img :src="imageModel.src" :alt="imageModel.alt" :class="imageModel.className">
+        <img :src="imageModel.src" :alt="imageModel.alt" :class="imageModel.className" :style="imageShape">
       </figure>
     </div>
   </Transition>
@@ -244,6 +258,12 @@ function trap(e: KeyboardEvent) {
   max-height: calc(100dvh - 78px);
   object-fit: contain;
   background: var(--desk);
+}
+/* its shape known: as wide as it is, the screen or the screen's height allow, and tall by its ratio (a phone's fixed
+   window below still wins) */
+.lb img:where([style*='--r']) {
+  width: min(var(--w), calc(100vw - 50px), calc((100dvh - 78px) * var(--r)));
+  aspect-ratio: var(--r);
 }
 /* a finger needs 44px, and the window keeps one size from image to image, so ‹ › stay under the finger */
 @media (max-width: 720px), (pointer: coarse) {

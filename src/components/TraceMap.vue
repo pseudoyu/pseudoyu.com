@@ -53,7 +53,10 @@ const svg = ref<SVGSVGElement>()
 // B4: on Sanja Matsuri's three days, paper lanterns hang by the TYO landmark (the day is the browser's, not the build's)
 const sanja = ref(false)
 onMounted(() => {
+  // paused before its first frame the pointer would sit at the drawing's origin, off the line: put it a little way
+  // along the route first
   svg.value?.pauseAnimations()
+  svg.value?.setCurrentTime(1.2)
   sanja.value = asakusaDay(jstDay()) === 'sanja'
 })
 function ride(e: PointerEvent, on: boolean) {
@@ -81,6 +84,7 @@ function ride(e: PointerEvent, on: boolean) {
             <rect x="-27.75" y="-17.5" width="4.5" height="6" rx="1.8" />
             <rect x="-22" y="-19" width="4.5" height="6" rx="1.8" />
           </g>
+          <path class="lead" :d="`M0 ${s === now ? 8 : 4} V${H - s.y + 2}`" />
           <rect class="node" x="-2.5" y="-2.5" width="5" height="5" />
         </g>
         <path class="lock-o" :d="lock" />
@@ -91,7 +95,7 @@ function ride(e: PointerEvent, on: boolean) {
       </svg>
       <span
         v-for="(s, i) in STOPS" :key="s.code" class="fix" :class="{ now: s === now, over: s.over }"
-        :style="{ left: `${s.x / W * 100}%`, top: `${s.y / H * 100}%` }"
+        :style="{ left: `${s.x / W * 100}%` }"
       ><em>{{ String(i + 1).padStart(2, '0') }}</em>{{ s.code }}</span>
     </div>
   </figure>
@@ -118,7 +122,7 @@ figcaption span:last-child {
 .plot {
   position: relative;
   aspect-ratio: 400 / 96;
-  margin-bottom: 14px;
+  margin-bottom: 24px;
   color: var(--color-text-muted);
 }
 svg {
@@ -137,6 +141,12 @@ svg :deep(*) {
 }
 .route {
   stroke-dasharray: 1.5 4.5;
+}
+/* each stop drops a hairline to its label: the labels share one row under the drawing, in the order lived, so none
+   floats over the line or sits on it */
+.lead {
+  stroke-width: 0.75;
+  opacity: 0.45;
 }
 .node {
   fill: var(--color-bg);
@@ -183,12 +193,13 @@ svg :deep(*) {
 }
 .fix {
   position: absolute;
+  top: 100%;
   font: 500 10px/1 var(--font-mono);
   letter-spacing: 0.06em;
   white-space: nowrap;
   color: var(--color-text-secondary);
   pointer-events: none;
-  transform: translate(-50%, 9px);
+  transform: translate(-50%, 8px);
 }
 .fix em {
   margin-right: 5px;
@@ -197,10 +208,6 @@ svg :deep(*) {
 }
 .fix.now {
   color: var(--color-text);
-  transform: translate(-50%, 14px);
-}
-.fix.over {
-  transform: translate(-50%, calc(-100% - 24px));
 }
 @media (prefers-reduced-motion: reduce) {
   .ptr {

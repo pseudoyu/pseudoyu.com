@@ -1,15 +1,21 @@
 <script setup lang="ts">
+import type { Triple } from '~/logics/cipher'
+import { bookCall, codeAt, codeWord, dialled } from '~/logics/bookcode'
+import { tripleText } from '~/logics/cipher'
+import { onThisDay } from '~/logics/eggs'
 import { found } from '~/logics/finds'
-import { ringing as called, jst, machineRecords, notice, recordNo, useVisitor } from '~/logics/machine'
-import { sky, skyMode } from '~/logics/sky'
-import { ringTone } from '~/logics/sound'
+import { ringing as called, machineRecords, notice, recordNo, useVisitor } from '~/logics/machine'
+import { codename, digits } from '~/logics/number'
+import { clock, replay } from '~/logics/sky'
+import { ringTone, sfx } from '~/logics/sound'
 
 // Line 4: a payphone from the same maker as the CRT. Lift the handset and the two lines appear (the two Cal.com
 // bookings on /chat); the keypad dials, and a few numbers get an answer. It rings on /chat, and wherever it is once
-// the Machine calls (ring(): the visitor went quiet); picking up answers it
+// the Machine calls (ring(): the visitor went quiet); picking up answers it with a book code. Dialling your own Number
+// (or its last four) reads your name back the same way
 // listed: the page beside it already lists the two lines (/chat), so picking up shows no second table
 const props = defineProps<{ ringing?: boolean, listed?: boolean }>()
-const { no } = useVisitor()
+const { no, number } = useVisitor()
 const ringing = computed(() => props.ringing || called.value)
 
 // off the hook or on it; the page around the phone may follow it (v-model:up)
@@ -20,11 +26,16 @@ const onHook = ref(false)
 let hookT: ReturnType<typeof setTimeout> | undefined
 // a called record's title, a word at a time
 const reading = ref('')
-// idle, the display is a clock: Tokyo time, read once a second (useNow's own clock is a frame loop, and it takes no
-// `interval`); with the sky set to a time (DAY, NIGHT or one picked on the dial), that time, as the top line says
+// idle, the display is a clock: the real time in Tokyo, whatever the look; a pinned look says its replay on the top
+// line, as the desk's sky bar does. `now` paces the ringing's two lines (useNow's own clock is a frame loop, and it
+// takes no `interval`)
 const now = useNow({
   scheduler: cb => useIntervalFn(cb, 1000),
 })
+// the display shows the clock: handset down, nothing ringing, nothing being said
+const clockShown = computed(() => !onHook.value && !reading.value && !up.value && !dialed.value && !ringing.value)
+// your own Number dialled, whole or its last four
+const mine = (d: string) => !!number.value && (d === digits(number.value) || d.slice(-4) === no.value)
 const lcd = computed(() => {
   if (onHook.value)
     return 'PICK UP'
@@ -36,11 +47,9 @@ const lcd = computed(() => {
   if (!d) {
     return ringing.value
       ? 'RINGING'
-      : `${skyMode.value === 'live'
-        ? jst(now.value.toISOString()).slice(11, 16)
-        : sky.value.jst} JST`
+      : `${clock.value} JST`
   }
-  if (d.slice(-4) === no.value)
+  if (mine(d))
     return 'THAT\'S YOU'
   if (d.slice(-3) === '911' || d.slice(-3) === '110')
     return 'NO. ONLY ME'
@@ -51,7 +60,7 @@ const lcd = computed(() => {
   return d
 })
 // a number dialled and left for a moment (or ended with #) is a call: 404 goes nowhere, a record's number (or 2020, the
-// first year) reads its title out a word at a time and opens it; anything else is irrelevant
+// first year) reads its title out a word at a time and opens it, your own reads your name; anything else is irrelevant
 const router = useRouter()
 const records = machineRecords(router.getRoutes())
 const callTimers = new Set<ReturnType<typeof setTimeout>>()
@@ -64,40 +73,78 @@ function after(fn: () => void, ms: number) {
 }
 // a title a word at a time, cut to what the display holds: a dozen letters, or six characters of Chinese
 const cut = (title: string) => title.split(/\s+/).flatMap(w => w.match(/\p{ASCII}{1,12}|\P{ASCII}{1,6}/gu) ?? [])
-// the Machine's call, picked up: its record's title in cut-out words, then the offer to open it (1, or a tap)
-const answer = ref<{ r: typeof records[number], words: string[], shown: number, offer: boolean } | null>(null)
+// a book code read out, as the show's Machine reads one down a payphone: its record.paragraph.word triples one at a
+// time, then the words they land on, each cut out and pasted in, a link to the paragraph it came from. `r`: the record
+// the words point to, offered once they are said; dialling its number opens it
+interface Said { top: string, triples: Triple[], words: { w: string, to?: string, of: string }[], shown: number, r?: typeof records[number] }
+const code = ref<Said | null>(null)
 function hangUp() {
   callTimers.forEach(clearTimeout)
   callTimers.clear()
   reading.value = ''
-  answer.value = null
+  code.value = null
 }
-function answerCall(r: typeof records[number]) {
-  const words = cut(r.title).filter(w => /[\p{L}\p{N}]/u.test(w)).map(w => w.toUpperCase())
+function speak(said: Omit<Said, 'shown'>) {
+  const n = said.triples.length + said.words.length
   const fast = matchMedia('(prefers-reduced-motion: reduce)').matches
-  answer.value = {
-    r,
-    words,
-    shown: fast ? words.length : 0,
-    offer: fast,
+  code.value = {
+    ...said,
+    shown: fast ? n : 0,
   }
-  if (fast)
+  if (!fast) {
+    for (let i = 1; i <= n; i++)
+      after(() => code.value && (code.value.shown = i), codeAt(i))
+  }
+}
+// the triple being read, dots for the moment before the first
+const triple = computed(() => {
+  const c = code.value
+  if (!c || !c.triples.length || c.shown > c.triples.length)
+    return ''
+  return c.shown
+    ? tripleText([c.triples[c.shown - 1]])
+    : '···'
+})
+const said = computed(() => code.value
+  ? code.value.words.slice(0, Math.max(0, code.value.shown - code.value.triples.length))
+  : [])
+const offer = computed(() => code.value?.r && code.value.shown >= code.value.triples.length + code.value.words.length
+  ? code.value.r
+  : undefined)
+async function readName() {
+  const { words } = await import('virtual:codenames')
+  if (!up.value || !words.length)
     return
-  words.forEach((_, i) => after(() => answer.value && (answer.value.shown = i + 1), 500 + i * 340))
-  after(() => answer.value && (answer.value.offer = true), 500 + words.length * 340 + 300)
+  const name = codename(number.value, words)
+  hangUp()
+  speak({
+    top: 'YOUR NAME',
+    triples: name.map(x => x.t),
+    words: name.map(x => codeWord(x.word, x.t, records)),
+  })
+}
+// picked up: the sentence that points to today's record, then its number to dial (logics/bookcode.ts, as the desk's
+// phone says it); answering is God mode for a day (logics/god.ts)
+const today = computed(() => onThisDay(records))
+async function answerCall() {
+  import('~/logics/god').then(m => m.grantGod())
+  const { calls } = await import('virtual:codenames')
+  if (!up.value)
+    return
+  speak(bookCall(records, calls))
 }
 onUnmounted(hangUp)
 function call(d: string) {
-  if (!up.value || !/^\d+$/.test(d) || d === '0' || d === '4' || d.slice(-4) === no.value || /(?:911|110)$/.test(d))
+  if (!up.value || !/^\d+$/.test(d) || d === '0' || d === '4' || /(?:911|110)$/.test(d))
     return
+  if (mine(d))
+    return readName()
   if (d === '404') {
     found('phone-404')
     reading.value = 'NOT FOUND'
     return after(() => router.push('/dialled-404'), 900)
   }
-  const r = records.find(x => x.no === (d === '2020'
-    ? 1
-    : Number(d)))
+  const r = dialled(records, d)
   if (!r) {
     reading.value = 'IRRELEVANT'
     return
@@ -153,10 +200,10 @@ watch(dialed, async (d) => {
   if (d !== '0')
     return
   found('phone-0')
-  const { nearest } = await import('~/logics/finds-list')
+  const { hintOf, nearest } = await import('~/logics/finds-list')
   const f = nearest(route.path)
   operator.value = f
-    ? `"${f.hint[0]}"`
+    ? hintOf(f)
     : 'YOU HAVE FOUND EVERYTHING. I HAVE NOTHING LEFT TO TELL YOU.'
 })
 const state = computed(() => up.value
@@ -165,8 +212,9 @@ const state = computed(() => up.value
     ? 'CALLING'
     : 'ON HOOK')
 const ring = computed(() => ringing.value && !up.value && !dialed.value)
-// ringing, the top line says who calls, then from which record (short enough for the desk's phone at the line's size) (the one its sentence opens with), two seconds each
-const caller = computed(() => borrowed[0]?.r ?? records[0])
+// ringing, the top line says who calls, then about which record (short enough for the desk's phone at the line's size),
+// two seconds each: the one written on this day in an earlier year, else the newest
+const caller = computed(() => today.value ?? records[0])
 let rangAt = 0
 const calling = computed(() => !caller.value || Math.floor(Math.max(0, now.value.getTime() - rangAt) / 2000) % 2 === 0
   ? 'MACHINE CALLING'
@@ -186,23 +234,24 @@ function lift() {
     notice.value = null
   const answering = ring.value && !!caller.value
   called.value = false
+  sfx(up.value ? 'hangup' : 'lift')
   up.value = !up.value
   dialed.value = ''
   hangUp()
   onHook.value = false
   if (answering)
-    answerCall(caller.value!)
+    answerCall()
 }
 function press(k: string) {
+  sfx(up.value ? 'dtmf' : 'key')
   if (!up.value) {
     onHook.value = true
     clearTimeout(hookT)
     hookT = setTimeout(() => (onHook.value = false), 1400)
     return
   }
-  if (answer.value && k === '1')
-    return router.push(answer.value.r.path)
-  dialed.value = (dialed.value + k).slice(-8)
+  // nine: a whole Number
+  dialed.value = (dialed.value + k).slice(-9)
 }
 const KEYS = '123456789*0#'
 // with the phone focused, the keyboard's digits, * and # dial too
@@ -274,10 +323,12 @@ const cord = computed(() => {
         </div>
         <div class="bezel">
           <div class="lcd" aria-live="polite">
-            <RouterLink v-if="answer?.offer" :to="answer.r.path" class="st calling offer" data-lock="open the caller's record">
-              OPEN {{ recordNo(answer.r.no) }}?
+            <RouterLink v-if="offer" :to="offer.path" class="st calling offer" :aria-label="`Open ${recordNo(offer.no)}: ${offer.title}`" :data-lock="`open ${recordNo(offer.no)}`">
+              DIAL {{ offer.no }}
             </RouterLink>
+            <span v-else-if="code" class="st calling">{{ code.top }}</span>
             <span v-else-if="ring" class="st calling">{{ calling }}</span>
+            <span v-else-if="replay && clockShown" class="st">{{ replay }}</span>
             <span v-else class="st"><span>LINE 4</span><span>{{ state }}</span></span>
             <span v-if="ring && borrowed.length" class="rd cut">
               <RouterLink
@@ -285,15 +336,12 @@ const cord = computed(() => {
                 :data-lock="`cut from ${recordNo(b.r.no)}`" @click="found('borrowed-words')"
               >{{ b.w }}</RouterLink>
             </span>
-            <!-- the caller's title: the newest words at the right, the first ones run off the left of a long one -->
-            <RouterLink v-else-if="answer?.offer" :to="answer.r.path" class="rd offer" tabindex="-1" aria-hidden="true">
-              PRESS 1
-            </RouterLink>
-            <span v-else-if="answer" class="rd cut">
+            <span v-else-if="triple" class="rd">{{ triple }}</span>
+            <!-- the words said so far: the newest at the right, the first ones run off the left of a long sentence -->
+            <span v-else-if="code" class="rd cut">
               <RouterLink
-                v-for="(w, i) in answer.words.slice(0, answer.shown)" :key="i" :to="answer.r.path" class="w"
-                :aria-label="`${w}, cut from ${recordNo(answer.r.no)}: ${answer.r.title}`" :data-lock="`cut from ${recordNo(answer.r.no)}`"
-              >{{ w }}</RouterLink>
+                v-for="(w, i) in said" :key="i" :to="w.to || '/'" class="w" :aria-label="`${w.w}, ${w.of}`" :data-lock="w.of.split(',')[0]"
+              >{{ w.w }}</RouterLink>
             </span>
             <span v-else class="rd" :class="{ blink: ring }">{{ lcd }}</span>
           </div>
@@ -386,7 +434,7 @@ const cord = computed(() => {
 }
 .led.on,
 .led.blink {
-  background: var(--color-term-ok);
+  background: var(--color-text);
 }
 /* the display: the CRT's bezel and navy glass in small, flat, no glow */
 .bezel {

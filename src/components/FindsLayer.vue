@@ -13,10 +13,12 @@ const route = useRoute()
 const { level, read } = useVisitor()
 
 const ALL = PAGES.map(([, to]) => to)
-// a record in Chinese is the blog's too
+// a record in Chinese is the blog's too; home holds the admin's file (About)
 watch(() => route.path, p => visitSection(p.startsWith('/zh/')
   ? '/posts'
-  : p, ALL), { immediate: true })
+  : p === '/'
+    ? '/#whoami'
+    : p, ALL), { immediate: true })
 
 // a class is a find the moment it is earned; the cipher jumps straight to the top, so the reading ones go by the reading
 watch([level, read], ([l, r]) => {
@@ -29,7 +31,8 @@ watch([level, read], ([l, r]) => {
 }, { immediate: true })
 watch(machineView, v => v && found('m-view'))
 watch(samaritanOn, v => v && found('samaritan'))
-watch(soundOn, v => v && found('sound-on'))
+// on by default now, so the find is for turning it back on after switching it off
+watch(soundOn, (v, was) => v && was === false && found('sound-on'))
 // ringing goes off when someone picks up, on the payphone or on the desk
 watch(ringing, (v, was) => was && !v && found('line-4'))
 // the whole file: the CRT's channel 0 opens

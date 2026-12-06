@@ -59,8 +59,8 @@ watch(room, (r) => {
       <div class="left">
         <div class="crumb">
           <RouterLink to="/">
-            Home
-          </RouterLink><span>/</span><span>House</span>
+            ~
+          </RouterLink><span aria-hidden="true">/</span><span>house</span>
         </div>
         <h1>House</h1>
         <span class="lbl jp">へやんぽ</span>

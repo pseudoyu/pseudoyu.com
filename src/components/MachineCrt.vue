@@ -9,6 +9,8 @@ import { CAMS } from '~/logics/house'
 import { openAt } from '~/logics/locate'
 import { crtFocus, crtRun, dailyText, jst, machineRecords, onCrt, reducedMotion, terminalOpen, useDaily, useVisitor } from '~/logics/machine'
 import { firstBoot } from '~/logics/show'
+import { feedLive } from '~/logics/sky'
+import { sfx } from '~/logics/sound'
 
 // The one glowing thing on the site: a beige CRT with a terminal and three more channels. Every control on it does one
 // thing: YEAR and TOPIC tune the archive, the channel buttons switch the picture, SIMULATE picks a record, the lamp says
@@ -21,7 +23,7 @@ const card = ref(false)
 
 const router = useRouter()
 const records = machineRecords(router.getRoutes())
-const { no, cls, read, relevant } = useVisitor()
+const { no, number, cls, read, relevant } = useVisitor()
 const daily = useDaily()
 
 const root = ref<HTMLElement>()
@@ -36,6 +38,8 @@ const cam = ref(0)
 const degaussing = ref(false)
 // POWER: off, the tube is dark and only the power key answers
 const on = ref(true)
+// 'off' while it folds, 'on' while it comes back with a little overshoot
+const pwrAnim = ref<'' | 'off' | 'on'>('')
 
 // ---- the terminal: src/logics/crt.ts ----
 const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -46,9 +50,11 @@ function later(fn: () => void, ms: number) {
   }, ms)
   timers.add(t)
 }
+// the first visit's opening is typing: any key, wherever the focus is, shows it whole (crt-extras.ts openLines)
+let opening = false
 const term = createTerminal({
   records,
-  no,
+  no: number,
   cls,
   read,
   go: p => router.push(p),
@@ -63,7 +69,11 @@ const term = createTerminal({
   reduce: () => reduce.value,
   hear: said => hear(said),
   bootLines: () => bootLines(records),
-  openLines,
+  openLines: () => {
+    const l = openLines(records)
+    opening = l.length > 0
+    return l
+  },
   phrase: isPhrase,
   blackout: ms => blackout(ms),
 })
@@ -77,6 +87,7 @@ function hidden(n: number) {
   setCh(n)
 }
 const { lines, cmd, picks, sel, offered } = term
+watch(offered, v => v && (opening = false))
 
 // ---- the prompt: the real input is invisible over the last line; the line draws what is typed, the block on the caret
 const scroller = ref<HTMLElement>()
@@ -162,6 +173,11 @@ function onKey(e: KeyboardEvent) {
     return
   }
   term.key(e)
+  if (!e.metaKey && !e.ctrlKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter')) {
+    sfx(e.key === 'Enter'
+      ? 'key'
+      : 'type')
+  }
   if (!e.metaKey && !e.ctrlKey && e.key !== 'Shift')
     toEnd()
   track()
@@ -266,6 +282,10 @@ watch(big, (v) => {
   document.documentElement.style.overflow = v ? 'hidden' : ''
 })
 useEventListener('keydown', (e: KeyboardEvent) => {
+  if (opening && !big.value) {
+    opening = false
+    term.skip()
+  }
   if (!big.value)
     return
   if (e.key === 'Escape')
@@ -275,9 +295,10 @@ useEventListener('keydown', (e: KeyboardEvent) => {
     term.skip()
 })
 
-// ---- channel 2: Daily, as it comes in ----
+// ---- channel 2: Daily, as it comes in: every intercept the API sends, newest on top, the glass scrolls past those it
+// can't hold ----
 const dailyShown = ref(0)
-const dailyRows = computed(() => daily.value.slice(0, 8).reverse().map(p => ({
+const dailyRows = computed(() => daily.value.map(p => ({
   id: p.id,
   at: jst(p.datetime),
   t: dailyText(p),
@@ -285,9 +306,11 @@ const dailyRows = computed(() => daily.value.slice(0, 8).reverse().map(p => ({
 function reveal() {
   if (ch.value !== 2)
     return
-  if (dailyShown.value < dailyRows.value.length)
+  if (dailyShown.value < dailyRows.value.length) {
     dailyShown.value++
-  later(reveal, reduce.value ? 0 : 120)
+    sfx('rx')
+  }
+  later(reveal, reduce.value ? 0 : 70)
 }
 
 // ---- channel 3: the house cameras, stills from heyanpo's 3D; on channel 3 already, 3 again is the next one ----
@@ -299,9 +322,30 @@ const camNow = computed(() => CAMS[cam.value])
 // Tokyo time, whatever the visitor's clock says
 const stamp = computed(() => `${jst(now.value.toISOString()).slice(0, 19).replace('T', ' ')} JST`)
 
+// between two pictures the set tunes: a burst of snow, the picture rolling and its brightness dropping out, a quarter
+// of a second; the new picture is already under it
+const snowing = ref(false)
+let tuneT: ReturnType<typeof setTimeout> | undefined
+function tune() {
+  // the tube coming on has its own way in
+  if (pwrAnim.value || !on.value)
+    return
+  sfx('static')
+  if (reduce.value)
+    return
+  snowing.value = false
+  clearTimeout(tuneT)
+  requestAnimationFrame(() => {
+    snowing.value = true
+    tuneT = setTimeout(() => snowing.value = false, 260)
+  })
+}
+
 let started = false
 function setCh(n: number, next = true) {
   stopAll()
+  if (started && (n !== ch.value || (next && n === 3)))
+    tune()
   if (next && n === 3 && ch.value === 3)
     cam.value = (cam.value + 1) % CAMS.length
   ch.value = n
@@ -318,6 +362,7 @@ function setCh(n: number, next = true) {
 }
 
 function degauss() {
+  sfx('degauss')
   degaussing.value = false
   requestAnimationFrame(() => {
     degaussing.value = true
@@ -336,12 +381,12 @@ function simulate() {
   term.submit('random')
 }
 
-// ---- the lamp: lit once the visitor is relevant (three records read); the first time, the screen says so ----
+// ---- the lamp: lit once the visitor is a person of interest (three records read); the first time, the screen says so ----
 const lit = useLocalStorage('machine.lamp', false)
 watch(relevant, (v) => {
   if (v && !lit.value) {
     lit.value = true
-    term.type([`VISITOR ${no.value} IS NOW RELEVANT. THE LAMP IS LIT.`, 'CHANNEL 5 · ADMIN NOTES · UNLOCKED.'], 'ok')
+    term.type([`VISITOR ${no.value} IS NOW A PERSON OF INTEREST. THE LAMP IS LIT.`, 'CHANNEL 5 · ADMIN NOTES · UNLOCKED.'], 'ok')
   }
 })
 // a minute without a move, the lamp blinks the visitor's number in Morse, once a visit; null when it is not signalling
@@ -368,46 +413,80 @@ onUnmounted(() => clearTimeout(blinkT))
 // ---- the set: its plate and sticker carry the live record count; POWER folds the picture to a line, then a dot ----
 const MODEL = `MM-${records.length}`
 const since = records.at(-1)?.date.slice(0, 10) ?? ''
-// 'off' while it folds, 'on' while it comes back with a little overshoot
-const pwrAnim = ref<'' | 'off' | 'on'>('')
+// the last of the phosphor once it is off: a dot in the middle of the dark tube, dying for a second
+const ember = ref(false)
+function fold() {
+  sfx('off')
+  pwrAnim.value = reduce.value ? '' : 'off'
+  later(() => {
+    on.value = false
+    pwrAnim.value = ''
+    ember.value = !reduce.value
+    later(() => ember.value = false, 1100)
+  }, reduce.value ? 0 : 300)
+}
 function power() {
   const was = on.value
   stopAll()
   if (was) {
     if (big.value)
       leave()
-    pwrAnim.value = reduce.value ? '' : 'off'
-    later(() => {
-      on.value = false
-      pwrAnim.value = ''
-    }, reduce.value ? 0 : 300)
+    fold()
   }
   else {
+    ember.value = false
+    sfx('on')
     on.value = true
     pwrAnim.value = reduce.value ? '' : 'on'
-    later(() => pwrAnim.value = '', 340)
+    // the channel first: it stops the set's timers, this one too
     if (ch.value !== 1)
       setCh(1)
+    later(() => pwrAnim.value = '', 340)
     term.clear()
     term.boot()
+    // the set coming on lights the nearest camera on the map round the window
+    feedLive()
   }
 }
 // the picture drops out for a while and comes back by itself, nothing lost (northern lights)
 function blackout(ms: number) {
   if (!on.value)
     return
-  pwrAnim.value = reduce.value ? '' : 'off'
+  fold()
   later(() => {
-    on.value = false
-    pwrAnim.value = ''
-    later(() => {
-      on.value = true
-      pwrAnim.value = reduce.value ? '' : 'on'
-      later(() => pwrAnim.value = '', 340)
-    }, ms)
-  }, reduce.value ? 0 : 300)
+    ember.value = false
+    sfx('on')
+    on.value = true
+    pwrAnim.value = reduce.value ? '' : 'on'
+    later(() => pwrAnim.value = '', 340)
+  }, ms + (reduce.value ? 0 : 300))
 }
-// a key on the panel pressed: a short flash on the glass, the way a relay kicks the tube
+// a key on the panel pressed: it clicks going down and coming up (dead or not: it is a key), and a short flash on the
+// glass, the way a relay kicks the tube. Enter or space on one has no press: its click sounds it
+const KEY = '.key, .ch'
+function press(e: PointerEvent) {
+  const k = (e.target as Element).closest(KEY)
+  if (k && e.button === 0) {
+    sfx(k.classList.contains('pwr')
+      ? 'latch'
+      : 'key')
+  }
+  kick()
+}
+function unpress(e: PointerEvent) {
+  const k = (e.target as Element).closest(KEY)
+  if (k && !k.classList.contains('pwr'))
+    sfx('keyUp')
+}
+function keyed(e: MouseEvent) {
+  const k = (e.target as Element).closest(KEY)
+  if (k && e.detail === 0) {
+    sfx(k.classList.contains('pwr')
+      ? 'latch'
+      : 'key')
+    kick()
+  }
+}
 const flash = ref(false)
 function kick() {
   if (reduce.value || !on.value)
@@ -478,8 +557,48 @@ watch(big, (v) => {
 })
 onUnmounted(() => cancelAnimationFrame(tiltRaf))
 
+// the Machine notices: the lens over the tube turns to the pointer wherever it is on the page (2.5px at most, nearer
+// less), and narrows while it is on the set. A frame per move, none when nothing moves
+const eye = ref<HTMLElement>()
+let eyeRaf = 0
+let px = 0
+let py = 0
+function look() {
+  eyeRaf = 0
+  const el = eye.value
+  if (!el)
+    return
+  const r = el.getBoundingClientRect()
+  const dx = px - r.left - r.width / 2
+  const dy = py - r.top - r.height / 2
+  const d = Math.hypot(dx, dy) || 1
+  const k = Math.min(1, d / 240) * 2.5
+  el.style.setProperty('--ex', `${(dx / d * k).toFixed(2)}px`)
+  el.style.setProperty('--ey', `${(dy / d * k).toFixed(2)}px`)
+}
+useEventListener('pointermove', (e: PointerEvent) => {
+  if (!fine.value || reduce.value || big.value || !visible.value || e.pointerType !== 'mouse')
+    return
+  px = e.clientX
+  py = e.clientY
+  eyeRaf ||= requestAnimationFrame(look)
+}, { passive: true })
+onUnmounted(() => cancelAnimationFrame(eyeRaf))
+
+// the glass lives while it is on, on screen, in a tab that is seen, and motion is welcome: a faint flicker, a bar of
+// light rolling down it, the cursor breathing while the keys are elsewhere. All CSS, and none of it otherwise
+const tab = useDocumentVisibility()
+const alive = computed(() => on.value && visible.value && tab.value === 'visible' && !reduce.value)
+// and it prints with a faint relay tick, a character at a time
+const printed = computed(() => lines.value.reduce((n, l) => n + (l.t?.length ?? 0), 0))
+watch(printed, (n, was) => {
+  if (n > was && on.value && ch.value === 1 && visible.value)
+    sfx('tick')
+})
+
 // ---- the knobs: YEAR over the years with records, TOPIC over the eight commonest topics, each with ALL at the start.
-// Drag up or down, the wheel, or the keys; they click from notch to notch, and the screen tunes to what they point at ----
+// A click turns one notch (round to ALL after the last), or drag up or down, the wheel, or the keys; they click from notch
+// to notch, and the screen tunes to what they point at ----
 const YEARS = yearsOf(records)
 const TOPICS = topTopics(records)
 const yi = ref(0)
@@ -507,10 +626,13 @@ function knob(at: Ref<number>, last: number) {
     if (x === at.value || !on.value)
       return
     at.value = x
+    sfx('detent')
     retune()
   }
   let y0 = 0
   let v0 = 0
+  // a press that doesn't travel is a click: one notch on
+  let dragged = false
   // a notch every 40px of wheel, however finely the trackpad reports it; every 24px of drag
   let spun = 0
   const KEYS: Record<string, () => number> = {
@@ -526,13 +648,25 @@ function knob(at: Ref<number>, last: number) {
   return {
     pointerdown(e: PointerEvent) {
       y0 = e.clientY
-      v0 = at.value;
+      v0 = at.value
+      dragged = false;
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
       e.preventDefault()
     },
     pointermove(e: PointerEvent) {
-      if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId))
+      if (!(e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId))
+        return
+      if (Math.abs(y0 - e.clientY) > 6)
+        dragged = true
+      if (dragged)
         set(v0 + (y0 - e.clientY) / 24)
+    },
+    pointerup(e: PointerEvent) {
+      if (!(e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId) || dragged)
+        return
+      set(at.value >= last
+        ? 0
+        : at.value + 1)
     },
     wheel(e: WheelEvent) {
       e.preventDefault()
@@ -630,6 +764,7 @@ onMounted(() => {
 onUnmounted(() => {
   stopAll()
   clearTimeout(tuning)
+  clearTimeout(tuneT)
   off?.()
   if (big.value)
     document.documentElement.style.overflow = ''
@@ -671,16 +806,17 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
     <div class="head">
       <span class="id">
         <span class="plate" :data-lock="`in service since ${since}`">MACHINE MONITOR <b>· {{ MODEL }}</b></span>
-        <span class="sticker">PROPERTY OF THE ADMIN · NO. {{ String(records.length).padStart(4, '0') }}</span>
+        <span class="sticker">PROPERTY OF THE ADMIN · NO. {{ records.length }}</span>
       </span>
       <i class="slots" aria-hidden="true" />
-      <span class="tally" role="img" :aria-label="relevant ? 'Relevant: lit, you have read three records' : 'Relevant: off until you read three records'" :data-lock="blink !== null ? `signalling visitor ${no}` : relevant ? 'lit: you are relevant' : 'read three records to light it'">
-        <span class="led" :class="{ on: blink ?? relevant }" /><span>RELEVANT</span>
+      <span ref="eye" class="eye" aria-hidden="true"><i /></span>
+      <span class="tally" role="img" :aria-label="relevant ? 'Person of interest: lit, you have read three records' : 'Person of interest: off until you read three records'" :data-lock="blink !== null ? `signalling visitor ${no}` : relevant ? 'lit: you are a person of interest' : 'read three records to light it'">
+        <span class="led" :class="{ on: blink ?? relevant }" /><span>POI</span>
       </span>
     </div>
     <div class="bezel">
       <div
-        class="glass" :class="{ degauss: degaussing, flash, dark: !on, [`pwr-${pwrAnim}`]: pwrAnim }" :style="{ '--glass-h': `${props.h}px` }"
+        class="glass" :class="{ degauss: degaussing, flash, dark: !on, tune: snowing, alive, [`pwr-${pwrAnim}`]: pwrAnim }" :style="{ '--glass-h': `${props.h}px` }"
         :data-lock="on && ch === 1 && !focused && !big ? 'click to type' : undefined"
       >
         <div class="pic">
@@ -729,7 +865,10 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
               </div>
               <div class="scroll from-top">
                 <RouterLink v-for="r in dailyRows.slice(0, dailyShown)" :key="r.id" :to="`/daily/${r.id}`" class="ln icp">
-                  <span class="d">{{ r.at.slice(5, 10) }} {{ r.at.slice(11, 16) }}</span>  {{ r.t.slice(0, 48) }}
+                  <span class="d">{{ r.at.slice(5, 10) }} {{ r.at.slice(11, 16) }}</span>  {{ r.t.slice(0, 160) }}
+                </RouterLink>
+                <RouterLink v-if="dailyRows.length && dailyShown >= dailyRows.length" to="/daily" class="ln icp more">
+                  &gt;# tail -f daily · older intercepts
                 </RouterLink>
                 <div v-if="!dailyRows.length" class="ln d">
                   NO SIGNAL. THE CHANNEL IS QUIET.
@@ -752,12 +891,15 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
             <AssetsScreen v-else />
           </div>
         </div>
+        <i class="roll" aria-hidden="true" />
+        <i v-if="snowing" class="snow" aria-hidden="true" />
+        <i v-if="ember" class="ember" aria-hidden="true" />
         <i class="streak" aria-hidden="true" />
       </div>
     </div>
-    <div class="panel" :class="{ dead: !on }" @pointerdown="kick">
+    <div class="panel" :class="{ dead: !on }" @pointerdown="press" @pointerup="unpress" @click="keyed">
       <span class="knobs">
-        <span class="knob" :data-lock="`year: tunes the archive to ${yearAt ?? 'all years'}`">
+        <span class="knob" :data-lock="`year: ${yearAt ?? 'all years'} · click for the next`">
           <svg class="ticks" viewBox="-30 -30 60 60" aria-hidden="true"><path :d="ticks(YEARS.length)" /></svg>
           <span
             class="dial" tabindex="0" role="slider" aria-label="Year: tunes the archive to one year" aria-valuemin="0" :aria-valuemax="YEARS.length"
@@ -765,7 +907,7 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
           />
           <span>YEAR</span>
         </span>
-        <span class="knob" :data-lock="`topic: tunes the archive to ${topicAt ?? 'all topics'}`">
+        <span class="knob" :data-lock="`topic: ${topicAt ?? 'all topics'} · click for the next`">
           <svg class="ticks" viewBox="-30 -30 60 60" aria-hidden="true"><path :d="ticks(TOPICS.length)" /></svg>
           <span
             class="dial" tabindex="0" role="slider" aria-label="Topic: tunes the archive to one topic" aria-valuemin="0" :aria-valuemax="TOPICS.length"
@@ -933,6 +1075,48 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
   align-items: center;
   gap: 6px;
 }
+/* the lens over the tube, in a ring of the case: its iris turns to the pointer and narrows while it is on the set */
+.eye {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #26324c, #05070c 70%);
+  border: 1px solid var(--edge-k);
+  box-shadow:
+    0 0 0 2px var(--case-c),
+    0 0 0 3px var(--case-lo),
+    inset 0 0 3px rgba(0, 0, 0, 0.8);
+}
+.eye i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #9db8ff 0 28%, #2d4a9a 60%, #0b1530);
+  box-shadow: 0 0 4px rgba(120, 160, 255, 0.55);
+  transform: translate(var(--ex, 0), var(--ey, 0));
+  transition:
+    transform 160ms ease-out,
+    scale 240ms ease-out;
+}
+.eye::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  width: 4px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+}
+.crt:hover .eye i {
+  scale: 0.6;
+}
 .bezel {
   padding: 12px;
   background: linear-gradient(var(--color-primary-a), var(--color-title));
@@ -980,6 +1164,141 @@ html.sam .glass {
 .glass.flash .in {
   filter: brightness(1.35);
   transition: none;
+}
+/* alive: the phosphor flickers now and then, faintly */
+.glass.alive .in {
+  animation: flicker 6.1s steps(1) infinite;
+}
+@keyframes flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  37% {
+    opacity: 0.96;
+  }
+  38% {
+    opacity: 1;
+  }
+  71% {
+    opacity: 0.975;
+  }
+  72% {
+    opacity: 1;
+  }
+  73% {
+    opacity: 0.965;
+  }
+  74% {
+    opacity: 1;
+  }
+}
+/* and a bar of brighter light rolls down it, the way a tube beats with the mains */
+.roll {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.roll::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22%;
+  background: linear-gradient(transparent, rgba(236, 228, 207, 0.035) 40%, rgba(236, 228, 207, 0.055) 50%, transparent);
+  transform: translateY(-100%);
+}
+.alive .roll::before {
+  animation: roll 9s linear infinite;
+}
+@keyframes roll {
+  to {
+    transform: translateY(460%);
+  }
+}
+.dark .roll {
+  display: none;
+}
+/* between channels: snow over the picture as it rolls and its light drops out and comes back */
+.glass.tune .pic {
+  animation: tune 260ms steps(7) both;
+}
+@keyframes tune {
+  0% {
+    transform: translateY(0);
+    filter: brightness(0.3);
+  }
+  30% {
+    transform: translateY(-14%);
+    filter: brightness(1.7) contrast(1.4);
+  }
+  60% {
+    transform: translateY(5%);
+    filter: brightness(0.7);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+.snow {
+  position: absolute;
+  inset: -40px;
+  z-index: 2;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.3' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .92 0 0 0 0 .9 0 0 0 0 .84 0 0 0 2.2 -.9'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")
+    0 0 / 140px;
+  mix-blend-mode: screen;
+  animation: snow 260ms steps(5) both;
+}
+@keyframes snow {
+  0% {
+    opacity: 0.95;
+    transform: translate(0, 0);
+  }
+  40% {
+    opacity: 0.7;
+    transform: translate(-23px, 17px);
+  }
+  70% {
+    opacity: 0.4;
+    transform: translate(11px, -29px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-7px, 9px);
+  }
+}
+/* off: the last of the phosphor, a dot in the middle of the dark tube that takes a second to die */
+.ember {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 12px 6px rgba(236, 228, 207, 0.75),
+    0 0 48px 18px rgba(120, 150, 255, 0.25);
+  pointer-events: none;
+  animation: ember 1100ms ease-out both;
+}
+@keyframes ember {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
 }
 .glass::before {
   content: '';
@@ -1074,7 +1393,7 @@ html.sam .glass {
   color: var(--color-term-dim);
 }
 .ok {
-  color: var(--color-term-ok);
+  color: var(--color-term-text);
 }
 /* lines never shrink once the screen is full: the oldest scroll off the top instead of piling onto each other */
 .ln {
@@ -1107,14 +1426,27 @@ html.sam .glass {
 .scroll.from-top {
   top: 40px;
   bottom: 16px;
-  overflow: hidden;
+  /* the lines run off the foot of the glass like paper out of the printer: a fade, never a half-cut line */
+  mask-image: linear-gradient(#000 calc(100% - 1.5lh), transparent);
+}
+.icp.more {
+  animation: none;
+  margin-top: 0.5lh;
+  margin-bottom: 1.5lh;
+  opacity: 0.7;
+}
+@keyframes rx {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
 }
 .chead {
   font-size: 11px;
   letter-spacing: 0.1em;
 }
-/* one intercept per line, cut at the glass like a teleprinter */
+/* one intercept per line, cut at the glass like a teleprinter, and printed in from the left as it comes */
 .icp {
+  animation: rx 200ms steps(6) both;
   display: block;
   color: inherit;
   text-decoration: none;
@@ -1174,6 +1506,15 @@ html.sam .glass {
   color: inherit;
   box-shadow: inset 0 0 0 1px var(--color-term-accent);
   animation: none;
+}
+/* the hollow one breathes while the glass is alive, waiting */
+.alive .idle .cur {
+  animation: breathe 2.6s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
 }
 .hud {
   position: absolute;
@@ -1342,11 +1683,15 @@ html.sam .glass {
     inset 1px 1px var(--case-hi),
     inset -1px -2px var(--case-lo);
   transform: rotate(var(--a));
-  transition: transform 120ms;
+  /* each notch: it carries a little past and settles back, the way a detent catches */
+  transition:
+    transform 220ms cubic-bezier(0.3, 1.9, 0.55, 1),
+    scale 120ms;
   cursor: grab;
 }
 .dial:active {
   cursor: grabbing;
+  scale: 0.96;
 }
 /* the finger's 44px round a smaller knob */
 .dial::before {
@@ -1428,11 +1773,31 @@ html.sam .glass {
 .key:hover {
   background: linear-gradient(var(--plastic-hi), var(--plastic-a));
 }
+/* the keys travel: 2px down to the bottom of their stroke at once, back up on release with a little bounce. The
+   channels interlock, like an old set's: the one on stays down, and pressing another pops it back out */
+.key,
+.chs.seg > .ch {
+  transition:
+    transform 200ms cubic-bezier(0.3, 1.9, 0.55, 1),
+    box-shadow 120ms;
+}
+.chs.seg > .ch.on {
+  transform: translateY(1px);
+}
 .key:active,
 .chs.seg > .ch:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 1px 1px var(--case-lo),
+    0 0 0 var(--case-lo);
+  transition: none;
+}
+/* power latches: in while the set is on, out when it is off */
+.key.pwr[aria-pressed='true'] {
   transform: translateY(1px);
   box-shadow:
     inset 1px 1px var(--case-lo),
+    inset -1px -1px var(--case-hi),
     0 1px 0 var(--case-lo);
 }
 .key:focus-visible {
@@ -1447,7 +1812,7 @@ html.sam .glass {
   border: 1px solid var(--edge-k);
 }
 .pl.on {
-  background: var(--color-term-ok);
+  background: var(--color-text);
 }
 /* off, the panel's other controls are dead to the touch; only power answers */
 .panel.dead :is(.ch, .sim, .key:not(.pwr), .dial) {
@@ -1462,8 +1827,8 @@ html.sam .glass {
   box-shadow: inset 1px 1px rgba(0, 0, 0, 0.25);
 }
 .led.on {
-  background: var(--color-term-ok);
-  box-shadow: 0 0 6px var(--color-term-ok);
+  background: var(--color-text);
+  box-shadow: none;
 }
 /* a set too narrow for the sticker beside the plate keeps the plate */
 @container (max-width: 520px) {
@@ -1695,9 +2060,17 @@ html.sam .glass {
   .pick {
     min-height: 44px;
   }
+  /* a boot row is on the glass empty from the first frame and typed into: it is a thumb tall before its first letter,
+     or it grows when the letters come and moves the lines above it (a layout shift) */
   .hit,
   .icp {
+    min-height: 44px;
     line-height: 44px;
+  }
+  /* with every line of a long boot (the cipher's) the 44px questions leave it a pixel taller than a tablet's glass:
+     the lines start a little higher, so the first one isn't scrolled under the fade */
+  .scroll:not(.from-top) {
+    top: 10px;
   }
   .inp {
     display: flex;
@@ -1713,8 +2086,21 @@ html.sam .glass {
 @media (prefers-reduced-motion: reduce) {
   .cur,
   .rec::before,
-  .pic {
+  .pic,
+  .in,
+  .icp,
+  .roll::before {
     animation: none !important;
+  }
+  .snow,
+  .ember {
+    display: none;
+  }
+  .key,
+  .chs.seg > .ch,
+  .dial,
+  .eye i {
+    transition: none;
   }
 }
 </style>

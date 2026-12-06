@@ -105,6 +105,12 @@ export function timeFor(mode: SkyMode, at: string, now: Date) {
   return new Date(tokyoMidnight(now) + ((hh || 0) * 60 + (mm || 0)) * 6e4)
 }
 
+export function replayOf(mode: SkyMode, jst: string) {
+  return mode === 'live'
+    ? ''
+    : `REPLAY ${jst}`
+}
+
 /** the next sunrise or sunset over Asakusa after `at`: which, at what time in Tokyo, and how many minutes off */
 export function nextTurn(at: Date) {
   const day = tokyoMidnight(at)
@@ -141,6 +147,66 @@ export function skyOf(at: Date): Sky {
   }
 }
 
+/** the middle of the map round the window (scripts/asakusa-map.ts's box): the overhead feed's id */
+export const FEED = { lat: 35.7125, lon: 139.795 }
+/** 35.7125N 139.7950E */
+export function coordOf(lat: number, lon: number, dp = 4) {
+  return `${Math.abs(lat).toFixed(dp)}${lat < 0
+    ? 'S'
+    : 'N'} ${Math.abs(lon).toFixed(dp)}${lon < 0
+    ? 'W'
+    : 'E'}`
+}
+
+/**
+ * The weather heyanpo passes for Asakusa (a WMO code, the cloud cover in %), as the map shows it: rain or snow over
+ * the feed, and the HUD's word. Nothing known, nothing shown
+ */
+export function weatherOf(code: number | null | undefined, cloud?: number | null) {
+  if (code == null)
+    return { kind: '' as const, word: '' }
+  const snow = (code >= 71 && code <= 77) || code === 85 || code === 86
+  const rain = !snow && ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95)
+  const pct = cloud == null
+    ? null
+    : Math.round(Math.min(100, Math.max(0, cloud)))
+  const word = code >= 95
+    ? 'STORM'
+    : snow
+      ? 'SNOW'
+      : code >= 51 && code <= 57
+        ? 'DRIZZLE'
+        : rain
+          ? 'RAIN'
+          : code === 45 || code === 48
+            ? 'FOG'
+            : pct != null
+              ? pct < 10
+                ? 'CLEAR'
+                : `CLOUD ${pct}%`
+              : [
+                  'CLEAR',
+                  'MAINLY CLEAR',
+                  'PARTLY CLOUDY',
+                  'OVERCAST',
+                ][code] ?? ''
+  return {
+    kind: snow
+      ? 'snow' as const
+      : rain ? 'rain' as const : '' as const,
+    word,
+  }
+}
+
+/**
+ * something real just happened on the page (the Machine's view came on, a sound played, the set powered up): a camera
+ * on the map round the window goes live for a moment (SkyMap.vue)
+ */
+export const feed = shallowRef(0)
+export function feedLive() {
+  feed.value++
+}
+
 // ---- the state: one choice, kept in the browser ----
 const KEY = 'poi-sky'
 const browser = typeof window !== 'undefined'
@@ -160,6 +226,16 @@ export const skyMode = useLocalStorage<SkyMode>(KEY, 'live')
 export const skyAt = useLocalStorage(`${KEY}-at`, '12:00')
 const now = shallowRef(new Date())
 export const sky = computed<Sky>(() => skyOf(timeFor(skyMode.value, skyAt.value, now.value)))
+/** the time in Tokyo now, whatever the look: a clock never shows a pinned time */
+export const clock = computed(() => jstOf(now.value))
+/** a pinned or picked look is a replay of that time and says so: 'REPLAY 22:00'; live, '' */
+export const replay = computed(() => replayOf(skyMode.value, sky.value.jst))
+/** the three looks, as every picker names them; a picked time shows as its replay */
+export const LOOKS = [
+  ['live', 'LIVE'],
+  ['paper', 'DAY'],
+  ['screen', 'NIGHT'],
+] as const
 /** the sun on a dial's strip is being dragged: the desk follows it closely, and eases once it is let go */
 export const skyHeld = ref(false)
 /** a time on today's dial, in minutes after Tokyo's midnight: the look follows it */

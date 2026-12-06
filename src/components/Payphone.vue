@@ -15,8 +15,8 @@ const up = ref(false)
       <div>
         <div class="crumb">
           <RouterLink to="/">
-            Home
-          </RouterLink><span>/</span><span>Line 4</span>
+            ~
+          </RouterLink><span aria-hidden="true">/</span><span>chat · LINE 4</span>
         </div>
         <h1>{{ title }}</h1>
         <p class="lead">

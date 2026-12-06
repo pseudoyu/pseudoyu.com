@@ -21,6 +21,10 @@ const shown = talks.filter(t => t.presentations.length)
 const rows = (podcast: boolean) => shown.filter(t => (t.kind === 'podcast') === podcast).reduce((n, t) => n + t.presentations.length, 0)
 const given = rows(false)
 const episodes = rows(true)
+// each time one was given is a tape on file, numbered oldest = 1 as the posts are (R-208), padded to the count's width.
+// Its own series: a talk has no post behind it to share the R-number with
+const tapes = shown.flatMap(t => t.presentations).sort((a, b) => a.date.localeCompare(b.date))
+const tapeNo = new Map(tapes.map((p, i) => [p, `T-${String(i + 1).padStart(String(tapes.length).length, '0')}`]))
 </script>
 
 <template>
@@ -28,7 +32,7 @@ const episodes = rows(true)
     <SectHead :no="1" title="Talks and episodes" glyph="talks" :status="`${given} talks · ${episodes} ${episodes === 1 ? 'episode' : 'episodes'}`" />
     <div class="tbl talks">
       <div class="tr head">
-        <span>Date</span><span>Kind</span><span>Event</span><span>Place</span><span class="r">Files</span>
+        <span>No.</span><span>Date</span><span>Kind</span><span>Event</span><span>Place</span><span class="r">Files</span>
       </div>
       <template v-for="talk in shown" :key="talk.title">
         <div :id="getSlug(talk.title)" class="tr band" :lang="talk.lang" :data-ch="talk.title">
@@ -39,6 +43,7 @@ const episodes = rows(true)
           <span class="sec">{{ talk.description }}</span>
         </div>
         <div v-for="p in talk.presentations" :key="p.date + p.conference" class="tr" :lang="p.lang">
+          <span class="no">{{ tapeNo.get(p) }}</span>
           <time class="mono">{{ p.date }}</time>
           <span class="kind">{{ talk.kind === 'podcast' ? 'Podcast' : 'Talk' }}</span>
           <span class="t"><a class="a" :href="p.conferenceUrl" target="_blank" rel="noopener noreferrer">{{ p.conference }}</a></span>
@@ -59,7 +64,7 @@ const episodes = rows(true)
 
 <style scoped>
 .tr {
-  grid-template-columns: 92px 64px minmax(0, 1fr) 140px 200px;
+  grid-template-columns: 48px 92px 64px minmax(0, 1fr) 140px 200px;
   padding-top: 4px;
   padding-bottom: 4px;
 }
@@ -76,10 +81,14 @@ const episodes = rows(true)
   grid-template-columns: minmax(0, 1fr);
   min-height: 26px;
 }
+.tr .no,
 .tr time,
 .tr .kind {
   font: 400 12px/20px var(--font-mono);
   color: var(--color-text-muted);
+}
+.tr .no {
+  font-variant-numeric: tabular-nums;
 }
 .r,
 .fl {
@@ -93,7 +102,7 @@ const episodes = rows(true)
 }
 @media (max-width: 720px) {
   .tr:not(.head):not(.band):not(.desc) {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto auto minmax(0, 1fr);
     gap: 2px 12px;
     padding-top: 8px;
     padding-bottom: 8px;

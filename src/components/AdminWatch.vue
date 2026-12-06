@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import type { Place } from '~/logics/assets'
+import type { Item } from '~/logics/assets-live'
+import { at, census, sheet, sheetH } from '~/logics/assets'
+import { pad, questioned, useAssets } from '~/logics/assets-live'
+import { found } from '~/logics/finds'
+import { say } from '~/logics/machine'
 import { useNow } from '~/logics/now'
 
 // The Machine's view of its admin, live from Yu's computers (/api/now): at the desk or away, how many agents are at
@@ -15,31 +21,127 @@ const asOf = computed(() => now.value
   ? `AS OF ${jst(now.value.at - 300)} JST`
   : '')
 
-// five rows of two fill the panel; past that the last box says how many more
-const SHOWN = 10
-const assets = computed(() => {
-  const a = now.value?.agents
-  if (!a)
-    return null
-  const kinds = Object.entries(a.kinds).filter(([, n]) => n > 0)
-  const list = kinds.flatMap(([k, n]) => Array.from({ length: n }, () => k.toUpperCase()))
-  while (list.length < a.n)
-    list.push('AGENT')
-  const more = list.length > SHOWN
-    ? list.length - SHOWN + 1
-    : 0
+// the assets get denser as they grow, in a field of fixed size: four big tiles, then eight in rows, then one row of
+// numbered chips per kind, then a census of one cell each. Every box is placed by transform, so a count that changes
+// never shifts the page
+const assetBd = ref<HTMLElement>()
+const { ready, list, n: assetsN, kinds, tally, seen: seenToday, idle } = useAssets(assetBd)
+const { width: fieldW } = useElementSize(assetBd)
+const FIELD_H = 144
+const board = computed(() => {
+  const W = fieldW.value
+  // the step follows the live count; a released box keeps its place while it fits, and gives it up when it does not
+  const live = list.value.filter(a => !a.gone)
+  if (live.length <= 8) {
+    const big = live.length <= 4
+    const items = list.value.length <= (big
+      ? 4
+      : 8)
+      ? list.value
+      : live
+    const m = items.length
+    const rows = big
+      ? 2
+      : 4
+    const gap = big
+      ? 8
+      : 6
+    const w = (W - 12) / 2
+    const h = (FIELD_H - gap * (rows - 1)) / rows
+    const pos = (i: number): Place => ({
+      x: (i % 2) * (w + 12),
+      y: Math.floor(i / 2) * (h + gap),
+      w,
+      h,
+    })
+    return {
+      tier: big
+        ? 'tile'
+        : 'row',
+      line: tally.value,
+      place: new Map(items.map((a, i): [number, Place] => [
+        a.no,
+        pos(i),
+      ])),
+      vacant: big
+        ? Array.from({ length: 4 - m }, (_, i) => pos(m + i))
+        : [],
+      labels: [],
+    }
+  }
+  const lw = 104
+  const groups = kinds.value.map(g => g.items.length)
+  const per = Math.floor((W - lw) / 27)
+  const chips = sheetH(groups, per, 20, 4, 14) <= FIELD_H
+  const c = chips
+    ? { pitch: 0, per, shown: groups }
+    : census(groups, W - lw, FIELD_H, [12, 10, 8, 6], 4, 14)
+  const { place, labels } = sheet(kinds.value, chips
+    ? {
+        lw,
+        per,
+        px: 27,
+        py: 20,
+        w: 25,
+        h: 16,
+        gap: 4,
+        min: 14,
+      }
+    : {
+        lw,
+        per: c.per,
+        px: c.pitch,
+        py: c.pitch,
+        w: c.pitch - 2,
+        h: c.pitch - 2,
+        gap: 4,
+        min: 14,
+        shown: c.shown,
+      })
   return {
-    n: a.n,
-    tally: kinds.map(([k, n]) => `${k.toUpperCase()} ${n}`).join(' · '),
-    chips: (more
-      ? list.slice(0, SHOWN - 1)
-      : list).map((k, i) => ({
-      no: String(i + 1).padStart(2, '0'),
-      k,
-    })),
-    more,
+    tier: chips
+      ? 'chip'
+      : 'cell',
+    line: `${chips
+      ? 'ROSTER'
+      : 'CENSUS'} · ${pad(seenToday.value)} SEEN TODAY`,
+    place,
+    vacant: [],
+    labels: labels.map(l => ({ ...l, n: kinds.value.find(g => g.k === l.k)!.n })),
   }
 })
+const drawn = computed(() => list.value.filter(a => board.value.place.has(a.no)))
+// the one running longest is the primary asset (5x02); the rest keep their numbers
+const primary = computed(() => list.value.filter(a => !a.gone).reduce<Item | undefined>((p, a) => !p || a.t < p.t || (a.t === p.t && a.no < p.no)
+  ? a
+  : p, undefined)?.no)
+function named(a: Item) {
+  return a.no === primary.value
+    ? 'PRIMARY ASSET'
+    : `ASSET ${pad(a.no)}`
+}
+// every 30 s, not every frame (vueuse's default scheduler is requestAnimationFrame)
+const clock = useTimestamp({
+  scheduler: cb => useIntervalFn(cb, 30_000),
+})
+function since(t: number) {
+  const m = Math.max(0, Math.floor((clock.value - t) / 60_000))
+  return m < 60
+    ? `T+${pad(m)}M`
+    : `T+${Math.floor(m / 60)}H${pad(m % 60)}M`
+}
+// a visitor who questions an asset gets its file, such as the Machine will give: the work stays classified
+function question(e: Event) {
+  const live = list.value.filter(a => !a.gone)
+  if (!live.length)
+    return
+  const hit = Number((e.target as HTMLElement).closest<HTMLElement>('[data-no]')?.dataset.no)
+  const i = live.findIndex(a => a.no === questioned.value)
+  const a = live.find(a => a.no === hit) ?? live[(i + 1) % live.length]
+  questioned.value = a.no
+  say(`${named(a)} · ${a.k.toUpperCase()} · ACQUIRED ${jst(a.t / 1000)} JST · ASSIGNMENT: CLASSIFIED`)
+  found('asset-file')
+}
 
 const NODES = [
   ['mini', 'MINI', 'box'],
@@ -136,7 +238,7 @@ const leaves = computed(() => {
         </div>
         <div class="bd">
           <div class="ph face">
-            <img src="/avatar.webp" alt="" width="96" height="116" class="no-preview">
+            <img src="/avatar.webp" alt="" width="104" height="104" class="no-preview">
             <span class="bx y ab" :class="{ on: now?.admin?.online }"><b>ADMIN</b></span>
           </div>
           <dl v-if="now?.admin" class="kv">
@@ -158,25 +260,39 @@ const leaves = computed(() => {
 
       <div class="win p assets">
         <div class="wbar">
-          <span>Assets</span><span class="grow" /><span class="meta">{{ assets ? `${assets.n} ACTIVE` : '' }}</span>
+          <span>Assets</span><span class="grow" /><span class="meta">{{ ready ? `${pad(assetsN)} ACTIVE` : '' }}</span>
         </div>
-        <div class="bd">
-          <template v-if="assets">
-            <template v-if="assets.n">
-              <div class="tally">
-                {{ assets.tally }}
+        <div ref="assetBd" class="bd">
+          <template v-if="ready">
+            <template v-if="list.length">
+              <!-- where the boxes are too small to carry the name, the line says which one is primary -->
+              <div class="tally ell">
+                {{ board.line }}<template v-if="primary && (board.tier === 'chip' || board.tier === 'cell')">
+                  · PRIMARY {{ pad(primary) }}
+                </template>
               </div>
-              <ul class="chips">
-                <li v-for="c in assets.chips" :key="c.no" class="chip">
-                  <b>ASSET {{ c.no }}</b> {{ c.k }}
-                </li>
-                <li v-if="assets.more" class="chip more">
-                  +{{ assets.more }} MORE
-                </li>
-              </ul>
+              <div class="afield" :class="`t-${board.tier}`" role="button" tabindex="0" aria-label="Question an asset" @click="question" @keydown.enter.space.prevent="question">
+                <span v-for="(v, i) in board.vacant" :key="`v${i}`" class="vac" :style="at(v)" />
+                <span v-for="l in board.labels" :key="`${board.tier}${l.k}`" class="lab" :style="at(l)">
+                  <AssetMark :k="l.k" /><span class="ell">{{ l.k.toUpperCase() }}</span><b>{{ pad(l.n) }}</b><i v-if="l.more">+{{ l.more }}</i>
+                </span>
+                <span
+                  v-for="a in drawn" :key="`${board.tier}${a.no}`" :data-no="a.no" class="it" :class="{ fresh: a.fresh, gone: a.gone, q: questioned === a.no }"
+                  :style="at(board.place.get(a.no)!)" :title="board.tier === 'cell' || board.tier === 'chip' ? `${named(a)} · ${a.k.toUpperCase()}` : undefined"
+                >
+                  <template v-if="board.tier === 'tile'">
+                    <AssetMark :k="a.k" class="m" />
+                    <span class="tx"><b>{{ named(a) }}</b><span class="ell">{{ a.k.toUpperCase() }}</span><i>{{ a.gone ? 'RELEASED' : a.fresh ? 'ACQUIRED' : since(a.t) }}</i></span>
+                  </template>
+                  <template v-else-if="board.tier === 'row'">
+                    <AssetMark :k="a.k" class="m" /><b>{{ named(a) }}</b><span class="ell">{{ a.gone ? 'RELEASED' : a.k.toUpperCase() }}</span>
+                  </template>
+                  <template v-else-if="board.tier === 'chip'">{{ pad(a.no) }}</template>
+                </span>
+              </div>
             </template>
             <div v-else class="wait idle">
-              ALL ASSETS IDLE
+              {{ idle }}
             </div>
           </template>
           <div v-else class="wait">
@@ -352,8 +468,9 @@ const leaves = computed(() => {
   border: 1px solid var(--edge-k);
   background: var(--color-fill-strong);
 }
+/* lit is plain white: the Machine's code has no green */
 .lamp.on {
-  background: var(--color-term-ok);
+  background: var(--color-term-text);
 }
 .ell {
   overflow: hidden;
@@ -364,21 +481,20 @@ const leaves = computed(() => {
 /* the admin: the face in its box, which breathes while the admin is at the desk */
 .admin .bd {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 104px minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
+/* the portrait is square: its box is too, so the whole painting shows */
 .face {
-  width: 96px;
-  height: 116px;
-  margin-top: 18px;
+  width: 104px;
+  height: 104px;
+  margin-top: 28px;
   overflow: visible;
 }
-.face img {
-  object-position: center 30%;
-}
+/* the box holds the whole print and its label sits above it, clear of the face */
 .ab {
-  inset: 14% 12% 4% 12%;
+  inset: -6px;
 }
 .ab.on {
   animation: breathe 3.6s ease-in-out infinite;
@@ -389,7 +505,7 @@ const leaves = computed(() => {
   }
 }
 .kv {
-  margin: 18px 0 0;
+  margin: 28px 0 0;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px 14px;
@@ -406,28 +522,81 @@ const leaves = computed(() => {
   font-weight: 600;
 }
 
-/* assets: one numbered box per agent, tallied by kind */
+/* assets: a field of fixed size, every box in it placed by transform; a box that comes in locks on, one that goes
+   stays a moment, released */
 .tally {
+  height: 18px;
   color: var(--color-text-secondary);
 }
-.chips {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 12px;
-}
-.chip {
+.afield {
   position: relative;
-  height: 22px;
-  padding: 0 6px;
+  height: 144px;
+  margin-top: 10px;
+  cursor: crosshair;
+}
+.afield:focus-visible {
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.vac,
+.lab,
+.it {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  transition: transform 120ms ease;
+}
+.vac {
+  border: 1px dashed var(--edge-lo);
+}
+.lab {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  color: var(--color-text-secondary);
+}
+.lab .amark {
+  width: 12px;
+  height: 12px;
+  color: var(--color-text);
+}
+.lab b {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.lab i {
+  font-style: normal;
+  color: var(--color-text-muted);
+}
+/* every asset is a yellow box (it knows about the Machine); one just acquired has its box draw in once */
+.it.fresh {
+  animation: lock 120ms ease-out;
+}
+@keyframes lock {
+  from {
+    scale: 1.35;
+    opacity: 0;
+  }
+}
+.it.q {
+  outline: 2px solid var(--mark);
+  outline-offset: 1px;
+}
+.t-tile .it,
+.t-row .it {
+  display: flex;
+  align-items: center;
   white-space: nowrap;
   overflow: hidden;
+}
+.t-tile .it,
+.t-row .it,
+.t-chip .it {
   --m: var(--mark);
   --o: var(--mark-key);
   background:
@@ -442,11 +611,75 @@ const leaves = computed(() => {
   background-repeat: no-repeat;
   box-shadow: inset 0 0 0 1px var(--edge-lo);
 }
-.chip b {
+.t-tile .it {
+  gap: 12px;
+  padding: 0 12px;
+}
+.t-row .it {
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.it b {
   font-weight: 600;
 }
-.chip.more {
+.t-tile .m {
+  width: 28px;
+  height: 28px;
+}
+.t-row .m {
+  width: 14px;
+  height: 14px;
+}
+.tx {
+  display: grid;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 16px;
+}
+.tx span,
+.t-row .it span {
+  color: var(--color-text-secondary);
+}
+.tx i {
+  font: normal 10px/16px var(--font-mono);
   color: var(--color-text-muted);
+}
+.it.gone {
+  --m: var(--edge-lo);
+  --o: transparent;
+  color: var(--color-text-muted);
+}
+.it.gone b {
+  text-decoration: line-through;
+}
+.it.gone .tx i,
+.t-row .it.gone span {
+  color: var(--color-text);
+}
+/* the word has to fit where the kind was */
+.t-row .it.gone span {
+  font-size: 10px;
+  letter-spacing: 0;
+}
+.t-chip .it {
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+.t-chip .it.gone {
+  box-shadow: none;
+  border: 1px dashed var(--edge-lo);
+  line-height: 14px;
+  text-decoration: line-through;
+}
+.t-cell .it {
+  background: var(--mark);
+  box-shadow: inset 0 0 0 1px var(--mark-key);
+}
+.t-cell .it.gone {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-text-muted);
 }
 
 /* nodes: a glyph, a lamp, the load, the power, days up */
@@ -494,7 +727,7 @@ const leaves = computed(() => {
   stroke-width: 1.5;
 }
 .glyph .led {
-  fill: var(--color-term-ok);
+  fill: var(--color-term-text);
   stroke: none;
 }
 .node.off .glyph .led {
@@ -638,8 +871,14 @@ const leaves = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .ab.on,
-  .meter.on i {
+  .meter.on i,
+  .it.fresh {
     animation: none;
+  }
+  .vac,
+  .lab,
+  .it {
+    transition: none;
   }
   .meter.on i {
     transform: scaleY(0.6);

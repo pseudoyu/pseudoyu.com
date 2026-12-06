@@ -14,8 +14,9 @@ const PhoneBooth = later(() => import('./PhoneBooth.vue'), { box: 'box-booth' })
 const HouseBlueprint = later(() => import('./HouseBlueprint.vue'), { box: 'box-bp' })
 const PhotoPrints = later(() => import('./PhotoPrints.vue'), { box: 'box-prints' })
 const TapeShelf = later(() => import('./TapeShelf.vue'), { box: 'box-tapes' })
+const YearRecord = later(() => import('./YearRecord.vue'), { box: 'year-box' })
 
-// The home page, laid out like the theme site's: a hero (the subject, one sentence, where he has lived) with the CRT,
+// The home page, laid out like the theme site's: a hero (the admin, one sentence, where he has lived) with the CRT,
 // then grooved sections. The first is a desk where the sections of the site are things to play with
 const router = useRouter()
 const records = machineRecords(router.getRoutes())
@@ -80,6 +81,8 @@ useIntervalFn(() => {
     nextFact()
 }, 5200)
 const stats = analysis(records)
+// the desk's objects that each open a section, the five bays below
+const OBJECTS = 5
 </script>
 
 <template>
@@ -87,13 +90,13 @@ const stats = analysis(records)
     <section class="hero">
       <div>
         <div class="lbl">
-          Subject · pseudoyu
+          Admin · pseudoyu
         </div>
         <!-- the place comes first and the rotating fact last, on a line of its own (CSS), so a longer or shorter fact
              moves nothing. Its words and the full stop are new with each fact (keyed), so nothing on the page counts as
              moved; the button stays, and keeps the focus -->
         <h1 class="nmv">
-          pseudoyu, in <span class="u" data-lock="source: /about">Asakusa, Tokyo</span>, is
+          pseudoyu, in <span class="u" data-lock="source: /#whoami">Asakusa, Tokyo</span>, is
           <button
             ref="fact" class="u" :data-lock="`activity ${at % facts.length + 1}/${facts.length} · click for another`" :aria-label="`${cur[0]} ${cur[2]}`"
             @click="nextFact" @pointerenter="held = true" @pointerleave="held = false" @focus="held = true" @blur="held = false"
@@ -108,10 +111,9 @@ const stats = analysis(records)
         <div class="card mv-only">
           <div class="ph face">
             <img src="/avatar.webp" alt="" class="no-preview">
-            <span class="bx" style="inset: 22% 12% 4% 12%"><b>ADMIN</b></span>
+            <span class="bx y" style="inset: -6px"><b>ADMIN</b></span>
           </div>
           <dl>
-            <dt>Subject</dt><dd>PSEUDOYU</dd>
             <dt>Class</dt><dd>ADMIN</dd>
             <dt>Location</dt><dd>ASAKUSA, TOKYO</dd>
             <dt>Records</dt><dd>{{ stats.total }} · FIRST {{ stats.first }}</dd>
@@ -132,7 +134,7 @@ const stats = analysis(records)
       <div class="lbl">
         On the desk
       </div>
-      <h2>Every section is a thing you can use</h2>
+      <h2>OBJECTS ON THE ADMIN'S DESK · {{ OBJECTS }}</h2>
       <p class="lead">
         Feed the printer, pick up line 4, walk the house, shuffle the prints, play a tape.
       </p>
@@ -211,25 +213,17 @@ const stats = analysis(records)
       </div>
     </section>
 
-    <section class="sect whoami">
+    <section id="whoami" class="sect whoami">
       <div class="lbl">
         Whoami
       </div>
-      <div class="me">
-        <div class="bio">
-          <slot />
-        </div>
-        <aside class="file">
-          <figure class="shot">
-            <div class="ph admin">
-              <img src="/avatar.webp" alt="pseudoyu" class="no-preview">
-              <span class="bx mv-only" style="inset: 10% 30% 6% 30%"><b>ADMIN</b></span>
-            </div>
-            <figcaption>PSEUDOYU · ASAKUSA, TOKYO</figcaption>
-          </figure>
-          <slot name="card" />
-        </aside>
-      </div>
+      <WhoamiFile>
+        <slot />
+        <template #support>
+          <slot name="support" />
+        </template>
+      </WhoamiFile>
+      <YearRecord />
     </section>
   </div>
 </template>
@@ -337,7 +331,7 @@ const stats = analysis(records)
 .hero .lead {
   font: var(--type-body);
 }
-/* the trace sits under the sentence; in its view, under the subject card. Its own styles come later than these (it
+/* the trace sits under the sentence; in its view, under the admin's card. Its own styles come later than these (it
    loads late) and set its margin to 0, so this one is the more specific */
 .hero .tr-map {
   margin-top: 28px;
@@ -350,7 +344,7 @@ const stats = analysis(records)
 /* the trace's: its caption's line, then the plot at 400:96 of its width */
 .trace-box {
   max-width: 480px;
-  margin: 28px 0 14px;
+  margin: 28px 0 24px;
   padding-top: 18px;
 }
 .trace-box::after {
@@ -380,6 +374,39 @@ const stats = analysis(records)
 .box-tapes {
   width: 210px;
   height: 321px;
+}
+/* the pattern of life under the file, its box its height at each width (YearRecord.vue) */
+.year-box,
+.whoami > .yr {
+  margin-top: 24px;
+}
+.year-box {
+  height: 640px;
+}
+@media (width < 1100px) {
+  .year-box {
+    height: 686px;
+  }
+}
+@media (width <= 720px) {
+  .year-box {
+    height: 832px;
+  }
+}
+@media (pointer: coarse) {
+  .year-box {
+    height: 688px;
+  }
+}
+@media (pointer: coarse) and (720px < width < 1100px) {
+  .year-box {
+    height: 734px;
+  }
+}
+@media (pointer: coarse) and (width <= 720px) {
+  .year-box {
+    height: 832px;
+  }
 }
 @media (max-width: 1100px) {
   .watch-box {
@@ -412,12 +439,13 @@ const stats = analysis(records)
 html.mv .nmv {
   display: none;
 }
-/* the subject card: its own screen, the terminal's navy, one white box round the admin */
+/* the admin's card: its own screen, the terminal's navy, the one yellow box (someone who knows about the Machine) round
+   the admin */
 .card {
   margin-top: 16px;
   max-width: 520px;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 104px minmax(0, 1fr);
   gap: 18px;
   padding: 16px;
   background: var(--color-term);
@@ -426,12 +454,12 @@ html.mv .nmv {
   box-shadow: inset 0 0 0 1px var(--color-term-edge);
 }
 .card .face {
-  width: 96px;
-  height: 116px;
+  width: 104px;
+  height: 104px;
+  /* the ADMIN label sits above the box, outside the print */
+  margin-top: 24px;
+  overflow: visible;
   border-color: var(--color-term-edge);
-}
-.card .face img {
-  object-position: center 30%;
 }
 /* each label over its value: beside it, LONGEST SILENCE left the values 65px at 1440 and they broke mid-date */
 .card dl {
@@ -452,9 +480,6 @@ html.mv .nmv {
 .card dd {
   margin: 0;
   white-space: nowrap;
-}
-.card dd:nth-of-type(2) {
-  color: var(--color-term-accent);
 }
 /* one line under each object: what it means to the machine */
 .an {
@@ -525,76 +550,6 @@ html.mv .nmv {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* the bio reads at a line length; the file card beside it holds the portrait and everything you'd look up */
-.me {
-  margin-top: 6px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 64px;
-  align-items: start;
-}
-.bio :deep(.lead) {
-  margin: 0;
-  font: var(--type-title);
-  color: var(--color-text);
-}
-.bio :deep(.prose) {
-  margin: 20px 0 0;
-  max-width: 40.8em; /* 68 Plex digits, in em so the measure stays put when Plex arrives */
-}
-.bio :deep(.prose > :first-child) {
-  margin-top: 0;
-}
-.shot {
-  margin: 0;
-  padding: 8px 8px 0;
-  background: var(--color-surface);
-  border: 1px solid var(--edge-k);
-  box-shadow: 2px 2px 0 var(--edge-k);
-}
-.admin {
-  height: 192px;
-}
-.admin img {
-  object-position: center 22%;
-}
-.shot figcaption {
-  font: 400 10px/26px var(--font-mono);
-  letter-spacing: 0.06em;
-  color: var(--color-text-muted);
-}
-.file :deep(.facts) {
-  margin-top: 20px;
-  grid-template-columns: 96px minmax(0, 1fr);
-}
-.file :deep(.find) {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.file :deep(.find .lbl) {
-  grid-column: 1 / -1;
-}
-.file :deep(.find .btn) {
-  padding: 0 6px;
-}
-.file :deep(.find .btn > span) {
-  flex: none;
-}
-.bio :deep(.acts) {
-  margin-top: 28px;
-  max-width: 40.8em;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-.bio :deep(.acts .note) {
-  width: 100%;
-  margin: 0;
-}
-/* under two readable columns, the card goes first, then the bio */
 /* the set takes most of the first screen (its glass 640px wide at 1440); the title keeps a reading column */
 @media (min-width: 1101px) {
   .hero {
@@ -628,16 +583,6 @@ html.mv .nmv {
 @media (min-width: 921px) and (width < 945px) {
   .hero h1 {
     min-height: 5lh;
-  }
-}
-@media (max-width: 960px) {
-  .me {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-  }
-  .file {
-    grid-row: 1;
-    max-width: 420px;
   }
 }
 @media (max-width: 1100px) {
@@ -675,34 +620,31 @@ html.mv .nmv {
   .bay .plate {
     height: 44px;
   }
-  /* a post is a two-line row: the title, then its date and length */
+  /* a post is a two-line row: the title, then its number, date and length */
   .posts .tr.head {
     display: none;
   }
   .posts .tr {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 0 12px;
     padding-top: 6px;
     padding-bottom: 6px;
   }
-  .posts .tr .no {
-    display: none;
-  }
   .posts .tr .t {
     grid-row: 1;
+    grid-column: 1 / span 2;
+  }
+  .posts .tr .no {
+    grid-row: 2;
     grid-column: 1;
   }
   .posts .tr time {
     grid-row: 2;
-    grid-column: 1;
+    grid-column: 2;
   }
   .posts .tr .u {
     grid-row: 1 / span 2;
-    grid-column: 2;
-  }
-  .file :deep(.find .btn),
-  .bio :deep(.acts .btn) {
-    height: 44px;
+    grid-column: 3;
   }
 }
 </style>

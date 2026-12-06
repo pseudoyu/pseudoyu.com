@@ -1,9 +1,10 @@
-// The Machine: the state behind the window. The visitor's number and what they read stay in this browser
+// The Machine: the state behind the window. The visitor's Number and what they read stay in this browser
 // (localStorage) and are never sent anywhere.
 import type { RouteRecordNormalized } from 'vue-router'
 import type { DailyPage, DailyPost } from '../../api/daily/_shared'
 import { found, isFound } from './finds'
 import { jst, jstDay } from './jst'
+import { isNumber, issue, placeOf, short } from './number'
 
 export { jst, jstDay }
 
@@ -43,13 +44,13 @@ export function recordNo(n: number) {
   return `R-${String(n).padStart(3, '0')}`
 }
 
-/** The top nav, on the desk and in the phone's menu; the rest is reached from home, About, the footer and ⌘K */
+/** The top nav, on the desk and in the phone's menu; the rest is reached from home, its whoami, the footer and ⌘K */
 export const SECTIONS = [
   ['Blog', '/posts'],
   ['Daily', '/daily'],
   ['Photos', '/photos'],
   ['Projects', '/projects'],
-  ['About', '/about'],
+  ['About', '/#whoami'],
 ] as const
 
 export const PAGES = [
@@ -62,9 +63,14 @@ export const PAGES = [
   ['Photos', '/photos'],
   ['Friends', '/friends'],
   ['Chat', '/chat'],
-  ['About', '/about'],
+  ['About', '/#whoami'],
   ['House', '/house'],
 ] as const
+
+/** A page's name as the terminal lists it: its path less the slash; the admin's file, on home, is whoami */
+export function dirOf(to: string) {
+  return to.replace(/^\/#?/, '')
+}
 
 /** A page's name by its path, for crumbs and the title strip; anything else shows its path */
 export function pageName(path: string) {
@@ -86,7 +92,7 @@ const ICONS: Record<string, string> = {
   '/photos': 'folder-pictures',
   '/friends': 'network-workgroup',
   '/chat': 'preferences-desktop-feedback',
-  '/about': 'preferences-desktop-user',
+  '/#whoami': 'preferences-desktop-user',
   '/house': 'go-home',
   'record': 'text-x-generic',
   'command': 'com.mitchellh.ghostty',
@@ -104,6 +110,7 @@ export function corners(x: number, y: number, w: number, h: number, l: number) {
 }
 
 // ---- the visitor ----
+/** Their Number (number.ts): the page and the Tokyo hour and day this browser first came by */
 const visitorNo = useLocalStorage('machine.visitor', '')
 /** records read to the end */
 const readPaths = useLocalStorage<string[]>('machine.read', [])
@@ -119,14 +126,27 @@ export function seriesOf(r: MachineRecord) {
   return r.title.match(/^([^#]+)#\d/)?.[1].trim().toLowerCase()
 }
 
+/**
+ * The visitor's ladder, the show's promotion: watched, then a person of interest, then an asset (knows about the
+ * Machine), then the analog interface. RELEVANT is not on it: in the show a relevant number is a threat. Nothing stores
+ * the class (it comes from the reading and the cipher each time), and the anomaly for the second step keeps its id
+ * 'relevant', so a visitor from before keeps both
+ */
 export const CLASSES = [
   'IRRELEVANT',
-  'RELEVANT',
+  'PERSON OF INTEREST',
+  'ASSET',
+  'ANALOG INTERFACE',
+] as const
+/** The class where a cell has room for ten letters (the status bar, the CRT's lamp): the second step as its initials */
+export const CLASS_TAGS = [
+  'IRRELEVANT',
+  'POI',
   'ASSET',
   'ANALOG INTERFACE',
 ] as const
 
-/** 0 irrelevant; 1 relevant after three records read; 2 an asset after ten; 3 an analog interface once the book cipher is broken */
+/** 0 irrelevant; 1 a person of interest after three records read; 2 an asset after ten; 3 an analog interface once the book cipher is broken */
 function levelOf(read: string[], solved: boolean) {
   return solved
     ? 3
@@ -139,9 +159,11 @@ function levelOf(read: string[], solved: boolean) {
 
 export function useVisitor() {
   const mounted = useMounted()
+  const router = useRouter()
   onMounted(() => {
-    if (!visitorNo.value)
-      visitorNo.value = String(1000 + Math.floor(Math.random() * 9000))
+    // the first contact; a visitor from before the Number (four random digits) is issued one from here and now
+    if (!isNumber(visitorNo.value))
+      wipeVisitor(router.currentRoute.value.path, machineRecords(router.getRoutes()))
     const today = jstDay()
     if (!visitDays.value.includes(today))
       visitDays.value = [...visitDays.value, today]
@@ -153,9 +175,19 @@ export function useVisitor() {
   const level = computed(() => mounted.value
     ? levelOf(readPaths.value, isFound('cipher'))
     : 0)
+  const number = computed(() => mounted.value && isNumber(visitorNo.value)
+    ? visitorNo.value
+    : '')
   return {
-    no: computed(() => (mounted.value && visitorNo.value) || '····'),
+    /** the short form, its last four: what the status bar has room for */
+    no: computed(() => number.value
+      ? short(number.value)
+      : '····'),
+    /** the whole Number, NNN-NN-NNNN; empty until the page is mounted */
+    number,
     cls: computed(() => CLASSES[level.value]),
+    /** the class short enough for the status bar */
+    tag: computed(() => CLASS_TAGS[level.value]),
     level,
     relevant: computed(() => level.value >= 1),
     asset: computed(() => level.value >= 2),
@@ -264,9 +296,9 @@ export function ring(here = '') {
   return true
 }
 
-/** The midnight wipe: a new number, the reading kept */
-export function wipeVisitor() {
-  visitorNo.value = String(1000 + Math.floor(Math.random() * 9000))
+/** A new Number, from the page open now and this hour: the first contact, and the midnight wipe (the reading kept) */
+export function wipeVisitor(path: string, records: MachineRecord[]) {
+  visitorNo.value = issue(placeOf(path, records), new Date())
 }
 
 // ---- the latest intercepts, fetched once per visit; every caller works without them ----
@@ -365,7 +397,7 @@ export function god(on: boolean) {
 
 let samTimer: ReturnType<typeof setTimeout> | undefined
 /** How long Samaritan holds the site (H4), unless ice-9 ends it sooner */
-export const SAM_MS = 6000
+export const SAM_MS = 10000
 export const samaritanOn = ref(false)
 export function samaritan() {
   samaritanOn.value = true
@@ -377,7 +409,7 @@ export function samaritan() {
     document.documentElement.classList.remove('sam')
     samaritanOn.value = false
     say('THE MACHINE IS BACK ONLINE', 12000)
-    crtSay(['RESTORED. THOSE SIX SECONDS WERE NOT ME.'], 'ok')
+    crtSay(['RESTORED. THOSE TEN SECONDS WERE NOT ME.'], 'ok')
   }, SAM_MS)
 }
 /** `ice-9` typed while Samaritan rules: it ends there; false when it was not running */

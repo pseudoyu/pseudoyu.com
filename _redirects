@@ -2,8 +2,10 @@
 /zh/ https://www.pseudoyu.com/posts 301!
 /zh/search https://www.pseudoyu.com/posts 301!
 /zh/search/ https://www.pseudoyu.com/posts 301!
-/zh/about https://www.pseudoyu.com/about 301!
-/zh/about/ https://www.pseudoyu.com/about 301!
+/about https://www.pseudoyu.com/#whoami 301!
+/about/ https://www.pseudoyu.com/#whoami 301!
+/zh/about https://www.pseudoyu.com/#whoami 301!
+/zh/about/ https://www.pseudoyu.com/#whoami 301!
 /zh/links https://www.pseudoyu.com/friends 301!
 /zh/links/ https://www.pseudoyu.com/friends 301!
 /zh/category/* https://www.pseudoyu.com/posts 301!

@@ -47,10 +47,17 @@
           if (e < -6) d.classList.add('dark')
         } catch (e) {}
       })()
+      // the search key as the visitor's keyboard names it (TopLine.vue): ⌘K on Apple, CTRL K elsewhere, before paint
+      if (
+        !/Mac|iPhone|iPad|iPod/i.test(
+          (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '',
+        )
+      )
+        document.documentElement.classList.add('ctrl')
     </script>
     <script>
-      // the home's desk in three.js: where it will run (deskMode in src/three/desk/quality.ts, reduced motion aside) the
-      // page is marked desk3d before paint, so the desk's band holds its place with a still of the desk in it and the
+      // the home's desk in three.js: where it will run (deskMode in src/three/desk/quality.ts; under reduced motion it
+      // runs too, as one still picture) the page is marked desk3d before paint, so the desk's band holds its place with a still of the desk in it and the
       // DOM objects under it never show. Keep the rule in step with deskMode
       ;(function () {
         try {
@@ -61,8 +68,7 @@
             !('WebGL2RenderingContext' in window) ||
             (c && c.saveData) ||
             (n.hardwareConcurrency || 8) <= 2 ||
-            (n.deviceMemory || 8) <= 2 ||
-            matchMedia('(prefers-reduced-motion: reduce)').matches
+            (n.deviceMemory || 8) <= 2
           )
             return
           d.classList.add('desk3d')

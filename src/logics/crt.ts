@@ -4,10 +4,11 @@ import type { Component, Ref } from 'vue'
 import type { Located } from '../../api/_lib/memory-core'
 import type { MachineRecord } from './machine'
 import { LOOKS, norm, tierOf } from '../../api/_lib/tier'
+import { branchesOf } from './branches'
 import { intent, tune as tuned, typingLine } from './crt-intent'
 import { found, openFile } from './finds'
 import { isLocate, locate } from './locate'
-import { analysis, god, iceNine, jst, PAGES, pickNext, recordNo, samaritan, toggleMachineView } from './machine'
+import { analysis, dirOf, god, iceNine, jst, PAGES, pFinish, pickNext, recordNo, samaritan, toggleMachineView } from './machine'
 
 export interface TermLine {
   t: string
@@ -30,6 +31,7 @@ export interface TermLine {
 
 export interface TermHost {
   records: MachineRecord[]
+  /** the visitor's whole Number */
   no: Ref<string>
   cls: Ref<string>
   read: Ref<string[]>
@@ -129,6 +131,7 @@ export function registerBlock(kind: string, c: Component) {
 export function blockOf(kind: string) {
   return BLOCKS.get(kind)
 }
+let sims: Promise<void> | undefined
 
 export function createTerminal(host: TermHost) {
   const { records, no, cls, read } = host
@@ -299,6 +302,10 @@ export function createTerminal(host: TermHost) {
       type(['NOTHING LEFT UNREAD. YOU HAVE READ EVERY RECORD.'], 'ok')
       return
     }
+    // the If-Then-Else is drawn by its own component, fetched while the runs count up
+    sims ??= import('../components/SimBranches.vue').then(m => registerBlock('branches', m.default))
+    // one run per unread record weighed
+    const total = pick.ranked.length
     enqueue((next) => {
       const steps = host.reduce()
         ? 1
@@ -307,20 +314,19 @@ export function createTerminal(host: TermHost) {
       const l = push({ t: '', bar: '' })
       const tick = () => {
         n++
-        const r = pick.ranked[(n * 7) % pick.ranked.length]
-        const runs = Math.round(4096 * n / steps).toLocaleString('en-US')
-        l.t = `RUNNING ${runs} SIMULATIONS · ${recordNo(r.no)}`
+        const at = Math.ceil(total * n / steps)
+        const r = pick.ranked[at - 1]
+        l.t = `RUNNING ${at.toLocaleString('en-US')} SIMULATIONS · ${recordNo(r.no)}`
         l.bar = '█'.repeat(Math.round(16 * n / steps)).padEnd(16, '░')
         if (n < steps) {
           later(tick, 45)
           return
         }
-        l.t = `RUNNING 4,096 SIMULATIONS · DONE`
+        l.t = `RUNNING ${total.toLocaleString('en-US')} SIMULATIONS · DONE`
         l.bar = ''
         next()
+        renderBlock('branches', branchesOf(pick.ranked, r => pFinish(r, records), read.value.length, jst(Date.now()).slice(0, 10)))
         type([
-          `PICKED ${recordNo(pick.record.no)} · P(FINISH) ${pick.p.toFixed(2)}`,
-          pick.record.title,
           pick.reason,
           'PRESS ENTER TO OPEN IT.',
         ], 'ok')
@@ -364,7 +370,7 @@ export function createTerminal(host: TermHost) {
     }
     else if (l === 'ls' || l === 'ls -a' || l === 'ls -la' || l === 'ls -al') {
       // in columns, three to a line: four overflow a phone's glass and a name breaks onto its own line
-      const names = PAGES.map(([, to]) => `${to.slice(1)}/`.padEnd(11))
+      const names = PAGES.map(([, to]) => `${dirOf(to)}/`.padEnd(11))
       const rows = Math.ceil(names.length / 3)
       const ls = Array.from({ length: rows }, (_, i) => names.slice(i * 3, i * 3 + 3).join('').trimEnd())
       // -a: the hidden files too, two to a line, each a hint at something hidden
@@ -402,7 +408,7 @@ export function createTerminal(host: TermHost) {
       const k = l.slice(2).trim().replace(/^\/|\/$/g, '')
       if (!k || k === '~' || k === '..')
         return say('YOU ARE HOME.', 'd')
-      const hit = PAGES.find(([name, to]) => to.slice(1).startsWith(k) || name.toLowerCase().startsWith(k))
+      const hit = PAGES.find(([name, to]) => dirOf(to).startsWith(k) || name.toLowerCase().startsWith(k))
       if (hit)
         type([`→ ${hit[1]}`], 'ok', () => host.go(hit[1]))
       else
@@ -411,7 +417,7 @@ export function createTerminal(host: TermHost) {
     else if (l === 'whoami') {
       type([
         `VISITOR ${no.value}. CLASSIFIED ${cls.value}.`,
-        `FINISH THREE RECORDS AND YOU BECOME RELEVANT. YOU HAVE FINISHED ${read.value.length}.`,
+        `FINISH THREE RECORDS AND YOU BECOME A PERSON OF INTEREST. YOU HAVE FINISHED ${read.value.length}.`,
         ...typingLine(typed.chars, typed.ms, typed.errors),
         'THIS NUMBER LIVES ONLY IN YOUR BROWSER.',
       ])
@@ -602,7 +608,6 @@ export function createTerminal(host: TermHost) {
     enqueue((next) => {
       import('./ask').then(m => m.askMachine({
         q,
-        visitor: no.value,
         cls: cls.value,
         read: read.value,
         records,
@@ -652,7 +657,7 @@ export function createTerminal(host: TermHost) {
     const pool = !arg
       ? CMDS
       : arg[1] === 'cd'
-        ? PAGES.map(([, to]) => to.slice(1))
+        ? PAGES.map(([, to]) => dirOf(to))
         : ['1', '2', '3', '4', '5', '6'].slice(0, arg[1] === 'ch'
             ? 4
             : 6)

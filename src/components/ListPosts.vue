@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { Post } from '~/types'
 import { useRouter } from 'vue-router/auto'
+import { lastSeen } from '~/logics/backup'
 import { isRead, jstDay, machineRecords, machineView, pFinish, recordNo } from '~/logics/machine'
+import { recordReads } from '~/logics/seen'
 
 const props = defineProps<{
   type?: string
@@ -91,6 +93,9 @@ const MONTHS = [
   'Nov',
   'Dec',
 ]
+// a record this visitor read to the end carries the day they did, from their own reads kept in this browser
+const seen = computed(() => lastSeen(recordReads.value))
+const norm = (p: string) => p.replace(/\/$/, '')
 function md(d: string) {
   return jstDay(d).slice(5)
 }
@@ -141,7 +146,8 @@ function md(d: string) {
             {{ route.title }}
             <span v-if="route.lang && route.lang !== 'zh'" class="tag quiet">{{ route.lang }}</span>
             <span v-if="route.redirect || route.path.includes('://')" class="tag quiet">External</span>
-            <i v-if="mounted && isRead(route.path)" class="rd" title="Finished" />
+            <span v-if="mounted && seen.get(norm(route.path))" class="seen" title="You read it to the end">Seen {{ seen.get(norm(route.path))!.day }}</span>
+            <i v-else-if="mounted && isRead(route.path)" class="rd" title="Finished" />
             <span v-if="route.place" class="tag quiet">{{ route.place }}</span>
           </span>
           <span class="u">{{ route.duration || route.platform || '' }}</span>
@@ -171,6 +177,18 @@ function md(d: string) {
 .tr.head .pf {
   font: inherit;
 }
+.seen {
+  margin-left: 8px;
+  font: 500 10px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+a.tr:hover .seen,
+a.tr:focus-visible .seen {
+  color: inherit;
+}
 .tr.band {
   grid-template-columns: minmax(0, 1fr) auto;
 }
@@ -197,9 +215,16 @@ function md(d: string) {
     padding-bottom: 6px;
   }
   .tr.head,
-  .tr .no,
   .mo {
     display: none;
+  }
+  /* the record number stays on every list: on a phone it leads the date line */
+  .tr .no {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .tbl:not(.nonum) .tr time {
+    padding-left: 7ch;
   }
   .tr .t {
     grid-column: 1;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SkyMode } from '~/logics/sky'
-import { sky, skyMode } from '~/logics/sky'
+import { clock, LOOKS, replay, sky, skyMode } from '~/logics/sky'
 
 // The dial SkyDial opens: Live, Paper, Screen, a 24h strip of today's sun to drag (SkyStrip), and the time they make.
 // Its own chunk, fetched when the cell is pointed at, focused or opened, not with the page. It closes on Esc, a click
@@ -39,19 +39,13 @@ function onFocusOut(e: FocusEvent) {
     </div>
     <div class="body">
       <div class="seg" role="group" aria-label="Look">
-        <button :class="{ on: skyMode === 'live' }" :aria-pressed="skyMode === 'live'" @click="set('live')">
-          Live
-        </button>
-        <button :class="{ on: skyMode === 'paper' }" :aria-pressed="skyMode === 'paper'" @click="set('paper')">
-          Paper
-        </button>
-        <button :class="{ on: skyMode === 'screen' }" :aria-pressed="skyMode === 'screen'" @click="set('screen')">
-          Screen
+        <button v-for="[m, l] in LOOKS" :key="m" :class="{ on: skyMode === m }" :aria-pressed="skyMode === m" @click="set(m)">
+          {{ l }}
         </button>
       </div>
       <SkyStrip />
       <div class="ft">
-        <span>{{ sky.jst }} JST · {{ PHASE }} · {{ sky.elevation.toFixed(1) }}°</span>
+        <span>{{ replay || `${clock} JST` }} · {{ PHASE }} · {{ sky.elevation.toFixed(1) }}°</span>
         <button v-if="skyMode !== 'live'" class="btn sm" @click="set('live')">
           Back to live
         </button>

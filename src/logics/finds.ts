@@ -19,6 +19,11 @@ export const visited = useLocalStorage<string[]>('machine.sections', [])
 /** Every anomaly found: set where the list is loaded (FindsLayer), read by the CRT for channel 0 without loading it */
 export const complete = useLocalStorage('machine.complete', false)
 
+/** A count the Machine's way, padded to the total's width: 06/45 */
+export function findsOf(n: number, total: number) {
+  return `${String(n).padStart(String(total).length, '0')}/${total}`
+}
+
 /** The file, open over any page */
 export const fileOpen = ref(false)
 export function openFile() {
@@ -77,7 +82,7 @@ export function visitSection(path: string, all: readonly string[]) {
 /** "PURGE": everything the Machine keeps on this visitor goes; the sound setting stays. The page starts over */
 export function purge() {
   Object.keys(localStorage)
-    .filter(k => k.startsWith('machine.') && k !== 'machine.sound')
+    .filter(k => k.startsWith('machine.') && k !== 'machine.sound-on')
     .forEach(k => localStorage.removeItem(k))
   location.reload()
 }

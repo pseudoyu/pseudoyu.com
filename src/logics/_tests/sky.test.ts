@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 // The blog has no test framework; Node's built-in runner keeps it that way
 // eslint-disable-next-line test/no-import-node-test
 import { describe, it } from 'node:test'
-import { phaseOf, skyOf, sunAt, sunTimes, timeFor } from '../sky.js'
+import { coordOf, phaseOf, replayOf, skyOf, sunAt, sunTimes, timeFor, weatherOf } from '../sky.js'
 
 function min(hm: string) {
   const [h, m] = hm.split(':').map(Number)
@@ -80,5 +80,42 @@ describe('timeFor', () => {
     assert.equal(s.dark, true)
     // a pinned look is Tokyo's date too: 21:00 in New York is already the next day there
     assert.equal(+timeFor('paper', '', new Date('2026-12-06T21:00:00-05:00')), +new Date('2026-12-07T15:30:00+09:00'))
+  })
+})
+
+describe('weatherOf', () => {
+  it('shows nothing when the weather is not known', () => {
+    assert.deepEqual(weatherOf(null, 40), { kind: '', word: '' })
+  })
+  it('reads rain, drizzle, storms and snow off the WMO code', () => {
+    assert.deepEqual(weatherOf(63), { kind: 'rain', word: 'RAIN' })
+    assert.deepEqual(weatherOf(81), { kind: 'rain', word: 'RAIN' })
+    assert.deepEqual(weatherOf(53), { kind: 'rain', word: 'DRIZZLE' })
+    assert.deepEqual(weatherOf(96), { kind: 'rain', word: 'STORM' })
+    assert.deepEqual(weatherOf(73), { kind: 'snow', word: 'SNOW' })
+    assert.deepEqual(weatherOf(86), { kind: 'snow', word: 'SNOW' })
+    assert.deepEqual(weatherOf(45, 100), { kind: '', word: 'FOG' })
+  })
+  it('gives the cloud cover when there is one, the code\'s word when not', () => {
+    assert.equal(weatherOf(2, 41.6).word, 'CLOUD 42%')
+    assert.equal(weatherOf(0, 4).word, 'CLEAR')
+    assert.equal(weatherOf(3, 140).word, 'CLOUD 100%')
+    assert.equal(weatherOf(3).word, 'OVERCAST')
+  })
+})
+
+describe('coordOf', () => {
+  it('writes degrees with their hemisphere', () => {
+    assert.equal(coordOf(35.7125, 139.795), '35.7125N 139.7950E')
+    assert.equal(coordOf(-33.86, -70.6, 2), '33.86S 70.60W')
+  })
+})
+
+describe('replayOf', () => {
+  it('says a pinned or picked look is a replay, and live is not', () => {
+    assert.equal(replayOf('live', '11:15'), '')
+    assert.equal(replayOf('screen', '22:00'), 'REPLAY 22:00')
+    assert.equal(replayOf('paper', '15:30'), 'REPLAY 15:30')
+    assert.equal(replayOf('at', '05:45'), 'REPLAY 05:45')
   })
 })

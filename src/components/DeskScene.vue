@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { Desk, DeskId, Reading } from '~/three/desk'
+import { dialled } from '~/logics/bookcode'
 import { found } from '~/logics/finds'
 import { later } from '~/logics/later'
-import { machineRecords, pickNext, recordNo, reducedMotion, ringing, toCrt, useDaily } from '~/logics/machine'
+import { machineRecords, recordNo, reducedMotion, ringing, toCrt, useDaily } from '~/logics/machine'
 import { useNow } from '~/logics/now'
-import { crossing, nextTurn, sky, skyHeld, skyMode, stepAt } from '~/logics/sky'
+import { clock, crossing, LOOKS, nextTurn, replay, sky, skyHeld, skyMode, stepAt } from '~/logics/sky'
+import { ringTone, sfx } from '~/logics/sound'
 import { deskMode } from '~/three/desk/quality'
 import photos from '../../photos/data'
 
@@ -105,11 +107,6 @@ const turn = computed(() => {
       ? `${n.kind} IN ${n.min} MIN`
       : `${n.kind} AT ${n.at}`
 })
-const LOOKS = [
-  ['live', 'Live'],
-  ['paper', 'Day'],
-  ['screen', 'Night'],
-] as const
 
 // ---- the intercept a hand just fed out of the printer, readable in the page by the printer for a while: the slip's
 // own type is too small to read on the picture. Beside it where there is room, else above or below it ----
@@ -147,6 +144,18 @@ function unfeed() {
   if (back)
     root.value?.querySelector<HTMLElement>('.keys [data-id="printer"]')?.focus({ preventScroll: true })
 }
+// where the printer and the mini stand in the picture, for the day's backup the one prints and the release the other
+// acknowledges (DeskOverlay); again when the picture resizes
+type Box = { x: number, y: number, w: number, h: number } | null
+const boxes = shallowRef<{ printer: Box, mini: Box }>({ printer: null, mini: null })
+function measure() {
+  boxes.value = live.value && desk
+    ? { printer: desk.boxOf('printer') ?? null, mini: desk.boxOf('mini') ?? null }
+    : { printer: null, mini: null }
+}
+useResizeObserver(canvas, measure)
+watch(live, measure)
+
 // a press lands before the desk acts (on the release), so a press on the printer shuts this one and feeds the next
 useEventListener('pointerdown', (e) => {
   if (fed.value && !(e.target as Element | null)?.closest?.('.pop.fed'))
@@ -155,7 +164,27 @@ useEventListener('pointerdown', (e) => {
 
 // ---- line 4, lifted ----
 const phoneUp = ref(false)
-const answered = ref<ReturnType<typeof pickNext>>()
+// picked up while it rang: the overlay reads the book code
+const answered = ref(false)
+// the desk's phone rings out loud once it has taken over from the DOM one (PhoneBooth rings until then)
+let hush: (() => void) | undefined
+watch(() => live.value && ringing.value && !phoneUp.value, (r) => {
+  hush?.()
+  hush = r
+    ? ringTone()
+    : undefined
+})
+onUnmounted(() => hush?.())
+
+// every key under and over the desk clicks down and up; the things on it make their own sounds (objects.ts)
+function keyDown(e: PointerEvent) {
+  if (e.button === 0 && (e.target as Element).closest('button'))
+    sfx('key')
+}
+function keyUp(e: PointerEvent) {
+  if ((e.target as Element).closest('button'))
+    sfx('keyUp')
+}
 
 // ---- what a thing opened, to be read at full size: a print held up, the slip, a tape. Esc, a click outside or the
 // close button shut it; focus goes back where it was, or to the thing's button. The scrim shuts on a press, not a
@@ -283,11 +312,15 @@ async function start() {
         photos,
         ringing,
         go: p => router.push(p),
+        dial(d) {
+          const r = dialled(records, d)
+          if (r)
+            found('phone-record')
+          return r
+        },
         phone(up, ans) {
           phoneUp.value = up
           answered.value = ans
-            ? pickNext(records)
-            : undefined
         },
         label(id, t) {
           labels[id] = t
@@ -300,6 +333,7 @@ async function start() {
         assets: () => toCrt('ch 4'),
         tap: coarse.value,
         fed: onFed,
+        sound: sfx,
       },
       onMark(m) {
         mk.value = m
@@ -369,12 +403,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="root" class="desk" :class="{ live, still: mode === 'still', away: !inView }">
+  <div ref="root" class="desk" :class="{ live, still: mode === 'still', away: !inView }" @pointerdown="keyDown" @pointerup="keyUp">
     <div v-if="!gone" class="dom" :aria-hidden="live || undefined">
       <slot />
     </div>
     <div class="skybar" role="group" aria-label="The sky over the desk">
-      <span class="sky-now"><b>Sky over Asakusa</b> · {{ sky.jst }} JST · <span class="sky-ph">{{ PHASE }}</span><i>{{ turn }}</i></span>
+      <span class="sky-now"><b>Sky over Asakusa</b><span class="sky-sep"> · </span>{{ clock }}<span :class="{ 'sky-jst': replay }"> JST</span> · <span v-if="replay" class="sky-rp">{{ replay }}<span class="sky-jst"> · </span></span><span class="sky-ph" :class="{ 'sky-jst': replay }">{{ PHASE }}</span><i>{{ turn }}</i></span>
       <span class="steps">
         <button class="btn" aria-label="15 minutes earlier" @click="stepAt(-1)">◀</button>
         <button class="btn" aria-label="15 minutes later" @click="stepAt(1)">▶</button>
@@ -394,6 +428,7 @@ onUnmounted(() => {
         v-if="live"
         :mk="mk" :label="mkLabel" :line="mkLine" :glows="glows" :rew="rew" :hour="hour" :offer="offer"
         :phone-up="phoneUp" :answered="answered" :reading="reading" :fed="fed" :fed-at="fedAt"
+        :boxes="boxes" :records="records" :in-view="inView"
         @shut="shut" @dismiss="offer = null" @unfeed="unfeed"
       />
     </div>
@@ -624,6 +659,18 @@ html.desk3d .keys,
   }
   .looks {
     display: flex;
+  }
+}
+/* a phone: two lines beside the steps, whatever the look: what sky, then the time in Tokyo and its phase, or the
+   replay it shows ('12:01 · REPLAY 15:30'); the strip below draws the day's sun, so the countdown to its turn is left off */
+@media (max-width: 600px) {
+  .sky-now b {
+    display: block;
+  }
+  .sky-sep,
+  .sky-jst,
+  .sky-now i {
+    display: none;
   }
 }
 /* a finger at any width: the strip a thumb tall (the steps and the looks are .btn and .seg, 44 by the site's rule) */

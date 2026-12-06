@@ -1,4 +1,4 @@
-import dayjs from 'dayjs'
+import { jstDay } from './jst'
 import { sky, skyMode } from './sky'
 
 /** the look follows the sun over Asakusa (sky.ts); setting it pins Paper or Screen */
@@ -58,9 +58,10 @@ export function toggleDark(event: MouseEvent) {
     })
 }
 
-export function formatDate(d: string | Date, onlyDate = true) {
-  const date = dayjs(d)
-  if (onlyDate || date.year() === dayjs().year())
-    return date.format('MMM D')
-  return date.format('MMM D, YYYY')
+/** A date the Machine's way, the Tokyo day in full (2026-12-06); `12-06` only under a head that already gives the year */
+export function formatDate(d: string | Date, underYear = false) {
+  const day = jstDay(d)
+  return underYear
+    ? day.slice(5)
+    : day
 }

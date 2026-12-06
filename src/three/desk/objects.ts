@@ -32,6 +32,8 @@ export interface Things {
   go: (path: string) => void
   /** the handset was lifted or put down; `answered` when it was ringing */
   phone: (up: boolean, answered: boolean) => void
+  /** a number dialled with the handset up: the record it reaches, if any (as on the payphone, logics/bookcode.ts) */
+  dial?: (d: string) => { no: number, path: string } | undefined
   /** what a thing shows under the marks: a tape's title, a room's name */
   label: (id: string, text: string) => void
   /** a long press on the phone holds the rewind, where there is no R to hold */
@@ -45,6 +47,8 @@ export interface Things {
   tap: boolean
   /** the printer printed an intercept for the hand that fed it, to be read in the page */
   fed?: (row: { head: string, text: string, to: string }) => void
+  /** a thing made a sound (sound.ts's sfx) */
+  sound?: (name: 'lift' | 'hangup' | 'dtmf' | 'feed' | 'tear' | 'paper' | 'tape' | 'press') => void
 }
 
 interface Prop { id: PropId, root: Group, head: Object3D }
@@ -277,7 +281,11 @@ function buildPhone(ctx: Ctx, o: Things): Thing {
   // ---- the LCD ----
   let dialed = ''
   let ringOn = false
+  // what a call says over the digits: the record it reached, or that it reached nothing
+  let said = ''
   function lcdText() {
+    if (said)
+      return said
     if (isUp && !dialed)
       return 'CONNECTED'
     if (!dialed)
@@ -315,9 +323,27 @@ function buildPhone(ctx: Ctx, o: Things): Thing {
   let overPart: string | null = null
   let longT: ReturnType<typeof setTimeout> | undefined
   let rewound = false
+  // a number dialled and left for a moment (or ended with #), handset up, is a call, as on the payphone: a record's
+  // number shows its R-number and opens it
+  let callT: ReturnType<typeof setTimeout> | undefined
+  function call() {
+    const d = dialed.replace(/#$/, '')
+    if (!isUp || !/^\d+$/.test(d) || d === '0' || d === '4' || /(?:911|110)$/.test(d))
+      return
+    const r = o.dial?.(d)
+    said = r
+      ? recordNo(r.no)
+      : 'IRRELEVANT'
+    drawLcd()
+    if (r)
+      callT = setTimeout(() => o.go(r.path), 900)
+  }
   function setUp(v: boolean) {
+    o.sound?.(v ? 'lift' : 'hangup')
     isUp = v
     dialed = ''
+    said = ''
+    clearTimeout(callT)
     aim(up, v ? 1 : 0, ctx.reduce)
     const answered = v && ringOn
     if (answered)
@@ -414,11 +440,20 @@ function buildPhone(ctx: Ctx, o: Things): Thing {
       if (h.part.startsWith('key.')) {
         const k = keys[KEYS.indexOf(h.part.slice(4))]
         aim(k.s, 0)
+        o.sound?.('dtmf')
         dialed = (dialed + h.part.slice(4)).slice(-8)
+        said = ''
+        clearTimeout(callT)
         drawLcd()
         // line 4: it puts you through, the way the phone on /chat does
-        if (dialed === '4' && !isUp)
+        if (dialed === '4' && !isUp) {
           setUp(true)
+        }
+        else if (isUp) {
+          callT = setTimeout(call, dialed.endsWith('#')
+            ? 0
+            : 1500)
+        }
       }
       else {
         setUp(!isUp)
@@ -431,7 +466,10 @@ function buildPhone(ctx: Ctx, o: Things): Thing {
         o.hold(false)
     },
     activate: () => setUp(!isUp),
-    dispose: () => clearTimeout(longT),
+    dispose: () => {
+      clearTimeout(longT)
+      clearTimeout(callT)
+    },
     over: say,
   }
 }
@@ -586,8 +624,10 @@ function buildPrinter(ctx: Ctx, o: Things): Thing {
     if (rows.length > 6)
       rows.shift()
     fill()
-    if (asked)
+    if (asked) {
+      o.sound?.('feed')
       o.fed?.({ head: row.head, text, to: row.to })
+    }
   }
   function shape() {
     // up out of the slot leaning toward you, then curling back over itself as it gets long
@@ -621,6 +661,7 @@ function buildPrinter(ctx: Ctx, o: Things): Thing {
   function tear() {
     if (length < HEAD + 1)
       return
+    o.sound?.('tear')
     const mat = slipMat.clone()
     mat.transparent = true
     const m = new Mesh(slipG.clone(), mat)
@@ -806,6 +847,7 @@ function buildPrints(ctx: Ctx, o: Things): Thing {
         : 'TO THE TOP')
   }
   function pick(i: number) {
+    o.sound?.('paper')
     if (upI >= 0) {
       // put back at the bottom of the pile
       aim(prints[upI].s, 0, ctx.reduce)
@@ -1052,12 +1094,16 @@ function buildTapes(ctx: Ctx, o: Things): Thing {
     },
     click(h) {
       const t = tapes[+h.part.slice(5)] ?? tapes[0]
-      if (t)
+      if (t) {
+        o.sound?.('tape')
         o.read({ kind: 'tape', record: t.r })
+      }
     },
     activate() {
-      if (tapes[0])
+      if (tapes[0]) {
+        o.sound?.('tape')
         o.read({ kind: 'tape', record: tapes[0].r })
+      }
     },
   }
 }

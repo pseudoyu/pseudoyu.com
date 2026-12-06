@@ -530,102 +530,14 @@ html.dark .sect-glyph .g-ink {
   }
 }
 
-/* ---------- a city, drawn (CitySkyline.vue): its skyline on a ruled ground, a target round the landmark ---------- */
-.scene {
-  margin: 0;
-  min-width: 0;
-  color: var(--color-text-muted);
-}
-.scene figcaption {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-  font: 500 11px/1 var(--font-mono);
-  letter-spacing: 0.1em;
-  white-space: nowrap;
-}
-.scene figcaption span:first-child {
-  color: var(--color-text);
-}
-.scene svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-.scene svg :is(path, rect, circle) {
-  vector-effect: non-scaling-stroke;
-}
-.sky-art {
-  opacity: 0.7;
-  transition: opacity 220ms ease;
-}
-.sky-ink {
-  opacity: 0;
-  stroke: var(--color-text);
-  stroke-dasharray: 620;
-  stroke-dashoffset: 620;
-  transition:
-    stroke-dashoffset 0.7s ease,
-    opacity 0.45s ease;
-}
-html.dark .sky-ink {
-  stroke: var(--mark);
-}
-.sky-lock {
-  stroke: var(--color-text-secondary);
-  stroke-width: 1.5;
-  transition: stroke 200ms ease;
-}
-@media (hover: hover) {
-  .glyph-host:hover .sky-art {
-    opacity: 0.4;
-  }
-  .glyph-host:hover .sky-ink {
-    opacity: 1;
-    stroke-dashoffset: 0;
-    transition:
-      stroke-dashoffset 1.15s var(--ease-mark),
-      opacity 0.25s ease;
-  }
-  .glyph-host:hover .sky-lock {
-    stroke: var(--color-text);
-  }
-}
-
-/* a number that counts up the first time it is seen (CountUp.vue): dim while it runs, a flash when it lands */
-[data-count='run'] {
-  color: var(--color-text-muted);
-}
-[data-count='lock'] {
-  animation: count-lock 420ms steps(2, jump-none);
-}
-@keyframes count-lock {
-  0% {
-    background: var(--color-text);
-    color: var(--color-bg);
-  }
-}
-
-/* the theme's icons, at the size of a line of text */
-.ico {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  display: inline-block;
-  vertical-align: -3px;
-  image-rendering: auto;
-}
-
 /* ---------- a page's head: the theme's port page (crumb, h1, lead, facts, a terminal beside) ---------- */
+/* the crumb is a path, as the prompt types it: ~ / posts / R-208 */
 .crumb {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  font: var(--type-label);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.02em;
   color: var(--color-text-muted);
 }
 .crumb a {
@@ -858,7 +770,7 @@ main .sect :is(.hd > .a, .next > .a, .more .a, .more > a) {
   :is(.btn, .seg > *, .plate, .bar .nav, .bar .cell, .bar .brand) {
     min-height: var(--ctl-touch);
   }
-  :is(.btn, .bar .nav) {
+  :is(.btn, .seg > *, .bar .nav) {
     min-width: var(--ctl-touch);
     justify-content: center;
   }
@@ -1037,7 +949,7 @@ html.mv .ph::after {
   pointer-events: none;
   background: repeating-linear-gradient(180deg, transparent 0 2px, rgba(0, 0, 0, 0.25) 2px 3px);
 }
-/* boxes: the white one, labelled ADMIN, only ever goes round Yu; yellow corners (.y) are the one thing in focus.
+/* boxes: white for anyone watched; yellow corners (.y) for whoever knows about the Machine, the admin and the assets.
    Square corners, 1px, the label above the box */
 .bx {
   position: absolute;
@@ -1443,35 +1355,6 @@ html .slide-enter-content > * {
 .friends .tr {
   grid-template-columns: 240px minmax(0, 1fr);
 }
-/* ---------- About: the text at reading width, the hub (AboutHub) as its side panel, kept in view, from 920 up ---------- */
-.about-text {
-  display: grid;
-  grid-template-columns: minmax(0, 704px) 320px;
-  justify-content: space-between;
-  gap: 48px;
-  align-items: start;
-}
-.about-text .hub-side {
-  position: sticky;
-  top: 60px;
-}
-@media (max-width: 920px) {
-  .about-text {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .about-text .hub-side {
-    position: static;
-  }
-  .about-text .hub-side {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 720px) {
-  .about-text .hub-side {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* ---------- motion (with logics/motion.ts): once, on first sight or under the pointer; nothing moves at rest ---------- */
 /* a link is acquired on hover: four keyed corner marks snap in from outside its box in 120 ms. It is the site's one
    hover gesture, in place of a fill; the top line's links take theirs inside the bar */
@@ -1555,9 +1438,8 @@ img.acq {
   pointer-events: none;
 }
 .scan {
-  height: 2px;
+  height: 1px;
   background: var(--mark);
-  box-shadow: 0 0 6px var(--mark);
 }
 .acq-box {
   box-shadow:

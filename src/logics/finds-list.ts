@@ -82,7 +82,7 @@ export const FINDS: Find[] = [
     id: 'sound-on',
     name: 'AUDIO FEED',
     cat: 'SIGNAL',
-    hint: ['I CAN BE HEARD, IF YOU LET ME.', 'SOUND IS OFF UNTIL YOU SWITCH IT ON.'],
+    hint: ['I CAN BE HEARD. I CAN ALSO BE SILENCED.', 'SWITCH THE SOUND OFF, THEN ON AGAIN.'],
   },
   {
     id: 'the-machine-answers',
@@ -141,6 +141,13 @@ export const FINDS: Find[] = [
     near: '/',
   },
   {
+    id: 'asset-file',
+    name: 'AN ASSET\'S FILE',
+    cat: 'DEVICE',
+    hint: ['MY ASSETS ANSWER WHEN QUESTIONED. MOSTLY.', 'UNDER SURVEILLANCE, CLICK ONE OF THE ADMIN\'S ASSETS.'],
+    near: '/',
+  },
+  {
     id: 'audio-intercept',
     name: 'AUDIO INTERCEPT',
     cat: 'DEVICE',
@@ -164,7 +171,7 @@ export const FINDS: Find[] = [
   // ---- CIPHER ----
   {
     id: 'relevant',
-    name: 'RELEVANT',
+    name: 'PERSON OF INTEREST',
     cat: 'CIPHER',
     hint: ['READ, AND I START TO CARE.', 'FINISH THREE RECORDS.'],
     near: '/posts',
@@ -173,7 +180,7 @@ export const FINDS: Find[] = [
     id: 'excerpt',
     name: 'EXCERPT TAKEN',
     cat: 'CIPHER',
-    hint: ['WHAT YOU SELECT, I FRAME.', 'SELECT EIGHT WORDS OR MORE IN A RECORD.'],
+    hint: ['WHAT YOU SELECT IN A RECORD, I READ AS A BOOK CODE.', 'SELECT A WORD IN A RECORD. ITS TAG IS RECORD, PARAGRAPH, WORD.'],
     near: '/posts',
   },
   {
@@ -190,6 +197,13 @@ export const FINDS: Find[] = [
     near: '/',
   },
   {
+    id: 'year-mrz',
+    name: 'MACHINE-READABLE',
+    cat: 'CIPHER',
+    hint: ['THE ADMIN\'S YEAR ENDS IN TWO LINES ONLY I CAN READ.', 'WHOAMI: POINT AT A FIELD OF THE ZONE UNDER THE TRACE, OR TAP IT.'],
+    near: '/',
+  },
+  {
     id: 'asset',
     name: 'ASSET',
     cat: 'CIPHER',
@@ -201,6 +215,13 @@ export const FINDS: Find[] = [
     name: 'BOOK CIPHER',
     cat: 'CIPHER',
     hint: ['SOME BOOTS PRINT NUMBERS IN THREES.', 'RECORD, PARAGRAPH, WORD. TYPE WHAT THEY SPELL INTO THE TERMINAL.'],
+    near: '/',
+  },
+  {
+    id: 'declassified',
+    name: 'DECLASSIFIED',
+    cat: 'CIPHER',
+    hint: ['THE ADMIN\'S FILE HAS A LINE BLACKED OUT.', 'FOOT OF THE FRONT PAGE: HOLD THE BARS, OR TYPE THE NAME\'S FIRST WORD.'],
     near: '/',
   },
   {
@@ -334,18 +355,109 @@ function unfound() {
   return FINDS.filter(f => !finds.value[f.id])
 }
 
-/** The operator's pick: the first unfound one that can be found where the visitor is, else the first unfound */
+/**
+ * Where an anomaly shows itself on a page, for the hint's bearing; those with no one spot (a key, a time, a whole
+ * record) have none
+ */
+const SPOTS: Record<string, string> = {
+  'can-you-hear-me': '.crt',
+  'samaritan': '.crt',
+  'northern-lights': '.crt',
+  'the-machine-answers': '.crt',
+  'locate': '.crt',
+  'cipher': '.crt',
+  'sound-on': '.bar .cell[aria-pressed]',
+  'phone-0': '.booth',
+  'phone-record': '.booth',
+  'phone-404': '.booth',
+  'line-4': '.booth',
+  'borrowed-words': '.booth',
+  'audio-intercept': '.tapes',
+  'who-built-me': '.foot .by',
+  'declassified': '.rdw',
+  'year-mrz': '.mrz',
+  'network': '.rn',
+  'asset-acquired': '.prose pre',
+}
+
+function spotOf(f: Find) {
+  const sel = typeof document === 'undefined'
+    ? undefined
+    : SPOTS[f.id]
+  return sel
+    ? [
+        ...document.querySelectorAll(sel),
+      ].find(el => el.getClientRects().length > 0)
+    : undefined
+}
+
+function offset(el: Element) {
+  const r = el.getBoundingClientRect()
+  return [r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2] as const
+}
+
+const HOURS = [
+  'TWELVE',
+  'ONE',
+  'TWO',
+  'THREE',
+  'FOUR',
+  'FIVE',
+  'SIX',
+  'SEVEN',
+  'EIGHT',
+  'NINE',
+  'TEN',
+  'ELEVEN',
+]
+/** The show's directions (2x22): the hour hand pointing from the middle of the screen, and how far, `TWO O'CLOCK · 300 PX` */
+export function clockOf(dx: number, dy: number) {
+  const deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360
+  return `${HOURS[Math.round(deg / 30) % 12]} O'CLOCK · ${Math.round(Math.hypot(dx, dy)).toLocaleString('en-US')} PX`
+}
+
+/** Which way the anomaly is from the middle of the screen, now; empty when it has no spot on this page */
+export function bearingOf(f: Find) {
+  const el = spotOf(f)
+  return el
+    ? clockOf(...offset(el))
+    : ''
+}
+
+/**
+ * The operator's pick: of the unfound ones showing on this page, the closest to the middle of the screen; else the
+ * first that can be found where the visitor is, else the first unfound
+ */
 export function nearest(path = '/') {
   const left = unfound()
+  const shown = left.map(f => [
+    f,
+    spotOf(f),
+  ] as const).filter(([, el]) => el)
+  if (shown.length) {
+    return shown.map(([f, el]) => [
+      f,
+      Math.hypot(...offset(el!)),
+    ] as const).sort((a, b) => a[1] - b[1])[0][0]
+  }
   const here = (f: Find) => f.near && (f.near === '/'
     ? path === '/'
     : path === f.near || path.startsWith(`${f.near}/`))
   return left.find(here) || left[0]
 }
 
-/** One clue slip for the printer: a random unfound one, its vague hint, its name hidden */
-export function clueSlip() {
-  const left = unfound()
-  const f = left[Math.floor(Math.random() * left.length)]
-  return f && `INTERCEPT · ${'?'.repeat(4)} · "${f.hint[0]}"`
+/** A hint with its bearing when the anomaly is on this page: `"…" · TWO O'CLOCK · 300 PX` */
+export function hintOf(f: Find, level: 0 | 1 = 0) {
+  const at = bearingOf(f)
+  return `"${f.hint[level]}"${at
+    ? ` · ${at}`
+    : ''}`
+}
+
+/** One clue slip for the printer: the unfound one nearest the page it prints on, its vague hint, its name hidden */
+export function clueSlip(path = typeof location === 'undefined'
+  ? '/'
+  : location.pathname) {
+  const f = nearest(path)
+  return f && `INTERCEPT · ${'?'.repeat(4)} · ${hintOf(f)}`
 }

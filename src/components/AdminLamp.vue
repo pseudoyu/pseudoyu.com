@@ -25,7 +25,7 @@ const online = computed(() => now.value?.admin?.online ?? null)
   background: var(--bar-line);
 }
 .lamp.on {
-  background: var(--color-term-ok);
+  background: var(--bar-text);
 }
 @media (max-width: 1100px) {
   .admin {

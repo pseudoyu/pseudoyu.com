@@ -22,8 +22,7 @@ function ask(q: unknown, opts: { origin?: string | null, ip?: string, raw?: stri
     headers,
     body: opts.raw ?? JSON.stringify({
       q,
-      visitor: '4821',
-      cls: opts.cls ?? 'RELEVANT',
+      cls: opts.cls ?? 'PERSON OF INTEREST',
       read: ['/posts/weekly_review_109', '/nowhere'],
     }),
   }))
@@ -271,7 +270,7 @@ describe('POST /api/ask', () => {
     const turn = turnOf(m)
     assert.match(turn, /Agents running: 7 \(claude 6, alma 1\)/)
     assert.match(turn, /Asakusa weather: 10°C cloudy/)
-    assert.match(turn, /Visitor 4821, classified RELEVANT, has finished R-\d{3}\./)
+    assert.match(turn, /The visitor, classified PERSON OF INTEREST, has finished R-\d{3}\./)
     assert.match(turn, /<question>what is the admin doing<\/question>$/)
     assert.doesNotMatch(turn, /Probability: NN%/)
   })

@@ -9,7 +9,7 @@ import type { Ctx, Hit, Thing } from './thing'
 import { Box3, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, Shape, ShapeGeometry, SpotLight, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three'
 import { jstOf, sunAt } from '../../logics/sky'
 import { nearest, rewoundAt, roomSun } from './daylight'
-import { aim, spring, stepSpring } from './ease'
+import { aim, shake, spring, stepSpring } from './ease'
 import { layoutFor } from './layout'
 import { createMaterials } from './materials'
 import { buildThings } from './objects'
@@ -163,6 +163,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     t.id,
     spring(0),
   ]))
+  // when each thing was let go, for its rebound
+  const popAt = new Map<string, number>()
 
   // ---- the air: splat dust in the light from the window ----
   const beam = {
@@ -451,6 +453,14 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       if (stepSpring(l, 0.07, dt))
         moving = true
       t.lift.position.y = l.value
+      // pressed, it squashes a little under the hand; let go, it springs back past its shape once and settles
+      const sq = Math.min(0, l.value) / 0.35
+      const b = o.still
+        ? 0
+        : shake(now - (popAt.get(t.id) ?? -1e4), 320, 5)
+      if (b)
+        moving = true
+      t.lift.scale.set(1 - sq * 0.012 - b * 0.012, 1 + sq * 0.035 + b * 0.03, 1 - sq * 0.012 - b * 0.012)
     }
     if (rest.step(dt, now))
       moving = true
@@ -667,6 +677,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     if (drag)
       canvas.setPointerCapture(e.pointerId)
     aim(lifts.get(p.t.id)!, -0.35, o.still)
+    o.things.sound?.('press')
     invalidate()
   }
   function onUp(e: PointerEvent) {
@@ -677,6 +688,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     if (canvas.hasPointerCapture(e.pointerId))
       canvas.releasePointerCapture(e.pointerId)
     h.t.up?.(e, h.moved)
+    popAt.set(h.t.id, performance.now())
     const first = e.pointerType === 'touch' && !h.moved && chosen !== h.t.id
     if (first)
       choose(h)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { band, classify, countWords, daysBetween, finishAt, KONAMI, midWord, typedWord } from '~/logics/eggs'
 import { found } from '~/logics/finds'
+import { placeOf } from '~/logics/intercept'
 import { claimContact, corners, crtSay, god, iceNine, jst, jstDay, machineRecords, machineView, paletteOpen, pFinish, recordNo, reducedMotion, samaritanOn, say, useVisitor } from '~/logics/machine'
 import '~/styles/print.css'
 
@@ -191,7 +192,9 @@ function moved(e: PointerEvent) {
 useEventListener(window, 'pointermove', moved, { passive: true })
 useEventListener(window, 'scroll', () => analysis.value = null, { passive: true })
 
-// ---- E4: a selection in a record gets corner marks and a tag ----
+// ---- E4: a selection in a record gets corner marks and a tag: in a paragraph, INTERCEPTED and the book code of its
+// first word (record.paragraph.word, counted as the cipher counts), so a reader can make codes of their own; elsewhere
+// in the record, a long one is an excerpt. On a finger the tag goes under it, clear of the phone's own menu ----
 const excerpt = ref<{ box: Box, t: string } | null>(null)
 let selT: ReturnType<typeof setTimeout> | undefined
 useEventListener(document, 'selectionchange', () => {
@@ -199,19 +202,27 @@ useEventListener(document, 'selectionchange', () => {
   selT = setTimeout(() => {
     const sel = getSelection()
     const art = document.querySelector('.page.rec article')
-    if (!sel || sel.isCollapsed || !sel.rangeCount || !art || !fine.value || !record.value) {
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !art || !record.value) {
       excerpt.value = null
       return
     }
     const range = sel.getRangeAt(0)
     const words = countWords(sel.toString())
-    if (!art.contains(range.commonAncestorContainer) || (!machineView.value && words < 8)) {
+    const prose = art.querySelector('.prose')
+    const at = prose && art.contains(range.commonAncestorContainer)
+      ? placeOf(range, prose)
+      : undefined
+    if (!art.contains(range.commonAncestorContainer) || (!at && !machineView.value && words < 8)) {
       excerpt.value = null
       return
     }
     excerpt.value = {
       box: boxOf(range.getBoundingClientRect(), 6),
-      t: `EXCERPT · ${words} WORDS · ${recordNo(record.value.no)}`,
+      t: at
+        ? `INTERCEPTED · ${record.value.no}.${at.p}.${at.w}${words > 1
+          ? ` · ${words} WORDS`
+          : ''}`
+        : `EXCERPT · ${words} WORDS · ${recordNo(record.value.no)}`,
     }
     found('excerpt')
   }, 160)
@@ -429,7 +440,8 @@ const watched = computed(() => samaritanOn.value
     ? 'ai'
     : 'subject')
 
-// ---- F5: a minute before midnight in Tokyo the terminal warns; at midnight its scrollback goes ----
+// ---- F5: a minute before midnight in Tokyo the terminal warns, with the seconds really left (none under ten: the
+// wipe comes first); at midnight its scrollback goes ----
 let warned = ''
 let lastDay = jstDay()
 // useIntervalFn starts only in the browser, so the static build never holds a timer
@@ -438,8 +450,11 @@ useIntervalFn(() => {
   const day = now.slice(0, 10)
   if (now.slice(11, 16) === '23:59' && warned !== day) {
     warned = day
-    crtSay(['MEMORY COMPRESSION IN 60 S.'], 'd')
-    say('MEMORY COMPRESSION IN 60 S', 8000)
+    const left = 60 - Number(now.slice(17, 19))
+    if (left >= 10) {
+      crtSay([`MEMORY COMPRESSION IN ${left} S.`], 'd')
+      say(`MEMORY COMPRESSION IN ${left} S`, 8000)
+    }
   }
   if (day !== lastDay) {
     lastDay = day
@@ -482,7 +497,7 @@ onUnmounted(() => {
     <div class="eggs" aria-hidden="true">
       <span v-for="(b, i) in objects" :key="i" class="obj" :style="at(b)" />
       <span v-if="analysis" class="an" :style="at(analysis.box)"><b>{{ analysis.t }}</b></span>
-      <span v-if="excerpt" class="bx y ex" :style="at(excerpt.box)"><b>{{ excerpt.t }}</b></span>
+      <span v-if="excerpt" class="bx y ex" :class="{ low: !fine }" :style="at(excerpt.box)"><b>{{ excerpt.t }}</b></span>
       <span v-if="admin" class="bx y adm" :style="at(admin)"><span class="cap"><b>ADMIN</b><i>THE ONE WHO BUILT ME</i></span></span>
     </div>
     <div v-if="tracker" class="pf" aria-hidden="true">
@@ -550,6 +565,11 @@ onUnmounted(() => {
   white-space: nowrap;
   background: var(--color-text);
   color: var(--color-bg);
+}
+/* E4 on a finger: the tag under the selection, where the phone's copy menu is not */
+.ex.low b {
+  bottom: auto;
+  top: calc(100% + 2px);
 }
 /* F7: the tag and its line both under the name, so the footer's line above stays readable */
 .adm .cap {

@@ -1,5 +1,5 @@
 // What the anomalies add to the CRT (crt.ts asks through its host): boot lines for this day, the book cipher's
-// triples on some boots, and the check of its answer, which never ships the phrase
+// triples on every third boot, and the check of its answer, which never ships the phrase
 import type { TermLine } from './crt'
 import type { MachineRecord } from './machine'
 import { hash, triples } from 'virtual:cipher'
@@ -8,6 +8,7 @@ import { asakusaDay, onThisDay, uptime } from './eggs'
 import { found, isFound } from './finds'
 import { jstDay } from './jst'
 import { recordNo } from './machine'
+import { machineDay } from './uptime'
 
 export function bootLines(records: MachineRecord[]): TermLine[] {
   const out: TermLine[] = []
@@ -26,19 +27,24 @@ export function bootLines(records: MachineRecord[]): TermLine[] {
       ? 'S'
       : ''} AGO TODAY. UPTIME ${up.days.toLocaleString('en-US')} DAYS.`, c: 'ok' })
   }
-  // one boot in three, until it is broken
-  if (triples.length && !isFound('cipher') && Math.random() < 1 / 3)
+  // every third boot this browser sees, the first among them, until it is broken
+  const boots = Number(localStorage.getItem('machine.boots')) || 0
+  localStorage.setItem('machine.boots', String(boots + 1))
+  if (triples.length && !isFound('cipher') && boots % 3 === 0)
     out.push({ t: `INTERCEPT · ${tripleText(triples)}`, c: 'd' })
   return out
 }
 
-/** H1: the first boot this browser ever sees opens with one line, never again */
-export function openLines(): TermLine[] {
+/**
+ * H1: the first boot this browser ever sees opens with the show's opening, in one row so the glass holds the same rows
+ * (the observation day is days since R-001), never again
+ */
+export function openLines(records: MachineRecord[]): TermLine[] {
   if (localStorage.getItem('machine.watched'))
     return []
   localStorage.setItem('machine.watched', '1')
   return [
-    { t: 'YOU ARE BEING WATCHED.' },
+    { t: `YOU ARE BEING WATCHED · ${machineDay(uptime(records).days)}` },
   ]
 }
 

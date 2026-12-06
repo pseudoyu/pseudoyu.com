@@ -3,6 +3,10 @@ import type { DailyPage, DailyPost } from '../../api/daily/_shared'
 import { useHead } from '@unhead/vue'
 import { reactive } from 'vue'
 import { CHANNEL, dailyDateParts } from '../../api/daily/_shared'
+import { backupLine, backups } from '../logics/backup'
+import { jst } from '../logics/jst'
+import { reducedMotion } from '../logics/machine'
+import { dailySeen } from '../logics/seen'
 
 interface Timeline {
   posts: DailyPost[]
@@ -125,27 +129,71 @@ watchEffect(() => {
     loadOlder()
 })
 
-// A band row starts each new month, as the years do on /posts and /notes
-const rows = computed(() => {
+// The newest post this browser was shown before this visit: what came after it is new. Kept only here; the visit's
+// starting point holds for the tab, so a reload does not forget what was new
+const lastShown = useLocalStorage<number>('machine.daily-last', 0)
+const since = ref(0)
+watch(posts, (list) => {
+  if (!list.length || tag.value || paged.value)
+    return
+  if (!since.value) {
+    const kept = Number(sessionStorage.getItem('machine.daily-since'))
+    since.value = kept || lastShown.value || -1
+    sessionStorage.setItem('machine.daily-since', String(since.value))
+  }
+  lastShown.value = Math.max(lastShown.value, list[0].id)
+})
+
+// Each Tokyo day is one printed backup, the way the Machine kept itself through its nightly wipe: a band row starts
+// each new month above it, as the years do on /posts and /notes, and its foot line counts the day. The last day of a
+// page that has more to load is not finished yet, so its foot keeps its place unprinted and the footer below does not jump when it prints
+const days = computed(() => {
   let photos = 0
-  return posts.value.map((post, index) => {
-    const date = dailyDateParts(post.datetime)
-    const previous = index
-      ? dailyDateParts(posts.value[index - 1].datetime)
+  let previous: ReturnType<typeof dailyDateParts> | undefined
+  const list = backups(posts.value)
+  return list.map((b, i) => {
+    const date = dailyDateParts(b.posts[0].datetime)
+    const month = date.year !== previous?.year || date.month !== previous?.month
+      ? `${date.month} ${date.year}`
       : undefined
-    const newYear = date.year !== previous?.year
-    const row = {
-      post,
-      year: newYear ? date.year : undefined,
-      month: newYear || date.month !== previous?.month
-        ? `${date.month} ${date.year}`
-        : undefined,
+    previous = dailyDateParts(b.posts[b.posts.length - 1].datetime)
+    const fresh = since.value > 0
+      ? b.posts.filter(p => p.id > since.value).length
+      : 0
+    return {
+      day: b.day,
+      month,
       // Photos are numbered across the whole page so the image preview steps from one post into the next
-      photoIndex: photos,
+      rows: b.posts.map((post) => {
+        const row = { post, photoIndex: photos }
+        photos += post.images.length
+        return row
+      }),
+      foot: `${backupLine(b.day, b.posts.length)}${fresh
+        ? ` · ${fresh} NEW SINCE LAST VISIT`
+        : ''}`,
+      pending: i === list.length - 1 && Boolean(timeline.value?.before),
     }
-    photos += post.images.length
-    return row
   })
+})
+
+// the intercepts this visitor opened before, by the day they did
+function seenDay(id: number) {
+  const at = dailySeen.value[id]
+  return at
+    ? jst(at).slice(5, 10)
+    : undefined
+}
+
+// the newest day feeds out of the printer once a day, the first time it is shown; reduced motion shows it printed
+const fed = useLocalStorage('machine.daily-fed', '')
+const feeding = ref('')
+watch(() => days.value[0]?.day, (d) => {
+  if (!d || tag.value || paged.value || fed.value === d)
+    return
+  fed.value = d
+  if (!reducedMotion())
+    feeding.value = d
 })
 
 useHead({
@@ -188,21 +236,26 @@ useHead({
           Try again
         </button>
       </div>
-      <div v-else-if="!timeline" class="tr state">
-        <span class="lbl">Loading…</span>
+      <div v-else-if="!timeline" class="tr state wait">
+        <span class="lbl">INTERCEPTING…</span>
       </div>
       <div v-else-if="!posts.length" class="tr state">
-        <span class="sec">Nothing here yet.</span>
+        <span class="sec">NO SIGNAL</span>
         <RouterLink v-if="paged || tag" class="btn" to="/daily">
           Back to latest
         </RouterLink>
       </div>
       <template v-else>
-        <template v-for="row in rows" :key="row.post.id">
-          <div v-if="row.month" class="tr band">
-            <span>{{ row.month }}</span>
+        <template v-for="d in days" :key="d.day">
+          <div v-if="d.month" class="tr band">
+            <span>{{ d.month }}</span>
           </div>
-          <DailyEntry :post="row.post" :photo-index="row.photoIndex" />
+          <div class="bk" :class="{ feed: feeding === d.day }" @animationend="feeding = ''">
+            <DailyEntry v-for="row in d.rows" :key="row.post.id" :post="row.post" :photo-index="row.photoIndex" :seen="seenDay(row.post.id)" />
+            <div class="bk-foot" :class="{ pending: d.pending }">
+              {{ d.foot }}
+            </div>
+          </div>
         </template>
         <div ref="end" class="tr state">
           <template v-if="olderError">
@@ -211,7 +264,7 @@ useHead({
               Try again
             </button>
           </template>
-          <span v-else-if="timeline.before" class="lbl">Loading…</span>
+          <span v-else-if="timeline.before" class="lbl">INTERCEPTING…</span>
           <span v-else class="lbl">The first post</span>
         </div>
       </template>
@@ -234,11 +287,82 @@ useHead({
   align-items: center;
   gap: 8px;
 }
+/* the head's title and every box in the control a set width (Plex's own, in em), so the rule after the title and the
+   control at the row's end stay put when Plex replaces the stand-in font */
+.sect :deep(.ch-head h2) {
+  min-width: 4.8em;
+}
+.follow .lbl {
+  flex: none;
+  width: 4.2em;
+}
+.follow .seg > * {
+  flex: none;
+  justify-content: center;
+}
+.follow .seg > :first-child {
+  width: 6.05em;
+}
+.follow .seg > :last-child {
+  width: 3.65em;
+}
 .tr.band {
   grid-template-columns: minmax(0, 1fr);
 }
 .tr.state {
   grid-template-columns: minmax(0, 1fr) auto;
   min-height: 44px;
+}
+/* the posts arrive after the page shows, so while they load the footer waits below the fold instead of jumping down */
+.tr.state.wait {
+  align-items: start;
+  min-height: 100vh;
+}
+/* a day's backup: continuous paper with its sprocket holes down both edges, torn at the perforation under its foot */
+.bk {
+  --ring: var(--edge-lo);
+  --holes: radial-gradient(circle, var(--color-bg) 0 2.5px, var(--ring) 3px 3.5px, transparent 4px);
+  padding: 0 16px;
+  background:
+    var(--holes) left 1px top 4px / 14px 18px repeat-y,
+    var(--holes) right 1px top 4px / 14px 18px repeat-y;
+}
+html.dark .bk {
+  --ring: var(--edge-k);
+}
+.bk-foot {
+  padding: 4px 12px 7px 84px;
+  border-bottom: 1px dashed var(--ring);
+  font: var(--type-label);
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+.bk-foot.pending {
+  visibility: hidden;
+}
+/* the newest day comes out of the printer once a day: in the printer's steps, top line first */
+.bk.feed {
+  clip-path: inset(0);
+  animation: feed 400ms steps(8, end) both;
+}
+@keyframes feed {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bk.feed {
+    animation: none;
+  }
+}
+@media (max-width: 720px) {
+  .bk {
+    padding: 0 10px;
+    background-size: 10px 18px;
+  }
+  .bk-foot {
+    padding-left: 64px;
+  }
 }
 </style>

@@ -174,7 +174,7 @@ export function intent<R extends Rec>(q: string, records: R[], now = new Date().
     return {
       k: 'say',
       lines: [
-        'SUBJECT  PSEUDOYU · CLASS ADMIN',
+        'ADMIN    PSEUDOYU · CLASS ADMIN',
         'CITY     ASAKUSA, TOKYO',
         `RECORDS  ${records.length}${first
           ? ` SINCE ${first}`

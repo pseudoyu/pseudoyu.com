@@ -13,6 +13,11 @@ export function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY)
 }
 
+/** The Machine's date, as it counts from its activation (2x22's "Day 3178"): days since R-001, `DAY 2,432` */
+export function machineDay(days: number) {
+  return `DAY ${days.toLocaleString('en-US')}`
+}
+
 /** Days since the first record, and whether today is its anniversary (and which) */
 export function uptime<T extends Dated>(records: T[], today = jstDay()) {
   const first = records.reduce<T | undefined>((a, r) => !a || r.no < a.no

@@ -1,26 +1,26 @@
 <script setup lang="ts">
 import { openFile } from '~/logics/finds'
 import { later } from '~/logics/later'
-import { iconFor, machineRecords, machineView, notice, paletteOpen, samaritanOn, SECTIONS, useVisitor } from '~/logics/machine'
+import { god, iconFor, machineRecords, machineView, notice, paletteOpen, samaritanOn, SECTIONS, useVisitor } from '~/logics/machine'
 import { soundOn } from '~/logics/sound-on'
-import { uptime } from '~/logics/uptime'
+import { machineDay, uptime } from '~/logics/uptime'
 
 // The desk's own black strip (the theme's .bar): where you are, who you are to it, and the look (Asakusa's sky)
 defineProps<{ read?: number }>()
 const route = useRoute()
-const { no, cls } = useVisitor()
+const { no, cls, tag } = useVisitor()
 
-// a section is current on its own pages and on the pages it holds: Blog has notes, talks and every article; About its
-// hub (media, friends, house, chat)
+// a section is current on its own pages and on the pages it holds: Blog has notes, talks and every article; About (the
+// whoami on home) the pages its card lists (media, friends, house, chat)
 const UNDER: Record<string, RegExp> = {
   '/posts': /^\/(?:zh|notes|talks)(?:\/|$)/,
-  '/about': /^\/(?:media|friends|house|chat)(?:\/|$)/,
+  '/#whoami': /^\/(?:media|friends|house|chat)(?:\/|$)/,
 }
 function on(to: string) {
-  return route.path === to || route.path.startsWith(`${to}/`) || !!UNDER[to]?.test(route.path)
+  return route.path === to || route.path + route.hash === to || route.path.startsWith(`${to}/`) || !!UNDER[to]?.test(route.path)
 }
 function current(to: string) {
-  return route.path === to
+  return route.path === to || route.path + route.hash === to
     ? 'page'
     : on(to)
       ? 'true'
@@ -31,12 +31,52 @@ function openPalette() {
   paletteOpen.value = true
 }
 
-// uptime: days since the first record, counted in Tokyo once the page is here (the build's day would go stale)
+// the Machine's day: days since the first record, counted in Tokyo once the page is here (the build's day would go stale)
 const records = machineRecords(useRouter().getRoutes())
 const mounted = useMounted()
 const up = computed(() => mounted.value
-  ? uptime(records).days.toLocaleString('en-US')
-  : '·,···')
+  ? machineDay(uptime(records).days)
+  : 'DAY ·,···')
+
+// god mode for the day line 4 gave it (god.ts, its own chunk once the page is up): the cell counts down each second
+// while it holds and is gone after; a tap does what holding G does
+const G = shallowRef<typeof import('~/logics/god')>()
+onMounted(() => import('~/logics/god').then(m => G.value = m))
+const left = ref(0)
+const godOn = ref(false)
+function toggleGod(on = !document.documentElement.classList.contains('god')) {
+  godOn.value = on
+  god(on)
+}
+let tick: ReturnType<typeof setInterval> | undefined
+function count() {
+  left.value = G.value?.godLeft(G.value.godUntil.value) ?? 0
+  if (!left.value) {
+    clearInterval(tick)
+    tick = undefined
+    if (godOn.value)
+      toggleGod(false)
+  }
+}
+watch(() => G.value?.godUntil.value, () => {
+  count()
+  if (left.value && !tick)
+    tick = setInterval(count, 1000)
+})
+onBeforeUnmount(() => clearInterval(tick))
+// held by a tap rather than a key, the labels stay up: they are put up again once the page settles after a scroll, a
+// resize (a phone unfolding) or a new page, so none is left where its link was. Letting go of G ends it too
+const relabel = useDebounceFn(() => {
+  if (!godOn.value)
+    return
+  if (document.documentElement.classList.contains('god'))
+    god(true)
+  else
+    godOn.value = false
+}, 200)
+useEventListener('resize', relabel, { passive: true })
+useEventListener('scroll', relabel, { passive: true })
+watch(() => route.path, () => setTimeout(relabel, 400))
 
 // the phone's Menu closes once a link in it is followed
 const menu = ref<HTMLDetailsElement>()
@@ -71,7 +111,7 @@ const FindNotice = later(() => import('./FindNotice.vue'))
             v-if="notice"
             :key="notice.key"
             class="nl"
-            :class="{ call: notice.to }"
+            :class="{ call: notice.to, threat: samaritanOn }"
             :to="notice.to"
           >
             <i aria-hidden="true" />{{ notice.text }}
@@ -80,15 +120,20 @@ const FindNotice = later(() => import('./FindNotice.vue'))
       </span>
       <FindNotice />
     </div>
+    <!-- god mode comes once the page runs: first of the cells, so it takes only the empty run beside the nav and moves
+         none of them -->
+    <button v-if="left" class="cell godc" :aria-pressed="godOn" :aria-label="`God mode, ${G!.godClock(left)} left`" title="God mode, from answering line 4: tap to see where every link goes" @click="toggleGod()">
+      <span class="long">God mode </span><b>{{ G!.godClock(left) }}</b>
+    </button>
     <!-- in its view the record's own tracker (P(FINISH), text seen) stands in for this, so the two never sit side by side -->
     <span v-if="read !== undefined && !machineView" class="cell read" title="How far down this page you are">Read <b>{{ read }}%</b></span>
-    <span class="cell up" title="Days since the first record">Uptime <b>{{ up }}</b> days</span>
+    <span class="cell up" title="Days since the first record, R-001"><b>{{ up }}</b></span>
     <span class="admin-slot"><AdminLamp /></span>
     <button class="cell wide" title="Your file" @click="openFile">
-      Visitor <b class="vn">{{ no }}</b> · <span class="vc">{{ cls }}</span>
+      Visitor <b class="vn">{{ no }}</b> · <span class="vc" :title="cls">{{ tag }}</span>
     </button>
-    <button class="cell pal" title="Search and commands (⌘K)" @click="openPalette">
-      <span class="k">⌘K</span> <b>&gt;#</b>
+    <button class="cell pal" title="Search and commands (⌘K, Ctrl+K)" @click="openPalette">
+      <span class="k"><span class="mac">⌘K</span><span class="pc">CTRL K</span></span> <b>&gt;#</b>
     </button>
     <button class="cell" :aria-pressed="soundOn" title="Sound: a blip when the frame locks, line 4's ring" @click="soundOn = !soundOn">
       Sound <b>{{ soundOn ? 'ON' : 'OFF' }}</b>
@@ -100,6 +145,10 @@ const FindNotice = later(() => import('./FindNotice.vue'))
         <RouterLink v-for="[name, to] in SECTIONS" :key="to" :to="to" class="nav" :class="{ on: on(to) }" :aria-current="current(to)">
           <img class="ico" :src="iconFor(to)" alt="" width="16" height="16">{{ name }}
         </RouterLink>
+        <!-- a phone's strip has no room for god mode's cell: it waits here, and the menu closes on the tap -->
+        <button v-if="left" class="nav godm" :aria-pressed="godOn" @click="menu?.removeAttribute('open'); toggleGod()">
+          God mode <b>{{ G!.godClock(left) }}</b>
+        </button>
       </nav>
     </details>
   </header>
@@ -120,7 +169,8 @@ const FindNotice = later(() => import('./FindNotice.vue'))
 .nl-live {
   display: contents;
 }
-/* the strip carried on one line down: its dark, the text whole (it wraps rather than cut), the yellow only on the mark */
+/* the strip carried on one line down: its dark, the text whole (it wraps rather than cut), a plain square for the mark
+   (no one the Machine knows, so not yellow), red only while Samaritan holds the site */
 .nl {
   display: flex;
   align-items: flex-start;
@@ -143,7 +193,10 @@ const FindNotice = later(() => import('./FindNotice.vue'))
   width: 6px;
   height: 6px;
   margin-top: 5px;
-  background: var(--color-sel);
+  background: var(--bar-text);
+}
+.nl.threat i {
+  background: var(--color-danger);
 }
 /* a call (line 4) is a way in: the mark rings */
 .nl.call i {
@@ -183,8 +236,8 @@ a.nl:hover {
     display: inline;
   }
 }
-/* uptime: only where the strip has room to spare; tabular, so the count never moves the cells beside it */
-.bar .cell.up b {
+/* the day and god mode's clock: tabular, so the count never moves the cells beside it */
+.bar :is(.cell.up, .cell.godc) b {
   font-variant-numeric: tabular-nums;
 }
 /* read: the width of 100% from 0% on, so the number grows inside its box and nothing beside it moves */
@@ -210,7 +263,8 @@ a.nl:hover {
   }
 }
 /* the visitor: the server's blank (····, IRRELEVANT) gives way to this browser's number and class once the page runs;
-   both hold their width (four digits; IRRELEVANT, the longest a reader gets to), so the cells left of it stay put */
+   both hold their width (four digits; IRRELEVANT, the longest a reader gets to, a person of interest written POI),
+   so the cells left of it stay put */
 .vn,
 .vc {
   display: inline-block;
@@ -227,7 +281,52 @@ a.nl:hover {
     display: none;
   }
 }
+/* god mode: in full on a wide strip, its clock alone under that (set close where the nav shares the strip), in the
+   menu on a phone */
+@media (max-width: 1360px) {
+  .godc .long {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .bar .cell.godc {
+    padding: 0 6px;
+    letter-spacing: 0;
+  }
+}
+.bar .menu-items .godm {
+  display: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  background: none;
+  cursor: pointer;
+}
+.godm b {
+  font: 600 12px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.bar .menu-items .godm[aria-pressed='true'] {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+@media (max-width: 480px) {
+  .bar .cell.godc {
+    display: none;
+  }
+  .bar .menu-items .godm {
+    display: flex;
+  }
+}
 /* below a desk's width the strip has no room for it (at 375 it pushed the strip past the screen) */
+/* the search key as this keyboard names it: index.html's head script sets html.ctrl off Apple, before paint */
+.pc,
+:root.ctrl .mac {
+  display: none;
+}
+:root.ctrl .pc {
+  display: inline;
+}
 @media (max-width: 1100px) {
   .bar .cell.read {
     display: none;

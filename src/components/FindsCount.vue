@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { openFile } from '~/logics/finds'
+import { findsOf, openFile } from '~/logics/finds'
 import { foundCount, TOTAL } from '~/logics/finds-list'
 
 // The footer's tally of anomalies found; it opens the file. The server prints dots where the count goes
 const mounted = useMounted()
 const n = computed(() => mounted.value
-  ? String(foundCount()).padStart(2, '0')
-  : '··')
+  ? findsOf(foundCount(), TOTAL)
+  : `${'·'.repeat(String(TOTAL).length)}/${TOTAL}`)
 </script>
 
 <template>
   <button class="a anom" title="Your file" @click="openFile">
-    · Anomalies {{ n }}/{{ TOTAL }}
+    · Anomalies {{ n }}
   </button>
 </template>
 

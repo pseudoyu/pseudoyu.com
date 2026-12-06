@@ -10,6 +10,7 @@
     "compress": "tsx scripts/img-compress-staged.ts",
     "photos": "tsx scripts/photos-manage.ts",
     "images:sizes": "tsx scripts/image-sizes.ts",
+    "photos:sizes": "tsx scripts/photo-sizes.ts",
     "prepare": "simple-git-hooks",
     "test": "tsx --test \"api/**/*.test.ts\" \"src/**/*.test.ts\""
   },

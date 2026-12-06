@@ -1,3 +1,28 @@
+import { useLocalStorage } from '@vueuse/core'
+
+// God mode for 24 h, as the payphone gives it to whoever answers line 4 (2x21): until then, in this browser only. The
+// status line counts it down, and a tap there does what holding G does (a phone has no G)
+const DAY = 864e5
+export const godUntil = useLocalStorage('machine.god-until', 0)
+export function grantGod(now = Date.now()) {
+  godUntil.value = godGrant(godUntil.value, now)
+}
+/** What is left of it, in ms; 0 once it has run out (or was never given) */
+export function godLeft(until: number, now = Date.now()) {
+  return Math.max(0, Math.min(DAY, until - now))
+}
+/** An answer gives a day from now; one while it still holds gives nothing more */
+export function godGrant(until: number, now = Date.now()) {
+  return godLeft(until, now)
+    ? until
+    : now + DAY
+}
+/** 23:59:59 at the start, never 00:00:00 while it holds */
+export function godClock(ms: number) {
+  const s = Math.min(Math.ceil(ms / 1000), DAY / 1000 - 1)
+  return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':')
+}
+
 // God mode's labels (machine.ts god(), which loads this the first time G is held): one layer over the page, each label
 // whole, over no other label, no link's words and not the top nav
 let godTags: HTMLElement | undefined

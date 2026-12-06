@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { found, openFile } from '~/logics/finds'
-import { CLASSES, crtFocus, god, iconFor, jstDay, machineRecords, machineView, notice, PAGES, paletteOpen, ring, SAM_MS, samaritan, samaritanOn, say, terminalOpen, toCrt, toggleMachineView, useVisitor, wipeVisitor } from '~/logics/machine'
+import { CLASSES, crtFocus, god, iconFor, jstDay, machineRecords, machineView, notice, PAGES, paletteOpen, recordNo, ring, SAM_MS, samaritan, samaritanOn, say, terminalOpen, toCrt, toggleMachineView, useVisitor, wipeVisitor } from '~/logics/machine'
 import { blip } from '~/logics/sound'
 
 // the full CRT, only once "can you hear me?" is asked away from the home
 const MachineCrt = defineAsyncComponent(() => import('./MachineCrt.vue'))
+// the show's ways of looking: the cut between pages, Samaritan's read, the reader tracked (WatchLayer.vue)
+const WatchLayer = defineAsyncComponent(() => import('./WatchLayer.vue'))
 
 // Everything the window does besides showing pages: ⌘K, the follow frame, Samaritan, the payphone, the midnight wipe,
 // god mode, M. Client only. ⌘K searches; its commands run in the CRT, the only terminal
 const router = useRouter()
 const route = useRoute()
 const records = machineRecords(router.getRoutes())
-const { no, cls, level, read } = useVisitor()
+const { no, number, cls, level, read } = useVisitor()
 
 const COMMANDS = [
   'help',
@@ -37,7 +39,7 @@ function command(typed: string) {
     : ''
 }
 
-interface Item { t: string, d: string, kind: 'page' | 'post' | 'cmd' | 'file', to?: string, cmd?: string }
+interface Item { t: string, d: string, kind: 'page' | 'post' | 'cmd' | 'file', to?: string, cmd?: string, no?: string }
 /** The visitor's file: what it keeps on them, and the anomalies */
 const FILE: Item = { t: 'My file', d: 'anomalies', kind: 'file' }
 
@@ -49,11 +51,13 @@ const input = ref<HTMLInputElement>()
 const items = computed<Item[]>(() => {
   const s = q.value.trim().toLowerCase()
   const pages: Item[] = PAGES.map(([t, to]) => ({ t, d: to, kind: 'page', to }))
+  // a record keeps its number here as on every list (R-208), and answers to it
   const posts: Item[] = records.map(r => ({
     t: r.title,
     d: r.date.slice(0, 10),
     kind: 'post',
     to: r.path,
+    no: recordNo(r.no),
   }))
   if (!s) {
     return [
@@ -69,7 +73,7 @@ const items = computed<Item[]>(() => {
       FILE,
       ...pages,
       ...posts,
-    ].filter(x => x.t.toLowerCase().includes(s) || x.to?.toLowerCase().includes(s)),
+    ].filter(x => x.t.toLowerCase().includes(s) || x.to?.toLowerCase().includes(s) || !!x.no?.toLowerCase().startsWith(s)),
   ].slice(0, 9)
   // nothing here: the CRT asks the Machine (src/logics/ask.ts)
   return hits.length
@@ -132,7 +136,7 @@ function help() {
   ].join('\n')
 }
 function whoami() {
-  return `Visitor ${no.value}, classified ${cls.value.toLowerCase()}.\nFinish three records and you become relevant; ten, and you are an asset; break the book cipher and you are an analog interface. You have finished ${read.value.length}.\nThis number lives only in your browser.`
+  return `Visitor ${number.value}, classified ${cls.value.toLowerCase()}.\nFinish three records and you become a person of interest; ten, and you are an asset; break the book cipher and you are an analog interface. You have finished ${read.value.length}.\nThis number lives only in your browser.`
 }
 
 // a command goes to the CRT; anything else is a page or a record
@@ -184,10 +188,10 @@ function typing(e: KeyboardEvent) {
 useEventListener('keydown', (e: KeyboardEvent) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
-    // on the home page the CRT takes the keyboard, if it is on screen
+    // the palette on every page, the home's too: the CRT there is clicked or typed into
     if (paletteOpen.value)
       dismiss()
-    else if (!crtFocus.value?.())
+    else
       open()
     return
   }
@@ -232,7 +236,10 @@ watch(level, (v) => {
   }
 })
 
-// ---- midnight in Tokyo: its memory compresses; the number goes, the reading and the class stay ----
+// ---- midnight in Tokyo: its memory compresses; the Number goes (a new one from this page and hour), the reading
+// and the class stay. Then the screen is blank for the show's rebuild, 1.618 s (2x21), and comes back ----
+const REBUILD_MS = 1618
+const rebuilding = ref(false)
 let day = jstDay()
 useIntervalFn(() => {
   const now = jstDay()
@@ -242,18 +249,22 @@ useIntervalFn(() => {
   say('00:00 JST · MEMORY COMPRESSING', 4000)
   found('memory-compression')
   setTimeout(() => {
-    wipeVisitor()
-    const n = read.value.length
-    say(n
-      ? `COMPRESSED. YOUR NUMBER IS GONE; ${n} RECORDS AND ${cls.value} KEPT.`
-      : 'COMPRESSED. I DON\'T REMEMBER YOU.', 10000)
+    wipeVisitor(route.path, records)
+    rebuilding.value = true
+    setTimeout(() => {
+      rebuilding.value = false
+      const n = read.value.length
+      say(n
+        ? `COMPRESSED. YOU ARE ${number.value} NOW; ${n} RECORDS AND ${cls.value} KEPT.`
+        : `COMPRESSED. I DON'T REMEMBER YOU. YOU ARE ${number.value} NOW.`, 10000)
+    }, REBUILD_MS)
   }, 4000)
 }, 5000)
 
 // ---- the console, for whoever opens devtools ----
 onMounted(() => {
   // eslint-disable-next-line no-console
-  console.log(`%c>#%c Hello, visitor ${no.value}. Type machine.help() to see what I can do.`, 'color:#f2e02a;background:#0e0e0d;padding:2px 4px', 'color:inherit');
+  console.log(`%c>#%c Hello, visitor ${number.value}. Type machine.help() to see what I can do.`, 'color:#f2e02a;background:#0e0e0d;padding:2px 4px', 'color:inherit');
   (window as any).machine = {
     help: () => help(),
     whoami: () => whoami(),
@@ -406,8 +417,8 @@ watch(() => route.path, unframe)
       </label>
       <ul class="list">
         <li v-for="(r, i) in items" :key="r.kind + r.t + r.d" :class="{ on: i === sel }" @mouseenter="sel = i" @click="run(r)">
-          <img class="ico" :src="iconFor(r.kind === 'page' ? r.d : r.kind === 'post' ? 'record' : r.kind === 'file' ? '/about' : 'command')" alt="" width="16" height="16">
-          <span class="t">{{ r.t }}</span><span class="d">{{ r.d }}</span>
+          <img class="ico" :src="iconFor(r.kind === 'page' ? r.d : r.kind === 'post' ? 'record' : r.kind === 'file' ? '/#whoami' : 'command')" alt="" width="16" height="16">
+          <span v-if="r.no" class="no">{{ r.no }}</span><span class="t">{{ r.t }}</span><span class="d">{{ r.d }}</span>
         </li>
         <li v-if="!items.length">
           <span class="d">No such record.</span>
@@ -426,9 +437,18 @@ watch(() => route.path, unframe)
   <div v-if="samaritanOn" class="sam-bar" role="status">
     <i class="tri" />SAMARITAN<span class="r">IN CONTROL · VISITOR {{ no }} FLAGGED</span><span class="cd">{{ String(samLeft).padStart(2, '0') }}</span>
   </div>
+  <WatchLayer />
+  <div v-if="rebuilding" class="rebuild" aria-hidden="true" />
 </template>
 
 <style scoped>
+/* the rebuild after the midnight wipe: nothing on screen, over everything, for 1.618 s */
+.rebuild {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: #0a0a0a;
+}
 .pal-wrap {
   position: fixed;
   inset: 0;
@@ -505,15 +525,19 @@ li .t {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-li .d {
+li :is(.no, .d) {
   font: 400 12px/20px var(--font-mono);
   color: var(--color-text-muted);
+}
+li .no {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 li.on {
   background: var(--color-sel);
   color: var(--color-on-sel);
 }
-li.on .d {
+li.on :is(.no, .d) {
   color: inherit;
 }
 .ft {
@@ -591,6 +615,9 @@ li.on .d {
   .pal-wrap {
     padding-top: 56px;
   }
+}
+/* a thumb's height on any touch screen, a tablet or a phone on its side too */
+@media (max-width: 720px), (pointer: coarse) {
   .in {
     height: 44px;
   }

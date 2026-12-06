@@ -1,0 +1,90 @@
+import type { Sound } from './show'
+import { showFile } from './show'
+import { soundOn } from './sound-on'
+
+// The site's sounds are files only, from the slots in show-manifest.json (public/assets/show/README.md); an event whose
+// slot is empty is silent. A file is fetched the first time its event plays. An event played again sooner than its
+// gap is dropped, and no more than six play at once, so a knob spun fast or a screen typing never piles into noise.
+// Loaded by sound.ts once the visitor has clicked or pressed a key, and only if the manifest lists a sound
+export type Sfx
+  = | 'key' | 'keyUp' | 'latch' | 'detent' | 'static' | 'on' | 'off' | 'degauss' | 'tick' | 'type' | 'rx'
+    | 'press' | 'feed' | 'tear' | 'paper' | 'lift' | 'hangup' | 'dtmf' | 'tape' | 'sweep' | 'unsweep' | 'samaritan'
+    | 'blip' | 'ring'
+
+// each event: its slot, the least ms between two of it, and the longest its file may be, in seconds (the README)
+const SLOT: Record<Sfx, [Sound, number, number]> = {
+  on: ['boot-sound', 400, 1.5],
+  tick: ['type', 38, 0.05],
+  sweep: ['scan', 200, 0.4],
+  unsweep: ['unscan', 200, 0.4],
+  static: ['tune', 120, 0.3],
+  samaritan: ['samaritan-sound', 2000, 1.5],
+  blip: ['blip', 70, 0.3],
+  ring: ['ring', 1000, 3],
+  key: ['press', 40, 0.1],
+  keyUp: ['release', 40, 0.1],
+  latch: ['latch', 120, 0.15],
+  detent: ['knob', 28, 0.05],
+  off: ['power-off', 400, 0.5],
+  degauss: ['degauss', 900, 1.5],
+  type: ['keystroke', 30, 0.05],
+  rx: ['intercept', 60, 0.1],
+  press: ['desk-press', 60, 0.1],
+  feed: ['printer-feed', 300, 0.8],
+  tear: ['printer-tear', 300, 0.3],
+  paper: ['print', 150, 0.3],
+  lift: ['handset-up', 250, 0.8],
+  hangup: ['handset-down', 250, 0.3],
+  dtmf: ['dtmf', 60, 0.15],
+  tape: ['tape', 250, 0.6],
+}
+const last = new Map<Sfx, number>()
+let voices = 0
+const MAX_VOICES = 6
+
+let ctx: AudioContext | undefined
+const buffers = new Map<string, Promise<AudioBuffer | undefined>>()
+function load(url: string, c: AudioContext) {
+  if (!buffers.has(url)) {
+    buffers.set(url, fetch(url)
+      .then(r => r.arrayBuffer())
+      .then(b => c.decodeAudioData(b))
+      .catch(() => undefined))
+  }
+  return buffers.get(url)!
+}
+
+/** Plays the event's file, if its slot has one and the gates are open; returns its stop */
+export function play(name: Sfx) {
+  const [slot, gap, max] = SLOT[name]
+  const url = showFile(slot)
+  if (!url || !soundOn.value || document.hidden || voices >= MAX_VOICES)
+    return
+  const now = performance.now()
+  if (now - (last.get(name) ?? -1e9) < gap)
+    return
+  last.set(name, now)
+  ctx ??= new AudioContext()
+  if (ctx.state === 'suspended')
+    ctx.resume().catch(() => {})
+  const c = ctx
+  const src = c.createBufferSource()
+  let stopped = false
+  voices++
+  setTimeout(() => voices--, max * 1000 + 30)
+  load(url, c).then((b) => {
+    if (!b || stopped || !soundOn.value)
+      return
+    src.buffer = b
+    src.connect(c.destination)
+    src.start()
+    src.stop(c.currentTime + max)
+  })
+  return () => {
+    stopped = true
+    try {
+      src.stop()
+    }
+    catch {}
+  }
+}

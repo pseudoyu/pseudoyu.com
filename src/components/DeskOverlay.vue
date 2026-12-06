@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import type { pickNext } from '~/logics/machine'
+import type { MachineRecord } from '~/logics/machine'
 import type { Reading } from '~/three/desk'
+import { pad, released, useAssets } from '~/logics/assets-live'
+import { todayStrip } from '~/logics/backup'
+import { bookCall, codeAt } from '~/logics/bookcode'
+import { tripleText } from '~/logics/cipher'
 import { asakusaDay } from '~/logics/eggs'
 import { found } from '~/logics/finds'
-import { jstDay, recordNo, reducedMotion } from '~/logics/machine'
+import { jstDay, recordNo, reducedMotion, useDaily } from '~/logics/machine'
+import { recordReads } from '~/logics/seen'
 import { sky } from '~/logics/sky'
+import { sfx } from '~/logics/sound'
 
 // What lies over the desk's picture once it runs, and never before: the corner marks and their line, the mini's
 // breathing lights, the rewind, its offer, line 4 picked up, and the window a thing opened. In the scene's own chunk
@@ -18,10 +24,14 @@ const props = defineProps<{
   hour: string
   offer: { no: string, title: string, path: string } | { none: true } | null
   phoneUp: boolean
-  answered?: ReturnType<typeof pickNext>
+  /** line 4 was picked up while it rang */
+  answered?: boolean
   reading: Reading | null
   fed: { head: string, text: string, to: string } | null
   fedAt: Record<string, string>
+  boxes: Record<'printer' | 'mini', { x: number, y: number, w: number, h: number } | null>
+  records: MachineRecord[]
+  inView: boolean
 }>()
 const emit = defineEmits<{ shut: [], dismiss: [], unfeed: [] }>()
 const win = ref<HTMLElement>()
@@ -63,6 +73,148 @@ const BURSTS = [
     d: '-2.4s',
   },
 ]
+// ---- today's backup. Its memory was wiped every night, so the Machine printed itself out and had it typed back in;
+// here the printer runs off the day once, on the first visit of each Tokyo day, with only what is true of it: the
+// day's intercepts, the records filed today and kept in all, this visitor's reads today. Torn off by a hand, the
+// visitor's file keeps it (machine.backups); left, it goes with the page ----
+type Strip = ReturnType<typeof todayStrip>
+const printed = useLocalStorage('machine.backup-printed', '')
+const keptStrips = useLocalStorage<Strip[]>('machine.backups', [])
+const daily = useDaily()
+const strip = shallowRef<Strip | null>(null)
+const tearing = ref(false)
+const waited = ref(false)
+const waitT = setTimeout(() => (waited.value = true), 4000)
+onUnmounted(() => clearTimeout(waitT))
+// the day's intercepts come a moment after the page: it waits for them, or four seconds, and for the printer itself
+// whole on screen and the tab in front, so the one time it prints is seen
+const slot = ref<HTMLElement>()
+const slotSeen = ref(false)
+useIntersectionObserver(slot, ([e]) => (slotSeen.value = !!e?.isIntersecting), { threshold: 1 })
+const tab = useDocumentVisibility()
+watchEffect(() => {
+  const day = jstDay()
+  if (strip.value || printed.value === day || !slotSeen.value || tab.value !== 'visible' || (!daily.value.length && !waited.value))
+    return
+  printed.value = day
+  strip.value = todayStrip({
+    daily: daily.value,
+    records: props.records,
+    reads: recordReads.value,
+  })
+})
+// above the paper slot, a strip a little narrower than the printer; where the picture has no room above, beside it
+const STRIP_W = 168
+const STRIP_H = 150
+const stripAt = computed((): Record<string, string> => {
+  const b = props.boxes.printer
+  if (!b)
+    return {}
+  const slot = b.y + b.h * 0.2
+  const x = Math.max(8, b.x + b.w * 0.55 - STRIP_W / 2)
+  return slot >= STRIP_H + 8
+    ? { left: `${x}px`, top: `${slot - STRIP_H}px` }
+    : { left: `${Math.max(8, b.x - STRIP_W - 12)}px`, top: `${Math.max(8, b.y)}px` }
+})
+function tear() {
+  const s = strip.value
+  if (!s || tearing.value)
+    return
+  sfx('tear')
+  keptStrips.value = [
+    ...keptStrips.value.filter(k => k.day !== s.day),
+    s,
+  ].slice(-30)
+  tearing.value = true
+  setTimeout(() => {
+    strip.value = null
+    tearing.value = false
+  }, reducedMotion()
+    ? 0
+    : 240)
+}
+const pad2 = (n: number) => String(n).padStart(2, '0')
+// left on the desk it is not kept: a click or tap anywhere else, or Esc, and it is gone (a click, so a thumb that
+// only scrolls the page leaves it)
+useEventListener('click', (e) => {
+  if (strip.value && !tearing.value && !(e.target as Element | null)?.closest?.('.bkp'))
+    strip.value = null
+}, { capture: true })
+useEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && strip.value && !tearing.value)
+    strip.value = null
+})
+
+// ---- the mini. The Machine ran as many processes across many machines; this one runs Yu's agents (counts and kinds
+// only, from the live feed). Its mark says how many run now; one released while the page is open, its box blinks
+// once and names it, the way the panel's RELEASED does ----
+const { ready: feedIn, n: running, tally, idle } = useAssets(undefined)
+const markLabel = computed(() => props.mk?.id !== 'mini' || !feedIn.value
+  ? props.label
+  : running.value
+    ? `${running.value} ${running.value === 1
+      ? 'PROCESS'
+      : 'PROCESSES'} · ${tally.value}`
+    : idle.value)
+const ack = shallowRef<{ text: string, key: number } | null>(null)
+let ackT: ReturnType<typeof setTimeout> | undefined
+watch(released, (r) => {
+  if (!r || !props.inView)
+    return
+  ack.value = { text: `ASSET ${pad(r.no)} · ${r.k.toUpperCase()} · RELEASED${r.n > 1
+    ? ` +${r.n - 1}`
+    : ''}`, key: r.key }
+  clearTimeout(ackT)
+  ackT = setTimeout(() => (ack.value = null), 2400)
+})
+onUnmounted(() => clearTimeout(ackT))
+
+// ---- line 4 picked up while it rang: the same book code the payphone reads (logics/bookcode.ts), a triple at a time,
+// then the words they land on, then the record to dial; reduced motion says it all at once. Answering is God mode for a
+// day, as on the payphone (logics/god.ts) ----
+const code = shallowRef<ReturnType<typeof bookCall> | null>(null)
+const shown = ref(0)
+let codeT: ReturnType<typeof setTimeout>[] = []
+function hangUp() {
+  codeT.forEach(clearTimeout)
+  codeT = []
+  code.value = null
+  shown.value = 0
+}
+watch(() => props.phoneUp && props.answered, async (on) => {
+  hangUp()
+  if (!on)
+    return
+  import('~/logics/god').then(m => m.grantGod())
+  const { calls } = await import('virtual:codenames')
+  if (!props.phoneUp)
+    return
+  const c = bookCall(props.records, calls)
+  const n = c.triples.length + c.words.length
+  code.value = c
+  if (reducedMotion()) {
+    shown.value = n
+  }
+  else {
+    for (let i = 1; i <= n; i++) codeT.push(setTimeout(() => (shown.value = i), codeAt(i)))
+  }
+})
+onUnmounted(hangUp)
+const codeTriple = computed(() => {
+  const c = code.value
+  if (!c || !c.triples.length || shown.value > c.triples.length)
+    return ''
+  return shown.value
+    ? tripleText([c.triples[shown.value - 1]])
+    : '···'
+})
+const codeSaid = computed(() => code.value
+  ? code.value.words.slice(0, Math.max(0, shown.value - code.value.triples.length))
+  : [])
+const dial = computed(() => code.value && shown.value >= code.value.triples.length + code.value.words.length
+  ? code.value.r
+  : undefined)
+
 // a tape pulled off the stack is the AUDIO INTERCEPT find
 watch(() => props.reading?.kind, (k) => {
   if (k && k !== 'print' && k !== 'slip')
@@ -80,7 +232,13 @@ watch(() => props.reading?.kind, (k) => {
     <i v-for="(g, i) in glows" :key="i" :style="{ 'left': `${g.x}px`, 'top': `${g.y}px`, '--r': `${g.r}px`, 'animationDelay': `${-i * 0.7}s` }" />
   </div>
   <div v-if="mk && !reading" class="cmk mk" :style="{ left: `${mk.x}px`, top: `${mk.y}px`, width: `${mk.w}px`, height: `${mk.h}px` }" aria-hidden="true">
-    <span class="mk-l" :class="{ up: mk.y > 40 }" :style="line">{{ label }}</span>
+    <span class="mk-l" :class="{ up: mk.y > 40 }" :style="line">{{ markLabel }}</span>
+  </div>
+  <div
+    v-if="ack && boxes.mini && !reading" :key="ack.key" class="cmk ack" role="status"
+    :style="{ left: `${boxes.mini.x}px`, top: `${boxes.mini.y}px`, width: `${boxes.mini.w}px`, height: `${boxes.mini.h}px` }"
+  >
+    <span class="tag">{{ ack.text }}</span>
   </div>
 
   <div v-if="rew > 0.02" class="rew" :style="{ '--k': rew.toFixed(3) }" aria-hidden="true">
@@ -103,6 +261,22 @@ watch(() => props.reading?.kind, (k) => {
     </button>
   </div>
 
+  <i
+    v-if="boxes.printer" ref="slot" class="bkp-slot" aria-hidden="true"
+    :style="{ left: `${boxes.printer.x}px`, top: `${boxes.printer.y}px`, width: `${boxes.printer.w}px`, height: `${boxes.printer.h}px` }"
+  />
+  <div v-if="strip && !fed && !reading && !phoneUp" class="bkp-at" :style="stripAt">
+    <button class="bkp" :class="{ torn: tearing }" :aria-label="`Memory backup, ${strip.day}. Tear it off to keep it in your file`" @click="tear">
+      <span class="s-h">Memory backup</span>
+      <span class="s-d">{{ strip.day }} · JST</span>
+      <span>Intercepts <b>{{ pad2(strip.entries) }}</b></span>
+      <span>Records filed <b>{{ pad2(strip.filed) }}</b></span>
+      <span>Records kept <b>{{ strip.kept }}</b></span>
+      <span>Your reads <b>{{ pad2(strip.read) }}</b></span>
+      <span class="s-t"><i class="fine">Tear to keep</i><i class="coarse">Tap to keep</i></span>
+    </button>
+  </div>
+
   <div v-if="fed && !reading" class="pop fed" :style="fedAt" role="status">
     <span class="lbl">Intercept · {{ fed.head }}</span>
     <RouterLink :to="fed.to" class="t">
@@ -115,9 +289,18 @@ watch(() => props.reading?.kind, (k) => {
 
   <div v-if="phoneUp" class="pop call" role="dialog" aria-label="Line 4">
     <span class="lbl">Line 4 · connected</span>
-    <RouterLink v-if="answered" :to="answered.record.path" class="next">
-      <b>NEXT</b><b>{{ recordNo(answered.record.no) }}</b><b>P {{ answered.p.toFixed(2) }}</b><span>{{ answered.record.title }}</span>
-    </RouterLink>
+    <div v-if="code" class="bc">
+      <span class="bc-top">{{ code.top }}</span>
+      <span v-if="codeTriple" class="bc-t">{{ codeTriple }}</span>
+      <!-- the words said so far: the newest at the right, the first ones run off the left of a long sentence -->
+      <span v-else class="bc-t bc-w">
+        <RouterLink v-for="(w, i) in codeSaid" :key="i" :to="w.to || '/'" :title="w.of" :aria-label="`${w.w}, ${w.of}`">{{ w.w }}</RouterLink>
+      </span>
+      <RouterLink v-if="dial" :to="dial.path" class="bc-dial" :aria-label="`Open ${recordNo(dial.no)}: ${dial.title}`">
+        DIAL {{ dial.no }}
+      </RouterLink>
+      <span v-else class="bc-dial" aria-hidden="true" />
+    </div>
     <div class="tbl">
       <RouterLink class="tr" to="/chat#约个时间聊聊天">
         <span>Chat</span><span class="u">10 min · free</span>
@@ -246,6 +429,156 @@ watch(() => props.reading?.kind, (k) => {
     opacity: 0.7;
   }
 }
+/* today's backup: receipt paper, the same by day and night (it is a thing on the desk, not the screen), torn along
+   its top edge, fed up out of the slot in the printer's steps once */
+.bkp-slot {
+  position: absolute;
+  pointer-events: none;
+}
+.bkp-at {
+  position: absolute;
+  width: 168px;
+  height: 150px;
+  display: flex;
+  align-items: flex-end;
+  /* the slot: paper below it is still in the printer */
+  clip-path: inset(-60px -60px 0 -60px);
+  pointer-events: none;
+}
+.bkp {
+  pointer-events: auto;
+  display: grid;
+  width: 100%;
+  padding: 10px 10px 8px;
+  border: 0;
+  background: #f4efe2;
+  color: #1d1b17;
+  text-align: left;
+  font: 500 10px/15px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35);
+  clip-path: polygon(
+    0 4px,
+    6% 0,
+    12% 4px,
+    18% 0,
+    24% 4px,
+    30% 0,
+    36% 4px,
+    42% 0,
+    48% 4px,
+    54% 0,
+    60% 4px,
+    66% 0,
+    72% 4px,
+    78% 0,
+    84% 4px,
+    90% 0,
+    96% 4px,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  animation: print 400ms steps(8, end) both;
+}
+.bkp > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bkp b {
+  font-weight: 600;
+}
+.bkp .s-h {
+  font-weight: 600;
+}
+.bkp .s-d {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed #8c8471;
+}
+.bkp .s-t {
+  justify-content: center;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed #8c8471;
+  color: #5a5447;
+}
+.bkp i {
+  font-style: normal;
+}
+.bkp .coarse {
+  display: none;
+}
+.bkp:hover .s-t,
+.bkp:focus-visible .s-t {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+.bkp:focus-visible {
+  outline: 1px solid var(--color-sel);
+  outline-offset: 2px;
+}
+@keyframes print {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* torn off: up and away off the slot, a few degrees */
+.bkp.torn {
+  animation: tear 240ms ease-in both;
+}
+@keyframes tear {
+  to {
+    transform: translate(10px, -24px) rotate(4deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bkp,
+  .bkp.torn {
+    animation: none;
+  }
+}
+@media (pointer: coarse) {
+  .bkp .fine {
+    display: none;
+  }
+  .bkp .coarse {
+    display: inline;
+  }
+}
+/* an asset released: the mini's box blinks once, in the desk's own light (not the focus yellow), and says which */
+.ack {
+  position: absolute;
+  pointer-events: none;
+  --mark: #ecebe4;
+  animation: ack 360ms steps(1, end) both;
+}
+.ack .tag {
+  position: absolute;
+  left: -5px;
+  bottom: calc(100% + 8px);
+  white-space: nowrap;
+}
+@keyframes ack {
+  0%,
+  50% {
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ack {
+    animation: none;
+  }
+}
 /* the corner marks round what is in focus, and one mono line of what it does */
 .mk {
   position: absolute;
@@ -312,6 +645,14 @@ watch(() => props.reading?.kind, (k) => {
     var(--raise),
     3px 3px 0 var(--edge-k);
   font: var(--type-data, 400 13px/18px var(--font-body));
+  animation: up 140ms ease-out both;
+}
+/* what a thing put up comes up off the desk: a few pixels and its light, never a slide across */
+@keyframes up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 .pop .lbl {
   font: 500 10px/14px var(--font-mono);
@@ -357,23 +698,49 @@ watch(() => props.reading?.kind, (k) => {
 .call .tr {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-.next {
+/* the book code on the line's display: three rows of fixed height, so the call box keeps its size while it is read */
+.bc {
   display: grid;
-  grid-template-columns: auto auto auto;
-  justify-content: start;
-  gap: 4px;
-  font: 600 11px/16px var(--font-mono);
-}
-.next b {
-  padding: 0 4px;
+  grid-template-rows: 16px 22px 28px;
+  gap: 2px;
+  padding: 6px 8px;
   background: var(--color-term);
   color: var(--color-term-text);
+  font: 600 11px/16px var(--font-mono);
+  letter-spacing: 0.06em;
 }
-.next span {
-  grid-column: 1 / -1;
-  font: 400 13px/18px var(--font-body);
-  color: var(--color-text);
-  text-decoration: underline;
+.bc-top {
+  color: var(--color-term-dim, var(--color-term-text));
+}
+.bc-t {
+  overflow: hidden;
+  white-space: nowrap;
+  font: 600 15px/22px var(--font-mono);
+}
+.bc-w {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.bc-w a {
+  flex: none;
+  color: inherit;
+}
+.bc-dial {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+span.bc-dial {
+  visibility: hidden;
+}
+@media (pointer: coarse) {
+  .bc {
+    grid-template-rows: 16px 22px var(--ctl-touch, 44px);
+  }
 }
 /* what a thing opened, over the desk: the page's own window, at reading size */
 .scrim {
@@ -394,6 +761,28 @@ watch(() => props.reading?.kind, (k) => {
   box-shadow:
     var(--raise),
     3px 3px 0 var(--edge-k);
+  animation: lift 160ms cubic-bezier(0.2, 1.4, 0.5, 1) both;
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px) scale(0.97);
+  }
+}
+.scrim {
+  animation: fade 160ms ease-out both;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .reading,
+  .scrim {
+    animation: none;
+  }
 }
 .reading.print {
   width: min(720px, calc(100% - 32px));

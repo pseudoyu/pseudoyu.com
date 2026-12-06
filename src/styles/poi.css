@@ -86,68 +86,38 @@
   color-scheme: light;
 }
 
-/* the sky round the window (SkySurround.vue): five skies over Asakusa, blended by the sun's elevation in degrees, --sun,
-   which index.html's head script and SkySurround set on html. Night below -14, blue hour at -6, the horizon at 0,
-   golden at 5, day from 14 up. Top, bottom, the glow on the horizon, and the skyline's line */
+/* the map round the window (SkySurround.vue, SkyMap.vue): Asakusa from overhead, its inks blended by the sun's elevation
+   in degrees, --sun, which index.html's head script and SkySurround set on html. Full night below -6 (where the page
+   turns Screen), full day from 6 up, dusk and dawn between. The ground (also html's, for overscroll), the river, the
+   lanes, streets and avenues, and the marks: cameras, labels, the graticule and the HUD */
 :root {
   --sun: 30;
-  --sky-1: clamp(0%, (var(--sun) + 14) * 12.5%, 100%);
-  --sky-2: clamp(0%, (var(--sun) + 6) * 16.667%, 100%);
-  --sky-3: clamp(0%, var(--sun) * 20%, 100%);
-  --sky-4: clamp(0%, (var(--sun) - 5) * 11.111%, 100%);
-  --sky-top: color-mix(
-    in oklab,
-    #a8c1d8 var(--sky-4),
-    color-mix(
-      in oklab,
-      #87a0c0 var(--sky-3),
-      color-mix(in oklab, #45598e var(--sky-2), color-mix(in oklab, #1c2656 var(--sky-1), #0a1122))
-    )
-  );
-  --sky-bottom: color-mix(
-    in oklab,
-    #dde6ec var(--sky-4),
-    color-mix(
-      in oklab,
-      #efc999 var(--sky-3),
-      color-mix(in oklab, #d79b87 var(--sky-2), color-mix(in oklab, #46508a var(--sky-1), #18223c))
-    )
-  );
-  --sky-glow: color-mix(
-    in oklab,
-    #eef0ec var(--sky-4),
-    color-mix(
-      in oklab,
-      #f5bf7c var(--sky-3),
-      color-mix(in oklab, #f0a77e var(--sky-2), color-mix(in oklab, #7c6e9e var(--sky-1), #2e2c48))
-    )
-  );
-  --sky-line: color-mix(
-    in oklab,
-    #93a6b8 var(--sky-4),
-    color-mix(
-      in oklab,
-      #a3866e var(--sky-3),
-      color-mix(in oklab, #8c6a78 var(--sky-2), color-mix(in oklab, #6a77b0 var(--sky-1), #34416c))
-    )
-  );
+  --sky-d: clamp(0%, (var(--sun) + 6) * 8.333%, 100%);
+  --sky-bottom: color-mix(in oklab, #d2cfc6 var(--sky-d), #121314);
+  --sky-water: color-mix(in oklab, #b8bdbe var(--sky-d), #050505);
+  --sky-street: color-mix(in oklab, #bcb8ae var(--sky-d), #1d1f21);
+  --sky-line: color-mix(in oklab, #a8a397 var(--sky-d), #2b2e31);
+  --sky-road: color-mix(in oklab, #8a8579 var(--sky-d), #4b5056);
+  --sky-mark: color-mix(in oklab, #46423a var(--sky-d), #9a9da0);
+  --sky-hot: color-mix(in oklab, #16161a var(--sky-d), #ffffff);
 }
 
+/* Screen, the theme's dark look: a black screen with line frames (poi-theme tokens.css, data-appearance=dark) */
 html.dark {
   --desk: #050505;
-  --color-bg: #141920;
-  --color-face: #1a2029;
-  --color-surface: #0f1318;
-  --color-surface-2: #1a2029;
-  --color-fill: #10141a;
-  --color-fill-strong: #232a35;
-  --color-text: #e6e9ee;
-  --color-text-secondary: #bcc3ce;
-  --color-text-muted: #8b94a3;
-  --edge-hi: #2b3340;
-  --edge-lo: #06080b;
-  --edge-k: #5a6474;
-  --edge-hot: #475163;
+  --color-bg: #0b0b0b;
+  --color-face: #1c1c1b;
+  --color-surface: #111110;
+  --color-surface-2: #181817;
+  --color-fill: #141414;
+  --color-fill-strong: #262625;
+  --color-text: #e2e2df;
+  --color-text-secondary: #c9c9c6;
+  --color-text-muted: #8b8b88;
+  --edge-hi: #3c3c3a;
+  --edge-lo: #000000;
+  --edge-k: #6e6e6b;
+  --edge-hot: #555552;
   --win-drop: rgba(0, 0, 0, 0.45);
   --color-sel: #f2e02a;
   --color-on-sel: #0a0a0a;
@@ -164,11 +134,11 @@ html.dark {
   --color-danger: #ff453a;
   --color-ok: #5ec98b;
   --color-warn: #e3c04a;
-  --face-a: #242b37;
-  --face-b: #181d26;
-  --face-hover-a: #2c3442;
-  --face-hover-b: #1e242e;
-  --face-press: #0f1318;
+  --face-a: #262625;
+  --face-b: #171716;
+  --face-hover-a: #323230;
+  --face-hover-b: #1f1f1e;
+  --face-press: #0b0b0b;
   --color-plastic: #1c1c1b;
   --color-plastic-edge: #000000;
   --plastic-a: #262625;
@@ -181,84 +151,90 @@ html.dark {
   color-scheme: dark;
 }
 
+/* Samaritan, as the show draws it: the Machine's picture inverted, white with black type, flat 1px black lines, red for
+   what it targets. The terminals stay black screens (the CRT keeps its glass) */
 html.sam,
 html.dark.sam {
-  --desk: #0d0f0e;
-  --sky-top: #0d0f0e;
-  --sky-bottom: #0d0f0e;
-  --sky-glow: #0d0f0e;
+  --desk: #d6d6d2;
+  /* Samaritan sees no map: the ground goes flat */
+  --sky-bottom: #d6d6d2;
+  --sky-water: transparent;
+  --sky-street: transparent;
   --sky-line: transparent;
+  --sky-road: transparent;
+  --sky-mark: transparent;
+  --sky-hot: transparent;
   --win-drop: transparent;
-  --color-bg: #0d0f0e;
-  --color-face: #171a19;
-  --color-surface: #0d0f0e;
-  --color-surface-2: #171a19;
-  --color-fill: #212624;
-  --color-fill-strong: #2a2f2c;
-  --color-text: #dfe2dc;
-  --color-text-secondary: #bfc4be;
-  --color-text-muted: #858b85;
-  --edge-hi: #3d423e;
-  --edge-lo: #3d423e;
-  --edge-k: #555b56;
-  --edge-hot: #6c736d;
-  --color-sel: #e3202b;
+  --color-bg: #f7f7f5;
+  --color-face: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #efefec;
+  --color-fill: #e4e4e0;
+  --color-fill-strong: #d6d6d2;
+  --color-text: #0b0b0b;
+  --color-text-secondary: #262626;
+  --color-text-muted: #5c5c59;
+  --edge-hi: #0b0b0b;
+  --edge-lo: #0b0b0b;
+  --edge-k: #0b0b0b;
+  --edge-hot: #0b0b0b;
+  --color-sel: #d71a24;
   --color-on-sel: #ffffff;
-  --color-mark: #6b1218;
-  --color-title: #eceeea;
-  --color-title-text: #0d0f0e;
-  --color-title-dim: #555b56;
-  --color-primary-a: #0d0f0e;
-  --color-primary-b: #0d0f0e;
-  --color-primary-text: #eceeea;
-  --color-primary-edge: #e3202b;
+  --color-mark: #f4c6c8;
+  --color-title: #0b0b0b;
+  --color-title-text: #ffffff;
+  --color-title-dim: #9a9a96;
+  --color-primary-a: #ffffff;
+  --color-primary-b: #ffffff;
+  --color-primary-text: #0b0b0b;
+  --color-primary-edge: #d71a24;
   --primary-raise: none;
   --press: none;
-  --color-badge-text: #0d0f0e;
-  --color-caret: #e3202b;
-  --color-link: #9cb8cc;
-  --color-danger: #ff4b4f;
-  --color-ok: #a9c7ab;
-  --color-warn: #d9bd62;
+  --color-badge-text: #ffffff;
+  --color-caret: #d71a24;
+  --color-link: #0b0b0b;
+  --color-danger: #d71a24;
+  --color-ok: #2c6230;
+  --color-warn: #7a5d00;
   --color-term: #0d0f0e;
   --color-term-text: #dfe2dc;
   --color-term-dim: #7b827c;
   --color-term-edge: #3d423e;
   --color-term-accent: #eceeea;
   --color-term-ok: #a9c7ab;
-  --face-a: #171a19;
-  --face-b: #171a19;
-  --face-hover-a: #212624;
-  --face-hover-b: #212624;
-  --face-press: #0d0f0e;
-  --color-plastic: #171a19;
-  --color-plastic-edge: #3d423e;
-  --plastic-a: #171a19;
-  --plastic-b: #171a19;
-  --plastic-c: #171a19;
-  --plastic-hi: #3d423e;
+  --face-a: #ffffff;
+  --face-b: #ffffff;
+  --face-hover-a: #efefec;
+  --face-hover-b: #efefec;
+  --face-press: #e4e4e0;
+  --color-plastic: #f7f7f5;
+  --color-plastic-edge: #0b0b0b;
+  --plastic-a: #f7f7f5;
+  --plastic-b: #f7f7f5;
+  --plastic-c: #f7f7f5;
+  --plastic-hi: #ffffff;
   --well-shade: transparent;
   --raise: inset 0 0 0 0 transparent;
   --well: inset 0 0 0 0 transparent;
   --well-edge: var(--edge-lo);
   --groove-a: var(--edge-lo);
   --groove-b: transparent;
-  --mark: #eceeea;
-  --mark-key: #0d0f0e;
-  --bar-bg: #0d0f0e;
-  --bar-text: #dfe2dc;
-  --bar-dim: #858b85;
-  --bar-line: #3d423e;
-  --bar-brand: #eceeea;
+  --mark: #0b0b0b;
+  --mark-key: #ffffff;
+  --bar-bg: #ffffff;
+  --bar-text: #0b0b0b;
+  --bar-dim: #5c5c59;
+  --bar-line: #0b0b0b;
+  --bar-brand: #d71a24;
   --bar-well: var(--bar-line);
-  --ime-bg: #171a19;
-  --ime-edge: #3d423e;
-  --ime-text: #eceeea;
-  --ime-dim: #858b85;
-  --ime-sel: #e3202b;
+  --ime-bg: #ffffff;
+  --ime-edge: #0b0b0b;
+  --ime-text: #0b0b0b;
+  --ime-dim: #5c5c59;
+  --ime-sel: #d71a24;
   --ime-on-sel: #ffffff;
-  --ime-pre: #eceeea;
-  color-scheme: dark;
+  --ime-pre: #0b0b0b;
+  color-scheme: light;
 }
 
 /* The control scale (sizes only, the site's own; brief-scale): one nav size, two button sizes, a floor for labels.
@@ -284,7 +260,7 @@ html,
 body {
   margin: 0;
 }
-/* no paint of its own: the sky (SkySurround.vue) shows through, html's is its bottom colour for overscroll */
+/* no paint of its own: the map (SkySurround.vue) shows through, html's is its ground colour for overscroll */
 body {
   background: transparent;
   color: var(--color-text);
@@ -719,7 +695,7 @@ select.field {
   color: var(--color-term-dim);
 }
 .term .ok {
-  color: var(--color-term-ok);
+  color: var(--color-term-text);
 }
 .caret {
   display: inline-block;

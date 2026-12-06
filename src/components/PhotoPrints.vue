@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { framed } from '~/logics/boxes'
 import { reducedMotion } from '~/logics/machine'
+import { sfx } from '~/logics/sound'
 import photos from '../../photos/data'
 
 // Three prints on the shelf, still developing when you arrive. Click one to put it at the bottom of the pile
@@ -23,6 +24,7 @@ onMounted(() => {
     : 400 + i * 700))
 })
 function under(i: number) {
+  sfx('paper')
   const p = prints.value[i]
   p.z = Math.min(...prints.value.map(x => x.z)) - 1
   p.raw = true

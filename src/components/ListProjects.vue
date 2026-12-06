@@ -130,4 +130,11 @@ function host(link: string) {
     font: 400 15px/20px var(--font-body);
   }
 }
+@media (pointer: coarse) {
+  .files .a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 </style>

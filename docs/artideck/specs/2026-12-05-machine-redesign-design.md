@@ -7,6 +7,19 @@
 - 画板：`.artideck/artifacts/artboard/machine-blog/`（本地，不进 git），第 3 轮的 `pages/r3/mid.html` 和 `crt.html` 是本文的视觉依据，样式在 `pages/r3/r3.css`，行为在 `pages/r3/r3.js`。
 - 设计系统：`~/Developer/pseudoyu/poi-theme`（poi.pseudoyu.com）的 `DESIGN.md`、`themes/css/tokens.css`、`themes/css/poi.css`。
 
+## 2026-12-06 第 7 轮的更新（和下文、下一节冲突时以这里为准）
+
+- **POI 是第一性**：每个样式、动效、数字都要对应剧里的一个概念和一份真实数据，没有无意义的随机。规则表在第 7 轮的审查里定下：黄色 = 知道 Machine 存在的人（ADMIN 和 assets），只以框或标签出现，加上焦点；白/墨框 = 被看着的人；红 = 威胁；没有绿色。日期 `2026-12-06`（年份已在标题里时才写 `12-06`），时间 `20:14 JST`，概率用百分比，计数补零 `06/45`，Machine 的日期是 `DAY n`（R-001 起算）。Machine 只叫 Yu ADMIN，不叫 subject。
+- **访客等级**：IRRELEVANT → PERSON OF INTEREST → ASSET → ANALOG INTERFACE。剧里 RELEVANT 是威胁，只留给威胁。
+- **About 并进首页**：`/about`、`/zh/about` 301 到 `/#whoami`；whoami 下面是 GitHub 年度卡（Pattern of life，无 token，数据按 UTC 计天）。
+- **声音**：只放文件，不做合成。剧里那几种是我们照着重做的，机器房那些是 CC0 采集的，来源写在 `public/assets/show/SOURCES.md`。不放剧的配乐，BGM 另做。
+- **背景**：天空渐变和剪影去掉，换成 OpenStreetMap 的浅草俯瞰监控地图（39 个公共摄像头、经纬网、地名、角落读数），ODbL 署名在页脚。夜间窗口是黑底线框。状态栏时钟永远是真实东京时间，固定的看法显示 `REPLAY hh:mm`；看法切换统一叫 LIVE / DAY / NIGHT。
+- **Number**：访客号 `NNN-HH-MMDD` = 第一次到达的记录号、东京小时、月日；经书本密码在文章里取三个词作代号。公用电话和桌上电话的 4 号线用同一份书本密码，接起得 24 小时 God Mode（也是手机上按住 G 的替代）。
+- **记忆**：每晚东京零点清空，黑屏 1.618 秒后重建；/daily 每天是一段打印备份，桌上打印机每天打一次当天的计数，撕下来存进访客档案。
+- **Samaritan** 10 秒。⌘K / Ctrl+K 在每一页都打开搜索。
+- **设备**：加上 iPhone Duo（展开约 626x890、折叠约 466x678，按 3 倍屏推算）和开着页面折叠/展开。
+- **预算**：首屏脚本第 6 轮是 108.5 KB gzip（按 index.html 引用的脚本算），第 7 轮 115.6 KB，多出的主要是并进来的 whoami。原定的 107 KB 没守住，待处理。
+
 ## 2026-12-06 实现后的更新（和下文冲突时以这里为准）
 
 Yu 12-05 到 12-06 陆续加的要求，以及 4 轮「改、独立复核打分、再改」之后定下来的样子。
@@ -147,7 +160,7 @@ Daily、Projects、Media、Photos、Friends、Sponsors、Chat、About 的逻辑�
 | `god`，或按住 G          | 每个链接标出去哪                                                                                                                    | 松开 G；命令触发的 2.6 秒后 |
 | `samaritan`              | 10 秒换成 poi-theme 的 Samaritan 配色，标识变 SAMARITAN；之后「RESTORED. THOSE TEN SECONDS WERE NOT ME.」                           | 自动                        |
 | 无操作 90 秒             | 状态栏「LINE 4 · RINGING」，点了去 /chat                                                                                            | 点击或继续操作              |
-| 页面开着跨过本地 00:00   | 「MEMORY WIPE」，换访客编号，然后「I DON'T REMEMBER YOU. I KEPT THE N RECORDS YOU READ.」                                           | 自动，8 秒                  |
+| 页面开着跨过东京 00:00   | 「MEMORY WIPE」，换访客编号，然后「I DON'T REMEMBER YOU. I KEPT THE N RECORDS YOU READ.」                                           | 自动，8 秒                  |
 | 404                      | 路径算成号码 `088-17-6284`，框「IRRELEVANT」，保留 Nice to meet you tho!，列最近几篇                                                | —                           |
 | devtools                 | 控制台一行 `>#` 招呼，`machine.help()`                                                                                              | —                           |
 | 访客证                   | 读完一篇打一个孔，三个孔变 RELEVANT，CRT 报一句                                                                                     | —                           |

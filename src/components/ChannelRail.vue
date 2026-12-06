@@ -96,7 +96,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0')
     </ol>
   </details>
   <nav v-else-if="shown" class="rail" :class="place" aria-label="On this page" print:hidden>
-    <p>{{ place === 'side' ? 'Contents' : 'Channels' }}</p>
+    <p>{{ place === 'side' ? 'Contents' : 'Index' }}</p>
     <template v-if="channels">
       <RouterLink v-for="(c, i) in channels" :key="c.to" :to="c.to" :aria-current="c.on ? 'location' : undefined" :title="c.label">
         <b>{{ pad(i) }}</b><span>{{ c.label }}</span>

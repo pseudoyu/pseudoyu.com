@@ -2,10 +2,12 @@
 import type { DailyPost } from '../../api/daily/_shared'
 import { CHANNEL, dailyDateParts, formatDailyDate, mediaUrl } from '../../api/daily/_shared'
 
-const { post, photoIndex = 0 } = defineProps<{
+const { post, photoIndex = 0, seen } = defineProps<{
   post: DailyPost
   /** Where this post's photos start in the page, so ←/→ in the image preview (App.vue) walks through them */
   photoIndex?: number
+  /** Tokyo's MM-DD this visitor last opened it, kept only in their browser */
+  seen?: string
 }>()
 
 const date = computed(() => dailyDateParts(post.datetime))
@@ -33,7 +35,8 @@ function mediaBox(ratio = 1) {
       :data-lock="`#${post.id}`"
     >
       <time :datetime="post.datetime">{{ date.day }}</time>
-      <span>{{ date.time }}</span>
+      <span>{{ date.time }} JST</span>
+      <span v-if="seen" class="seen" :title="`You opened it on ${seen}`"><b>Seen</b>{{ seen }}</span>
     </RouterLink>
 
     <div class="daily-body">
@@ -135,6 +138,17 @@ function mediaBox(ratio = 1) {
 }
 .when span {
   font: 400 12px/18px var(--font-mono);
+}
+.when .seen {
+  display: grid;
+  margin-top: 6px;
+  font: 500 10px/14px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.when .seen b {
+  font-weight: 500;
 }
 .when:hover {
   background: var(--color-sel);
@@ -264,7 +278,10 @@ function mediaBox(ratio = 1) {
     grid-template-columns: 40px minmax(0, 1fr);
     gap: 12px;
   }
+}
+@media (max-width: 720px), (pointer: coarse) {
   .when {
+    min-width: 44px;
     min-height: 44px;
   }
 }

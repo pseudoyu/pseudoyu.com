@@ -1,17 +1,41 @@
 <script setup lang="ts">
+import type { todayStrip } from '~/logics/backup'
 import type { Find } from '~/logics/finds-list'
+import { words } from 'virtual:codenames'
+import { tripleText } from '~/logics/cipher'
 import { deviceOf, zoneLine } from '~/logics/eggs'
-import { fileOpen, finds, hints, purge, visited } from '~/logics/finds'
+import { fileOpen, finds, findsOf, hints, purge, visited } from '~/logics/finds'
 import { askHint, CATS, FINDS, foundCount, TOTAL } from '~/logics/finds-list'
-import { CLASSES, iconFor, machineRecords, PAGES, useVisitor } from '~/logics/machine'
+import { CLASSES, iconFor, machineRecords, PAGES, recordNo, useVisitor } from '~/logics/machine'
+import { codename, nameText, readOf } from '~/logics/number'
 
-// The visitor's file: what the Machine keeps on them, and the blanks. Its class and the next step, the records read,
-// the sections walked (the rest in fog) and the anomalies, found or redacted. A redacted one gives a hint when
-// clicked, vague then closer; the find it leads to reads ASSISTED. Everything here lives in this browser only
-const { no, cls, level, read } = useVisitor()
+// The visitor's file: what the Machine keeps on them, and the blanks. Their Number and the name it reads as, its
+// class and the next step, the records read, the sections walked (the rest in fog) and the anomalies, found or
+// redacted. A redacted one gives a hint when clicked, vague then closer; the find it leads to reads ASSISTED.
+// Everything here lives in this browser only
+const { number, cls, level, read } = useVisitor()
 const records = machineRecords(useRouter().getRoutes())
-
+// the daily backups this visitor tore off the desk printer (DeskOverlay.vue), newest first: the Machine's memory on paper
+const kept = useLocalStorage<ReturnType<typeof todayStrip>[]>('machine.backups', [])
+const strips = computed(() => [...kept.value].sort((a, b) => b.day.localeCompare(a.day)).slice(0, 7))
 const n = computed(() => foundCount())
+
+// the Number as a book code: three words of the archive, each a link to the paragraph it sits in, marked there
+const name = computed(() => number.value && words.length
+  ? codename(number.value, words).map(({ word, t }) => {
+      const r = records.find(x => x.no === t.r)
+      return {
+        word: word.toUpperCase(),
+        code: tripleText([t]),
+        r,
+        to: r && `${r.path}?bc=${t.p}.${t.w}`,
+      }
+    })
+  : [])
+const line = computed(() => number.value
+  ? readOf(number.value, { read: read.value.length, finds: n.value, level: level.value })
+  : '')
+
 const done = computed(() => n.value === TOTAL)
 function more(to: number) {
   const k = Math.max(0, to - read.value.length)
@@ -21,7 +45,7 @@ function more(to: number) {
 }
 // the cipher is the way up from any class, so an irrelevant visitor can skip the reading
 const NEXT = [
-  () => `NEXT · RELEVANT · ${more(3)}`,
+  () => `NEXT · PERSON OF INTEREST · ${more(3)}`,
   () => `NEXT · ASSET · ${more(10)}`,
   () => 'NEXT · ANALOG INTERFACE · BREAK THE BOOK CIPHER',
 ]
@@ -147,7 +171,7 @@ watch(() => route.path, close)
   <div class="vf-wrap" @click.self="close">
     <section ref="win" class="vf win" :class="{ done }" role="dialog" aria-modal="true" aria-labelledby="vf-t" @keydown="onKey">
       <div class="wbar">
-        <span id="vf-t">Visitor {{ no }} · File</span><span class="meta">this browser only</span><span class="grow" />
+        <span id="vf-t">Visitor {{ number }} · File</span><span class="meta">this browser only</span><span class="grow" />
         <button class="wx" aria-label="Close your file" title="Close (Esc)" @click="close">
           <span aria-hidden="true">×</span>
         </button>
@@ -156,6 +180,22 @@ watch(() => route.path, close)
         <p v-if="done" class="whole">
           YOU KNOW THIS PLACE AS WELL AS I DO.<br><span>CHANNEL 0 · YOUR DEBRIEF · NOW ON THE CRT</span>
         </p>
+
+        <div v-if="number" class="part">
+          <span class="lbl">Number · name</span>
+          <p class="id">
+            <b class="nn">{{ number }}</b><span class="cn">{{ nameText(name) }}</span>
+          </p>
+          <div v-if="name.length" class="tbl code">
+            <component :is="x.to ? 'RouterLink' : 'div'" v-for="x in name" :key="x.code" class="tr" :to="x.to">
+              <span class="t">{{ x.code }}</span><span class="w">{{ x.word }}</span>
+              <span class="r">{{ x.r ? recordNo(x.r.no) : '' }}</span>
+            </component>
+          </div>
+          <p class="say">
+            {{ line }}
+          </p>
+        </div>
 
         <div v-if="device.length" class="part">
           <span class="lbl">Device</span>
@@ -172,8 +212,9 @@ watch(() => route.path, close)
         <div class="part">
           <span class="lbl">Classification</span>
           <div class="cls">
-            <!-- the analog interface is the show's black box with yellow corners and crosshairs -->
-            <span class="now" :class="{ ai: level === 3 }">{{ cls }}<i class="bx y" aria-hidden="true" /><i v-if="level === 3" class="ch" aria-hidden="true" /></span>
+            <!-- each class in its own colour: the watched (irrelevant, a person of interest) in ink, an asset in the
+                 yellow of those who know the Machine, the analog interface black with yellow corners and crosshairs -->
+            <span class="now" :class="{ as: level === 2, ai: level === 3 }">{{ cls }}<i class="bx y" aria-hidden="true" /><i v-if="level === 3" class="ch" aria-hidden="true" /></span>
             <span class="next">{{ next }}</span>
           </div>
           <ol class="ladder" aria-label="Classes">
@@ -184,14 +225,27 @@ watch(() => route.path, close)
         </div>
 
         <div class="part">
-          <span class="lbl">Records read · {{ read.length }}/{{ records.length }}</span>
+          <span class="lbl">Records read · {{ findsOf(read.length, records.length) }}</span>
           <div class="meter sunken" role="meter" :aria-valuenow="read.length" aria-valuemin="0" :aria-valuemax="records.length" :aria-label="`${read.length} of ${records.length} records read`">
             <i :style="{ width: `${(readShare * 100).toFixed(2)}%` }" />
           </div>
         </div>
 
         <div class="part">
-          <span class="lbl">Sections · {{ seen }}/{{ sections.length }}</span>
+          <span class="lbl">Memory backups · {{ String(kept.length).padStart(2, '0') }}</span>
+          <div v-if="strips.length" class="tbl grp">
+            <div v-for="b in strips" :key="b.day" class="tr bk">
+              <span class="nm">{{ b.day }}</span>
+              <span class="d">{{ b.entries }} INTERCEPTS · {{ b.filed }} FILED · {{ b.read }} READ</span>
+            </div>
+          </div>
+          <p v-else class="dev-note">
+            NO BACKUPS KEPT. THE DESK PRINTER RUNS ONE OFF EACH DAY.
+          </p>
+        </div>
+
+        <div class="part">
+          <span class="lbl">Sections · {{ findsOf(seen, sections.length) }}</span>
           <nav class="map" aria-label="Sections">
             <RouterLink
               v-for="s in sections" :key="s.to" :to="s.to" class="blk" :class="{ fog: !s.seen }"
@@ -206,10 +260,10 @@ watch(() => route.path, close)
         </div>
 
         <div class="part">
-          <span class="lbl">Anomalies · {{ n }}/{{ TOTAL }}</span>
+          <span class="lbl">Anomalies · {{ findsOf(n, TOTAL) }}</span>
           <div v-for="g in groups" :key="g.cat" class="tbl grp">
             <div class="tr band">
-              <span class="tag quiet">{{ g.tag }}</span><span>{{ g.cat }} · {{ g.got }}/{{ g.list.length }}</span><span class="what">{{ g.what }}</span>
+              <span class="tag quiet">{{ g.tag }}</span><span>{{ g.cat }} · {{ findsOf(g.got, g.list.length) }}</span><span class="what">{{ g.what }}</span>
             </div>
             <template v-for="f in g.list" :key="f.id">
               <div v-if="finds[f.id]" class="tr got">
@@ -348,6 +402,12 @@ watch(() => route.path, close)
 .now .bx {
   inset: 0;
 }
+.now .bx.y::before {
+  --m: currentColor;
+}
+.now:is(.as, .ai) .bx.y::before {
+  --m: var(--mark);
+}
 .now.ai {
   background: #0a0a0a;
   color: #f4f4f2;
@@ -363,6 +423,48 @@ watch(() => route.path, close)
     linear-gradient(var(--m), var(--m)) 0 50% / 7px 2px,
     linear-gradient(var(--m), var(--m)) 100% 50% / 7px 2px;
   background-repeat: no-repeat;
+}
+/* the Number: the page, the hour and the day of the first contact; under it, the words it reads as */
+.id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0;
+}
+.nn {
+  font: 600 20px/28px var(--font-mono);
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+.cn {
+  font: 600 12px/16px var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--color-text-secondary);
+}
+.code {
+  margin-top: 10px;
+}
+.code .tr {
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  gap: 10px;
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+}
+.code .t,
+.code .r {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+a.tr:hover .t,
+a.tr:hover .r {
+  color: inherit;
+}
+.say {
+  margin: 10px 0 0;
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
 }
 /* J2 */
 .dev {
@@ -467,6 +569,12 @@ watch(() => route.path, close)
 .blk.fog:focus-visible {
   opacity: 1;
 }
+.grp .tr.bk {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.bk .d {
+  justify-self: end;
+}
 .grp + .grp {
   margin-top: 8px;
 }
@@ -562,10 +670,11 @@ button.tr[aria-disabled='true'] {
   }
   .wx {
     width: 44px;
-    height: 40px;
+    height: 44px;
   }
   .blk,
   button.tr,
+  .code .tr,
   .ft .btn {
     min-height: 44px;
   }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { found, isFound, openFile } from '~/logics/finds'
-import { FINDS } from '~/logics/finds-list'
+import { found, openFile } from '~/logics/finds'
+import { hintOf, nearest } from '~/logics/finds-list'
 import { likelyMeant, numberFor } from '~/logics/lost'
 import { machineRecords, recordNo } from '~/logics/machine'
 
@@ -10,12 +10,15 @@ const route = useRoute()
 const records = machineRecords(useRouter().getRoutes())
 const num = computed(() => numberFor(route.path))
 const meant = computed(() => likelyMeant(route.path, records))
-// an irrelevant address is a find; under the tree, one anomaly still unfound, by its first hint
+// an irrelevant address is a find; under the tree, the anomaly still unfound nearest this address, by its first hint
+// and, when it shows on this page, which way it is from the middle of the screen
 const clue = ref('')
 onMounted(() => {
   found('irrelevant-page')
-  const left = FINDS.filter(f => !isFound(f.id))
-  clue.value = left[Math.floor(Math.random() * left.length)]?.hint[0] ?? ''
+  const f = nearest(route.path)
+  clue.value = f
+    ? hintOf(f)
+    : ''
 })
 </script>
 
@@ -27,7 +30,7 @@ onMounted(() => {
       <span class="num">{{ num }}<span class="bx"><b>IRRELEVANT</b></span></span>
     </p>
     <p class="lead">
-      This address was classified irrelevant and deleted at midnight. The nearest relevant records are below. Nice to meet you tho!
+      This address was classified irrelevant and deleted at midnight. The records it most likely meant are below. Nice to meet you tho!
     </p>
     <p class="more">
       <RouterLink class="a" to="/">
@@ -41,7 +44,7 @@ onMounted(() => {
       <span class="root">{{ route.path }}</span>
       <ol>
         <li v-for="m in meant" :key="m.record.path">
-          <span class="p">P {{ m.p.toFixed(2) }}</span>
+          <span class="p">{{ (m.p * 100).toFixed(m.p < 0.01 ? 2 : 0) }}%</span>
           <RouterLink :to="m.record.path" class="leaf" :data-lock="recordNo(m.record.no)">
             <span class="no">{{ recordNo(m.record.no) }}</span><span class="t">{{ m.record.title }}</span>
           </RouterLink>
@@ -51,7 +54,7 @@ onMounted(() => {
     </div>
     <p class="clue">
       <button v-if="clue" class="a" title="Your file" @click="openFile">
-        ANOMALY · <span class="red"><span class="sr-only">unfound</span></span> · "{{ clue }}"
+        ANOMALY · <span class="red"><span class="sr-only">unfound</span></span> · {{ clue }}
       </button>
     </p>
   </section>

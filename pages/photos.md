@@ -5,6 +5,7 @@ display: Photos
 subtitle: Photos I've taken. Open one to see it large, then flip through with ‹ › or the arrow keys.
 cmd: 'open photos/'
 cmdNote: 'taken · ← → to flip, M to see them its way'
+cmdNoteTouch: 'taken · ‹ › to flip, mid-screen its way'
 ---
 
 <!-- @layout-full-width -->

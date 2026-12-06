@@ -94,7 +94,7 @@ describe('the CRT in plain words', () => {
     const file = ask(SELF_LINES.at(-1)!.split(': TYPE ')[1])
     assert.match(file.k === 'say'
       ? file.lines[0]
-      : '', /^SUBJECT {2}PSEUDOYU/)
+      : '', /^ADMIN {4}PSEUDOYU/)
   })
 
   it('says where only to the city', () => {

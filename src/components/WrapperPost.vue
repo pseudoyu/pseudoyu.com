@@ -1,7 +1,10 @@
 <script setup lang='ts'>
 import { isDark } from '~/logics'
+import { lastSeen } from '~/logics/backup'
 import { found } from '~/logics/finds'
+import { jst } from '~/logics/jst'
 import { jstDay, machineRecords, markOpened, markRead, pageName, recordNo } from '~/logics/machine'
+import { recordReads } from '~/logics/seen'
 
 const { frontmatter } = defineProps({
   frontmatter: {
@@ -242,6 +245,28 @@ const isRecord = computed(() => shouldShowComments.value && !!frontmatter.date)
 
 // opening a record and reaching its end are what its predictions are made of
 onMounted(() => isRecord.value && markOpened(route.path))
+// a book code's word (`?bc=paragraph.word`, from the visitor's file or line 4): marked where it sits in the text, once
+// the router has put the page at its top
+function markCode() {
+  const m = /^(\d+)\.(\d+)$/.exec(String(route.query.bc ?? ''))
+  if (m && content.value)
+    import('~/logics/book-mark').then(b => content.value && b.markWord(content.value, +m[1], +m[2]))
+}
+onMounted(() => setTimeout(markCode, 50))
+watch(() => route.query.bc, () => setTimeout(markCode, 50))
+// a page's prompt can say what a finger does instead of the keys (cmdNoteTouch)
+const coarse = useMediaQuery('(hover: none)')
+// a visitor back at a record they read to the end before: when that was, from the reads kept in this browser. Taken as
+// the page opens, so finishing it now doesn't answer itself; the row is always there, so the head keeps its height
+const seen = ref<string>()
+function lookBack() {
+  const at = lastSeen(recordReads.value).get(route.path.replace(/\/$/, ''))?.at
+  seen.value = at
+    ? jst(at).slice(0, 16).replace('T', ' ')
+    : ''
+}
+onMounted(lookBack)
+watch(() => route.path, lookBack)
 const end = ref<HTMLElement>()
 useIntersectionObserver(end, ([entry]) => {
   if (entry?.isIntersecting && isRecord.value)
@@ -260,16 +285,15 @@ const parentRoute = computed(() => {
     : (route.path.split('/').slice(0, -1).join('/') || '/')
 })
 
-// The crumb over the title: a record sits under its list with its number, a page under ~
+// The crumb over the title, a path as the prompt types it: a record under ~ and its list with its number, a page under ~
 const records = machineRecords(router.getRoutes())
 const crumb = computed(() => {
   if (isRecord.value) {
     const r = records.find(r => r.path === route.path.replace(/\/$/, ''))
     return [
+      { t: '~', to: '/' },
       {
-        t: frontmatter.type === 'note'
-          ? 'Notes'
-          : 'Blog',
+        t: parentRoute.value.slice(1) || '~',
         to: parentRoute.value,
       },
       {
@@ -304,7 +328,7 @@ const title = computed(() => route.path.startsWith('/daily/') && 'id' in route.p
       :title="title"
       :lead="frontmatter.subtitle"
       :cmd="isRecord ? undefined : command"
-      :note="frontmatter.cmdNote"
+      :note="coarse && frontmatter.cmdNoteTouch || frontmatter.cmdNote"
       :lines="frontmatter.cmdLines"
       :lang="frontmatter.lang"
       :class="[frontmatter.wrapperClass]"
@@ -325,6 +349,17 @@ const title = computed(() => route.path.startsWith('/daily/') && 'id' in route.p
           <dd>
             <a v-if="frontmatter.placeLink" class="a" :href="frontmatter.placeLink" target="_blank">{{ frontmatter.place }}</a>
             <span v-else>{{ frontmatter.place }}</span>
+          </dd>
+        </template>
+        <template v-if="isRecord">
+          <dt>Seen</dt>
+          <dd class="mono seen">
+            <template v-if="seen">
+              RETURNING · <span class="ls">LAST SEEN {{ seen.slice(0, 5) }}</span>{{ seen.slice(5) }} JST
+            </template>
+            <template v-else-if="seen === ''">
+              NOT BEFORE
+            </template>
           </dd>
         </template>
         <template v-if="shouldShowComments">
@@ -375,6 +410,29 @@ const title = computed(() => route.path.startsWith('/daily/') && 'id' in route.p
 </template>
 
 <style>
+/* the facts under a page's title are labelled as a file is (the whoami card): caps, mono, on the values' line height */
+.phead .facts dt {
+  font: 500 11px/20px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* the Seen row fills in once the page runs: one line, whatever it says (LAST SEEN and the year go on a phone) */
+.facts .seen {
+  min-height: 1lh;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 599px) {
+  .facts .seen .ls {
+    display: none;
+  }
+}
+/* a book code's word, reached from the visitor's file or the phone: the one thing in focus */
+::highlight(book-code) {
+  background-color: var(--color-sel);
+  color: var(--color-on-sel);
+}
 /* a page made of its own sections (lists, objects) has no body padding; prose gets one grooved section */
 .win main .pbody:not(:has(> article > .prose)) {
   padding: 0;

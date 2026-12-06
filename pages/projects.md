@@ -1,7 +1,7 @@
 ---
 title: Projects - pseudoyu
 display: Projects
-subtitle: Projects that I created or maintaining.
+subtitle: Projects that I created or maintain.
 description: List of projects that I am proud of
 projects:
   Current Focus:

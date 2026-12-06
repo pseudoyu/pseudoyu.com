@@ -1,16 +1,16 @@
 import type { Router } from 'vue-router'
 import { reducedMotion } from './machine'
 
-// The site's small motions, loaded once the page is idle (SkySurround.vue): section heads decode from mono noise, mono
-// numbers roll, photos are acquired behind one scanline, and long pages get a reticle on the window's edge. Each runs
+// The site's small motions, loaded once the page is idle (SkySurround.vue): section heads decode out of their own
+// letters, mono numbers roll through their own digits, photos are acquired behind one scanline, and long pages get a reticle on the window's edge. Each runs
 // once, on first sight, then nothing moves. Reduced motion: no motion, the reticle stays as a still. The link hover
 // (G1) and the marching trace (G4) are CSS, in machine.css's motion block
-const NOISE = 'ABCDEFGHJKLMNPRSTUVWXYZ#%&*+=<>/0123456789'
 const DIGITS = '0123456789'
 const HEADS = 'main .ch-head h2, main .prose h2'
 const NUMBERS = 'main [data-roll], main .ch-st, .anom, main .rc'
 const PHOTOS = 'main .prose img, main .photos img'
-const noise = (set: string) => set[Math.floor(Math.random() * set.length)]
+// what an unsettled place shows: the text's own characters, turning past it one a frame, as a dial's wheel would
+const wheel = (own: string, at: number, frame: number) => own[(at + frame) % own.length]
 
 // one rAF loop for a fixed time; k runs 0 to 1
 function run(ms: number, frame: (k: number) => void, done?: () => void) {
@@ -61,14 +61,17 @@ function decode(h: HTMLElement) {
   })
   h.classList.add('decoding')
   h.append(o)
+  const own = word.replace(/\s/g, '')
+  let f = 0
   run(300, (k) => {
     const n = Math.floor(word.length * k)
     let s = word.slice(0, n)
-    for (const c of word.slice(n)) {
-      s += /\s/.test(c)
-        ? c
-        : noise(NOISE)
+    for (let i = n; i < word.length; i++) {
+      s += /\s/.test(word[i])
+        ? word[i]
+        : wheel(own, i, f)
     }
+    f++
     o.textContent = s
   }, () => {
     o.remove()
@@ -84,10 +87,17 @@ function roll(el: HTMLElement) {
   const font = getComputedStyle(el)
   if (!/mono/i.test(font.fontFamily) && !font.fontVariantNumeric.includes('tabular'))
     return
-  const nodes = texts(el).filter(t => /\d/.test(t.data)).map(t => ({ t, end: t.data, last: t.data }))
+  const nodes = texts(el).filter(t => /\d/.test(t.data)).map(t => ({
+    t,
+    end: t.data,
+    last: t.data,
+    own: t.data.replace(/\D/g, ''),
+  }))
   if (!nodes.length)
     return
+  let f = 0
   run(400, (k) => {
+    f++
     for (const n of nodes) {
       if (n.t.data !== n.last)
         continue
@@ -96,7 +106,7 @@ function roll(el: HTMLElement) {
       for (let i = 0; i < n.end.length; i++) {
         const c = n.end[i]
         s += i >= settle && DIGITS.includes(c)
-          ? noise(DIGITS)
+          ? wheel(n.own, i, f)
           : c
       }
       n.t.data = n.last = k < 1

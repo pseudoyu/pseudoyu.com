@@ -8,7 +8,7 @@ import { jst } from '../src/logics/jst'
 
 const OUT = 'api/_data/records.json'
 
-// from /about and the cities on home: who, where, the site. No job, no employer, no years a work history could hang on
+// from the old /about and the cities on home: who, where, the site. No job, no employer, no years a work history could hang on
 const ABOUT = [
   'Handle pseudoyu. The blog is mostly in Chinese.',
   'The name: a "pseudo" prefix picked when registering at HKU; a pseudo Yu.',
@@ -16,7 +16,7 @@ const ABOUT = [
   'Cities, in order: Suqian, Hangzhou, Hong Kong, Beijing, Tokyo. Now Asakusa, Tokyo.',
   'The site began on WordPress, moved to a WeChat account, then Hugo, now Vue and Vite on Vercel.',
   'Elsewhere: github.com/pseudoyu, the Telegram channel @pseudoyulife (the Daily feed at /daily).',
-  'Sections: /posts /notes /talks /daily /projects /media /photos /friends /chat /about /house.',
+  'Sections: /posts /notes /talks /daily /projects /media /photos /friends /chat /house; the admin\'s file at /#whoami.',
 ]
 
 async function run() {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { found } from '~/logics/finds'
 import { say } from '~/logics/machine'
-import { crossing, sky, skyMode } from '~/logics/sky'
+import { clock, crossing, replay, sky, skyMode } from '~/logics/sky'
 
 // The one control for the look: every choice is a time in Tokyo, the look is the sun over Asakusa then. The cell
 // shows that time and the phase; it opens the dial: Live, Paper, Screen, and a 24h strip of today's sun to drag
@@ -53,7 +53,7 @@ watch(crossing, (c) => {
   <span class="sky">
     <button
       ref="cell" class="cell sky-cell" :aria-expanded="open" aria-haspopup="dialog"
-      :aria-label="`Asakusa time ${sky.jst}, ${sky.phase}: choose the look`" @click="toggle" @pointerenter="popFile" @focus="popFile"
+      :aria-label="`Asakusa time ${clock}${replay ? `, replaying ${sky.jst}` : ''}, ${sky.phase}: choose the look`" @click="toggle" @pointerenter="popFile" @focus="popFile"
     >
       <svg class="glyph" viewBox="0 0 12 12" aria-hidden="true">
         <template v-if="up">
@@ -62,7 +62,7 @@ watch(crossing, (c) => {
         </template>
         <path v-else d="M8.6 9.2A4.5 4.5 0 0 1 4.4 1.6A4.5 4.5 0 1 0 10.6 7.6A4.5 4.5 0 0 1 8.6 9.2Z" />
       </svg>
-      <span class="t"><b>{{ sky.jst }}</b> JST · <span class="sky-phase">{{ PHASE }}</span></span>
+      <span class="t"><b>{{ clock }}</b> JST · <span class="sky-phase">{{ replay || PHASE }}</span></span>
     </button>
     <SkyPop v-if="open" :cell="cell" @close="close" />
   </span>
@@ -83,11 +83,12 @@ watch(crossing, (c) => {
   stroke-width: 1;
   stroke-linecap: square;
 }
-/* the phase holds the width of the longest (GOLDEN), so the cells beside it stay put as the build's time gives way to
-   the visitor's, or the sun crosses */
+/* the phase (or the replay) holds the width of the longest (REPLAY 22:00), so the cells beside it stay put as the
+   build's time gives way to the visitor's look, or the sun crosses */
 .sky-phase {
   display: inline-block;
-  min-width: calc(6 * (1ch + 0.06em));
+  min-width: calc(12 * (1ch + 0.06em));
+  text-align: left;
 }
 .sky-cell[aria-expanded='true'] {
   color: var(--bar-text);

@@ -38,7 +38,7 @@ const icon = computed(() => iconFor(route.path.replace(/(.)\/$/, '$1')))
     </div>
     <figure v-if="cmd" class="pv" aria-hidden="true">
       <div class="wbar back">
-        <span>Terminal</span><span class="grow" /><span class="meta">zsh</span>
+        <span>Machine</span><span class="grow" /><span class="meta">Term 01</span>
       </div>
       <pre class="term"><span class="p">&gt;#</span> {{ cmd }}
 <template v-if="note"><span class="d">  {{ note }}</span>

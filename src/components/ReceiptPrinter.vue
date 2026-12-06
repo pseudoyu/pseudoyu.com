@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { dailyText, jst, reducedMotion, useDaily } from '~/logics/machine'
+import { sfx } from '~/logics/sound'
 
 // Daily as a receipt printer: FEED prints the next intercept, TEAR rips the strip off and starts a new one
 const props = withDefaults(defineProps<{ n?: number }>(), { n: 2 })
@@ -48,6 +49,7 @@ function fresh(n: number) {
 function feed() {
   if (!daily.value.length || torn.value)
     return
+  sfx('feed')
   animate.value = true
   // one FEED in five prints a clue to an anomaly not yet found instead
   if (++feeds % 5 === 0) {
@@ -63,6 +65,7 @@ function feed() {
 function tear() {
   if (torn.value)
     return
+  sfx('tear')
   torn.value = true
   setTimeout(() => {
     torn.value = false
@@ -176,7 +179,7 @@ watch(() => daily.value.length, (n) => {
   border: 1px solid var(--edge-k);
 }
 .led.on {
-  background: var(--color-term-ok);
+  background: var(--color-text);
 }
 .btns {
   display: flex;
