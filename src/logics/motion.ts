@@ -143,11 +143,11 @@ function acquire(img: HTMLImageElement) {
       pin(line, b.left, b.top + b.height * k - 1, b.width)
     }
     frame(0)
+    img.classList.remove('acq')
     document.body.append(line)
     run(300, frame, () => {
       line.remove()
       img.style.clipPath = ''
-      img.classList.remove('acq')
       const year = yearOf()
       if (year && document.documentElement.classList.contains('mv') && img.closest('.prose'))
         tag(img, `PHOTO · ${year}`)

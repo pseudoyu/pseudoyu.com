@@ -1425,9 +1425,10 @@ h2.decoding {
   color: var(--color-text);
   pointer-events: none;
 }
-/* a photo acquired: held back while it loads, then shown under one scanline; in M view a post's picture is boxed */
+/* a photo acquired: held back while it loads, then shown under one scanline; in M view a post's picture is boxed. Held
+   by opacity, not clipped: a lazy image clipped to nothing never counts as on screen, so it would never load */
 img.acq {
-  clip-path: inset(0 0 100% 0);
+  opacity: 0;
 }
 .scan,
 .acq-box {
