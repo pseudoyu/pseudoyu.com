@@ -205,6 +205,19 @@ export default defineConfig({
             tokens[idx].attrSet('width', String(size[0]))
             tokens[idx].attrSet('height', String(size[1]))
           }
+          // the first image may be what the page opens on; the rest wait until they are scrolled near. Both go before
+          // src: the page's script draws the post anew and sets attributes in this order, and an img starts loading
+          // the moment it has a src
+          env.imgN = (env.imgN || 0) + 1
+          const lead: [string, string][] = [
+            ['decoding', 'async'],
+          ]
+          if (env.imgN > 1 && !tokens[idx].attrGet('loading'))
+            lead.unshift(['loading', 'lazy'])
+          tokens[idx].attrs = [
+            ...lead,
+            ...(tokens[idx].attrs ?? []),
+          ]
           const html = image(tokens, idx, options, env, self)
           if (tokens.some((t, i) => i !== idx && !(t.type === 'text' && !t.content.trim()) && t.type !== 'softbreak'))
             return html
