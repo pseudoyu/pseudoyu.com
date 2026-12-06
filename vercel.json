@@ -21,10 +21,10 @@
     }
   ],
   "rewrites": [
-    { "source": "/daily/feed.xml", "destination": "/api/daily/feed" },
-    { "source": "/daily/:id(\\d+)", "destination": "/daily/0" }
+    { "source": "/daily/feed.xml", "destination": "/api/daily/feed" }
   ],
   "redirects": [
+    { "source": "/daily/:id(\\d+)", "destination": "/daily?at=:id", "statusCode": 301 },
     { "source": "/zh", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },
     { "source": "/zh/", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },
     { "source": "/zh/search", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },

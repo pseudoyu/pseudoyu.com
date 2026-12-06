@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { dailyText, jst, reducedMotion, useDaily } from '~/logics/machine'
 import { sfx } from '~/logics/sound'
+import { dailyAt } from '../../api/daily/_shared'
 
 // Daily as a receipt printer: FEED prints the next intercept, TEAR rips the strip off and starts a new one
 const props = withDefaults(defineProps<{ n?: number }>(), { n: 2 })
@@ -112,7 +113,7 @@ watch(() => daily.value.length, (n) => {
           <p v-if="it.clue" class="it clue">
             {{ it.t }}
           </p>
-          <RouterLink v-else :to="`/daily/${it.id}`" class="it">
+          <RouterLink v-else :to="dailyAt(it.id)" class="it">
             <time>{{ it.at.slice(0, 10) }} {{ it.at.slice(11, 16) }} · #{{ it.id }}</time>{{ it.t }}
           </RouterLink>
         </template>

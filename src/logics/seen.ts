@@ -1,7 +1,7 @@
 import type { Read } from './reads'
 import { useLocalStorage } from '@vueuse/core'
 
-// What this visitor has already been shown, kept only in this browser: the intercepts they opened (/daily/:id), by
+// What this visitor has already been shown, kept only in this browser: the intercepts they landed on (/daily?at=), by
 // id, when; the records read to the end are RecordComplete's (machine.reads). The lists mark them SEEN with the day
 /** intercept id → when it was last opened, epoch ms; the newest 300 */
 export const dailySeen = useLocalStorage<Record<string, number>>('machine.daily-seen', {})

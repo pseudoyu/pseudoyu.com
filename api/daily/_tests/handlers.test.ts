@@ -175,7 +175,11 @@ describe('gET /daily/feed.xml', () => {
     assert.equal(calls[0].url, 'https://t.me/s/pseudoyulife')
     assert.match(response.headers.get('content-type')!, /^application\/rss\+xml/)
     assert.equal(xml.match(/<item>/g)?.length, 6)
-    assert.ok(xml.includes('<link>https://www.pseudoyu.com/daily/4633</link>'))
+    assert.ok(xml.includes('<link>https://www.pseudoyu.com/daily?at=4633</link>'))
+    // the guid stays what readers already have, so no item shows up as new; it only redirects now
+    assert.ok(xml.includes('<guid isPermaLink="false">https://www.pseudoyu.com/daily/4633</guid>'))
+    // a video's poster links to the post's place too
+    assert.ok(xml.includes('&lt;a href=&quot;https://www.pseudoyu.com/daily?at=4617&quot;&gt;&lt;img'))
     assert.ok(xml.includes('<title>去 Randy 家作客，厨艺大比拼！</title>'))
     assert.ok(xml.includes('&lt;a href=&quot;https://www.pseudoyu.com/daily?tag=douban&quot;&gt;#douban&lt;/a&gt;'))
     assert.ok(xml.includes('&lt;img src=&quot;https://www.pseudoyu.com/api/daily/media?post=4595&amp;amp;file=photo-0&quot;&gt;'))

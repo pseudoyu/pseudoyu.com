@@ -5,6 +5,7 @@ import { ViteSSG } from 'vite-ssg'
 import { setupRouterScroller } from 'vue-router-better-scroller'
 import { routes } from 'vue-router/auto-routes'
 import App from './App.vue'
+import { legacyDaily } from './logics/daily-window'
 import '@unocss/reset/tailwind.css'
 
 import 'markdown-it-github-alerts/styles/github-colors-light.css'
@@ -22,7 +23,10 @@ import 'uno.css'
 export const createApp = ViteSSG(
   App,
   {
-    routes,
+    routes: [
+      ...routes,
+      legacyDaily,
+    ],
   },
   ({ router, app, isClient }) => {
     dayjs.extend(LocalizedFormat)
@@ -34,6 +38,9 @@ export const createApp = ViteSSG(
       setupRouterScroller(router, {
         selectors: {
           html(ctx) {
+            // a link to a Daily post from /daily itself: the timeline scrolls to the post where it is (DailyFeed)
+            if (ctx.type === 'push' && ctx.to.path === ctx.from.path && ctx.to.query.at)
+              return false
             // only do the sliding transition when the scroll position is not 0
             // Disable sliding transition on Dev Mode
             if (ctx.savedPosition?.top || import.meta.hot)

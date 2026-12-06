@@ -1,63 +1,189 @@
 <script lang="ts">
-import type { DailyPage, DailyPost } from '../../api/daily/_shared'
+import type { DailyPage } from '../../api/daily/_shared'
+import type { DailyWindow } from '../logics/daily-window'
 import { useHead } from '@unhead/vue'
-import { reactive } from 'vue'
+import { shallowRef } from 'vue'
 import { dailyDateParts } from '../../api/daily/_shared'
 import { backupLine, backups } from '../logics/backup'
+import { atOf, join, newer, older, resolve, windowOf } from '../logics/daily-window'
+import { jst } from '../logics/jst'
 import { reducedMotion } from '../logics/machine'
-
-interface Timeline {
-  posts: DailyPost[]
-  /** Cursor for the next older page; missing once the channel's first post is in */
-  before?: number
-}
+import { openIntercept } from '../logics/seen'
 
 // Everything loaded during this visit. Coming back renders it at once, so the router can restore the scroll position
 // however far down it was
-const timelines = reactive(new Map<string, Timeline>())
+const kept = shallowRef<DailyWindow>()
 
-/** Newest first, one copy of each post; `incoming` wins over `kept` */
-function merge(kept: DailyPost[], incoming: DailyPost[]): DailyPost[] {
-  const byId = new Map([
-    ...kept,
-    ...incoming,
-  ].map(post => [post.id, post]))
-  return [
-    ...byId.values(),
-  ].sort((a, b) => b.id - a.id)
+async function getPage(query = ''): Promise<DailyPage> {
+  const response = await fetch(`/api/daily${query}`)
+  if (!response.ok)
+    throw new Error(`/api/daily answered ${response.status}`)
+  return response.json()
 }
+
+const frame = () => new Promise(requestAnimationFrame)
+// what the reader does that ends the hold on a post they were brought to
+const HANDS = [
+  'wheel',
+  'touchstart',
+  'keydown',
+  'pointerdown',
+] as const
 </script>
 
 <script setup lang="ts">
-// One timeline, newest first, with nothing to filter or page by (Yu 2026-12-06: no links, no way in)
-const apiUrl = ref('/api/daily')
+// One timeline, newest first, with nothing to filter or page by (Yu 2026-12-06: no links, no way in). A post's own
+// address is its place in it (/daily?at=, dailyAt): the timeline then starts at that post and loads both ways
+const route = useRoute()
+const at = computed(() => atOf(route.query))
+const timeline = computed(() => kept.value)
+const posts = computed(() => timeline.value?.posts ?? [])
+const error = ref(false)
+/** Off while a link is being followed, so nothing loads above the post before it has landed */
+const settled = ref(false)
 
-// The newest posts come from Telegram at visit time, so the prerendered page only holds the loading state
-const { data, error, execute } = useFetch(apiUrl, {
-  immediate: false,
-  refetch: true,
-  // Navigating mid-load aborts the old request, which VueUse would otherwise report as an error
-  onFetchError: ctx => ctx.error?.name === 'AbortError'
-    ? { error: null }
-    : ctx,
-}).json<DailyPage>()
-onMounted(execute)
+// The newest posts come from Telegram at visit time, so the prerendered page only holds the loading state. A refresh
+// puts new posts on top and keeps the older ones already loaded below
+async function loadLatest() {
+  error.value = false
+  try {
+    kept.value = join(kept.value, windowOf(await getPage()))
+  }
+  catch {
+    error.value = true
+  }
+  settled.value = true
+}
 
-watch(data, (page) => {
-  if (!page)
+// ---- following a link to one post: the Machine finds it and locks on ----
+/** The entry locked on: its corner marks, its date in yellow and a line saying what was found, for a moment */
+const lock = shallowRef<{ id: number, label: string, long: boolean }>()
+/** The post a link went to keeps its replies open in full, as its own page did */
+const opened = ref<number>()
+/** Said at the top when there was nothing to land on at all */
+const notice = ref('')
+let lockTimer: ReturnType<typeof setTimeout> | undefined
+let release: (() => void) | undefined
+
+async function land(to: number) {
+  error.value = false
+  notice.value = ''
+  settled.value = false
+  release?.()
+  let hit = resolve(kept.value, to)
+  if (!hit) {
+    try {
+      // the page that starts at the post, so it is the first one; its newer neighbours load above on the way up
+      const asked = { before: to + 1 }
+      kept.value = join(kept.value, windowOf(await getPage(`?before=${asked.before}`), asked))
+      hit = resolve(kept.value, to)
+      // a number from before the channel began: nothing to land on, so the newest, and say so
+      if (!hit)
+        await loadLatest()
+    }
+    catch {
+      error.value = true
+      return
+    }
+  }
+  // the address moved on while it loaded
+  if (to !== at.value)
     return
-  const current = timelines.get(apiUrl.value)
-  // A refresh puts new posts on top and keeps the older ones already loaded below
-  timelines.set(apiUrl.value, current
-    ? {
-        posts: merge(current.posts, page.posts),
-        before: current.before,
-      }
-    : { posts: page.posts, before: page.before })
+  if (!hit) {
+    notice.value = `INTERCEPT #${to} NOT IN THE RECORDS`
+    settled.value = true
+    return
+  }
+
+  lock.value = undefined
+  const before = hit.missing
+    ? undefined
+    : openIntercept(hit.id)
+  const last = before && jst(before)
+  opened.value = hit.id
+  await nextTick()
+  lock.value = {
+    id: hit.id,
+    label: hit.missing
+      ? `INTERCEPT #${to} NOT IN THE RECORDS`
+      : `INTERCEPT #${hit.id}${last
+        ? ` · LAST SEEN ${last.slice(5, 10)} ${last.slice(11, 16)}`
+        : ''}`,
+    long: hit.missing,
+  }
+  clearTimeout(lockTimer)
+  lockTimer = setTimeout(() => lock.value = undefined, hit.missing
+    ? 6000
+    : 2600)
+  // after the router's own scroll for this navigation, which runs on the next tick
+  await frame()
+  const el = document.getElementById(`intercept-${hit.id}`)
+  if (!el) {
+    settled.value = true
+    return
+  }
+  // to its place, its scroll-margin-top a quarter down
+  const behavior = reducedMotion()
+    ? 'auto'
+    : 'smooth'
+  hold(() => el.scrollIntoView({ block: 'start', behavior }))
+}
+
+/**
+ * Puts what the reader is looking at in its place and keeps it there while the timeline settles around it: replies and
+ * pictures above it arriving, fonts swapping. Ends after two seconds, or once the reader scrolls
+ */
+function hold(place: () => void) {
+  release?.()
+  place()
+  const watcher = new ResizeObserver(place)
+  watcher.observe(list.value!)
+  const stop = () => {
+    watcher.disconnect()
+    clearTimeout(timer)
+    HANDS.forEach(name => removeEventListener(name, stop))
+    release = undefined
+    settled.value = true
+  }
+  const timer = setTimeout(stop, 2000)
+  HANDS.forEach(name => addEventListener(name, stop, { passive: true }))
+  release = stop
+}
+
+onMounted(() => {
+  const to = at.value
+  if (to === undefined)
+    return loadLatest()
+  // Back to a post already landed on: the router puts the scroll back where the reader left it
+  const back = history.state?.forward && resolve(kept.value, to)
+  if (back) {
+    opened.value = back.id
+    settled.value = true
+    return
+  }
+  land(to)
+})
+// a link followed on /daily itself (a reply's Re), or the plain address again; not the way out to another page
+const here = route.path
+watch(at, (to) => {
+  if (route.path !== here)
+    return
+  if (to === undefined)
+    loadLatest()
+  else
+    land(to)
+})
+onBeforeUnmount(() => {
+  release?.()
+  clearTimeout(lockTimer)
 })
 
-const timeline = computed(() => timelines.get(apiUrl.value))
-const posts = computed(() => timeline.value?.posts ?? [])
+function retry() {
+  if (at.value === undefined)
+    loadLatest()
+  else
+    land(at.value)
+}
 
 // Like the blog's other lists there are no paging links: older posts load as the end comes near
 const end = ref<HTMLElement>()
@@ -66,26 +192,16 @@ const loadingOlder = ref(false)
 const olderError = ref(false)
 
 async function loadOlder() {
-  const key = apiUrl.value
-  const current = timelines.get(key)
-  if (!current?.before || loadingOlder.value)
+  const current = kept.value
+  if (current?.before === undefined || loadingOlder.value)
     return
   loadingOlder.value = true
   olderError.value = false
   try {
-    const response = await fetch(`/api/daily?before=${current.before}`)
-    if (!response.ok)
-      throw new Error(`/api/daily answered ${response.status}`)
-    const page: DailyPage = await response.json()
-    const latest = timelines.get(key) ?? current
-    // A cursor that does not move back would load the same page forever
-    const before = page.before && page.before < current.before
-      ? page.before
-      : undefined
-    timelines.set(key, {
-      posts: merge(latest.posts, page.posts),
-      before,
-    })
+    const asked = { before: current.before }
+    const page = windowOf(await getPage(`?before=${asked.before}`), asked)
+    if (kept.value === current)
+      kept.value = older(current, page)
   }
   catch {
     olderError.value = true
@@ -101,6 +217,57 @@ watchEffect(() => {
     loadOlder()
 })
 
+// A timeline that starts at a linked post has newer ones above it: they load as the top comes near, and go in without
+// moving what is on screen
+const start = ref<HTMLElement>()
+const list = ref<HTMLElement>()
+const nearStart = useElementVisibility(start, { rootMargin: '800px 0px 0px 0px' })
+const loadingNewer = ref(false)
+const newerError = ref(false)
+
+async function loadNewer() {
+  const current = kept.value
+  if (current?.after === undefined || loadingNewer.value)
+    return
+  loadingNewer.value = true
+  newerError.value = false
+  try {
+    const asked = { after: current.after }
+    const page = windowOf(await getPage(`?after=${asked.after}`), asked)
+    if (kept.value !== current)
+      return
+    // the first entry still on screen stays where it is, also while the new posts' replies come in above it (a browser
+    // without scroll anchoring would let it slide down, one with it anchors on the band that moves away)
+    const anchor = [
+      ...list.value?.querySelectorAll<HTMLElement>('.entry') ?? [],
+    ].find(e => e.getBoundingClientRect().bottom > 0)
+    const top = anchor?.getBoundingClientRect().top ?? 0
+    kept.value = newer(current, page)
+    await nextTick()
+    if (anchor) {
+      hold(() => {
+        const moved = anchor.getBoundingClientRect().top - top
+        if (Math.abs(moved) >= 1)
+          window.scrollBy(0, moved)
+      })
+    }
+    // the top has moved far up: let the visibility catch up before the watch below asks again
+    await frame()
+    await frame()
+  }
+  catch {
+    newerError.value = true
+  }
+  finally {
+    loadingNewer.value = false
+  }
+}
+
+watchEffect(() => {
+  if (settled.value && nearStart.value && timeline.value?.after !== undefined && !loadingNewer.value && !newerError.value)
+    loadNewer()
+})
+
 // The newest post this browser was shown before this visit: what came after it is new. Kept only here; the visit's
 // starting point holds for the tab, so a reload does not forget what was new
 const lastShown = useLocalStorage<number>('machine.daily-last', 0)
@@ -109,16 +276,16 @@ watch(posts, (list) => {
   if (!list.length)
     return
   if (!since.value) {
-    const kept = Number(sessionStorage.getItem('machine.daily-since'))
-    since.value = kept || lastShown.value || -1
+    const saved = Number(sessionStorage.getItem('machine.daily-since'))
+    since.value = saved || lastShown.value || -1
     sessionStorage.setItem('machine.daily-since', String(since.value))
   }
   lastShown.value = Math.max(lastShown.value, list[0].id)
 })
 
 // Each Tokyo day is one printed backup, the way the Machine kept itself through its nightly wipe: a band row starts
-// each new month above it, as the years do on /posts and /notes, and its foot line counts the day. The last day of a
-// page that has more to load is not finished yet, so its foot keeps its place unprinted and the footer below does not jump when it prints
+// each new month above it, as the years do on /posts and /notes, and its foot line counts the day. A day at either end
+// with more to load is not finished yet, so its foot keeps its place unprinted and nothing jumps when it prints
 const days = computed(() => {
   let previous: ReturnType<typeof dailyDateParts> | undefined
   const list = backups(posts.value)
@@ -138,16 +305,18 @@ const days = computed(() => {
       foot: `${backupLine(b.day, b.posts.length)}${fresh
         ? ` · ${fresh} NEW SINCE LAST VISIT`
         : ''}`,
-      pending: i === list.length - 1 && Boolean(timeline.value?.before),
+      pending: (i === list.length - 1 && Boolean(timeline.value?.before))
+        || (i === 0 && timeline.value?.after !== undefined),
     }
   })
 })
 
-// the newest day feeds out of the printer once a day, the first time it is shown; reduced motion shows it printed
+// the newest day feeds out of the printer once a day, the first time it is shown; reduced motion shows it printed.
+// A timeline that starts further back has not reached the newest day yet
 const fed = useLocalStorage('machine.daily-fed', '')
 const feeding = ref('')
 watch(() => days.value[0]?.day, (d) => {
-  if (!d || fed.value === d)
+  if (!d || fed.value === d || timeline.value?.after !== undefined)
     return
   fed.value = d
   if (!reducedMotion())
@@ -170,10 +339,10 @@ useHead({
   <section class="sect">
     <SectHead :no="1" title="Intercepts" glyph="daily" status="Live" />
 
-    <div class="tbl daily">
+    <div ref="list" class="tbl daily">
       <div v-if="!timeline && error" class="tr state">
         <span class="sec">Couldn't load posts from Telegram.</span>
-        <button class="btn" @click="execute()">
+        <button class="btn" @click="retry()">
           Try again
         </button>
       </div>
@@ -184,12 +353,34 @@ useHead({
         <span class="sec">NO SIGNAL</span>
       </div>
       <template v-else>
+        <div v-if="notice" class="tr state" role="status">
+          <span class="lbl">{{ notice }}</span>
+        </div>
+        <div v-if="error" class="tr state">
+          <span class="sec">Couldn't load that post from Telegram.</span>
+          <button class="btn" @click="retry()">
+            Try again
+          </button>
+        </div>
+        <div v-if="timeline.after !== undefined" ref="start" class="tr state">
+          <template v-if="newerError">
+            <span class="sec">Couldn't load newer posts.</span>
+            <button class="btn" @click="newerError = false">
+              Try again
+            </button>
+          </template>
+          <span v-else class="lbl">INTERCEPTING…</span>
+        </div>
         <template v-for="d in days" :key="d.day">
           <div v-if="d.month" class="tr band">
             <span>{{ d.month }}</span>
           </div>
-          <div class="bk" :class="{ feed: feeding === d.day }" @animationend="feeding = ''">
-            <DailyEntry v-for="row in d.rows" :key="row.post.id" :post="row.post" />
+          <div class="bk" :class="{ feed: feeding === d.day }" @animationend.self="feeding = ''">
+            <DailyEntry
+              v-for="row in d.rows" :key="row.post.id" :post="row.post"
+              :full="opened === row.post.id"
+              :lock="lock?.id === row.post.id ? lock : undefined"
+            />
             <div class="bk-foot" :class="{ pending: d.pending }">
               {{ d.foot }}
             </div>

@@ -3,7 +3,7 @@ import type { AnyNode, Element, Text } from 'domhandler'
 import type { DailyImage, DailyLink, DailyPage, DailyPost, DailyVideo } from './_shared.js'
 // The slim build parses strings only; it skips undici and parse5, so the function starts faster
 import { load } from 'cheerio/slim'
-import { CHANNEL } from './_shared.js'
+import { CHANNEL, dailyAt } from './_shared.js'
 
 const TELEGRAM = 'https://t.me'
 const TITLE_LENGTH = 60
@@ -253,7 +253,7 @@ function replyOf(message: Cheerio<Element>): DailyPost['reply'] {
     return undefined
   return {
     url: id
-      ? `/daily/${id}`
+      ? dailyAt(id)
       : href,
     text: textOf(reply.find('.js-message_reply_text')) ?? '',
   }

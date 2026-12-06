@@ -41,6 +41,11 @@ export interface DailyPost {
   reply?: { url: string, text: string }
 }
 
+/** A post's one address: its place on the /daily timeline. Every link to a post is built here */
+export function dailyAt(id: number | string, origin = ''): string {
+  return `${origin}/daily?at=${id}`
+}
+
 /** GET /api/daily: one page of posts, newest first, with cursors to the pages Telegram has around it */
 export interface DailyPage {
   posts: DailyPost[]

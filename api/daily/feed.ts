@@ -1,5 +1,5 @@
 import type { DailyPost } from './_shared.js'
-import { mediaUrl, SITE } from './_shared.js'
+import { dailyAt, mediaUrl, SITE } from './_shared.js'
 import { fetchChannel } from './_telegram.js'
 
 const CACHE = 'public, max-age=300, s-maxage=300, stale-while-revalidate=3600'
@@ -29,8 +29,9 @@ function renderFeed(posts: DailyPost[]): string {
   const items = posts.map(post => [
     '    <item>',
     `      <title>${escapeXml(post.title || `Daily #${post.id}`)}</title>`,
-    `      <link>${SITE}/daily/${post.id}</link>`,
-    `      <guid isPermaLink="true">${SITE}/daily/${post.id}</guid>`,
+    `      <link>${dailyAt(post.id, SITE)}</link>`,
+    // the address a post had until 2026-12, kept as its id so readers don't show every item as new; it redirects now
+    `      <guid isPermaLink="false">${SITE}/daily/${post.id}</guid>`,
     `      <pubDate>${new Date(post.datetime).toUTCString()}</pubDate>`,
     `      <description>${escapeXml(renderContent(post))}</description>`,
     '    </item>',
@@ -58,7 +59,7 @@ function renderContent(post: DailyPost): string {
   const images = post.images.map((_, index) => `<p><img src="${media(`photo-${index}`)}"></p>`)
   // The video itself plays on the site; the feed shows its poster, linking to the post
   const videos = post.videos.flatMap((video, index) => video.poster
-    ? [`<p><a href="${SITE}/daily/${post.id}"><img src="${media(`poster-${index}`)}"></a></p>`]
+    ? [`<p><a href="${dailyAt(post.id, SITE)}"><img src="${media(`poster-${index}`)}"></a></p>`]
     : [])
   const link = post.link
     ? `<p><a href="${escapeXml(post.link.url)}">${escapeXml(post.link.title ?? post.link.url)}</a></p>`

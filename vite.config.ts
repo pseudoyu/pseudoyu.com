@@ -344,11 +344,6 @@ export default defineConfig({
 
   ssgOptions: {
     formatting: 'minify',
-    // Daily posts load in the browser, so every /daily/:id shares one prerendered shell (rewritten in vercel.json)
-    includedRoutes: paths => [
-      ...paths.filter(path => !path.includes(':') && !path.includes('*')),
-      '/daily/0',
-    ],
   },
 })
 

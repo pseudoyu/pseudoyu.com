@@ -102,9 +102,9 @@ describe('parseChannel', () => {
     assert.equal(byId(4595).forwardedFrom, undefined)
   })
 
-  it('links a reply to the post it answers on /daily', () => {
+  it('links a reply to the post it answers, at its place on /daily', () => {
     assert.deepEqual(byId(4178).reply, {
-      url: '/daily/4176',
+      url: '/daily?at=4176',
       text: '📖 写在离开 Folo 之后 #article 同样的经历，类似的感受 https://innei.in/posts/experience/after-leaving-folo',
     })
   })

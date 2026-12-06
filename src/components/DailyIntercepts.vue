@@ -6,7 +6,7 @@ import { CHANNEL } from '../../api/daily/_shared'
 
 const { post, full = false } = defineProps<{
   post: number
-  /** The post's own page: every reply, open from the start; the feed shows the last two */
+  /** The post a link went to: every reply, open; the others show the last two */
   full?: boolean
 }>()
 
@@ -15,6 +15,11 @@ const data = shallowRef<DailyDiscussion>()
 const wide = useMediaQuery('(min-width: 1100px)')
 const open = ref(full)
 const all = ref(full)
+// a link that lands on a post already on the timeline opens its replies there
+watch(() => full, (f) => {
+  if (f)
+    open.value = all.value = true
+})
 
 // asked once the entry comes close to the screen, so a page of twenty posts doesn't send twenty requests at once.
 // Anything but a list of replies (no discussion, no key yet, Telegram down) shows nothing: the post's own link stays
@@ -154,7 +159,7 @@ const KIND_LABEL: Record<DailyComment['kind'], string> = {
   border-top: 0;
   padding-top: 2px;
 }
-/* a post's own page: the thread scrolls in its column and stays beside the post */
+/* the post a link went to: the thread scrolls in its column and stays beside the post */
 .ix.roomy.full .irail {
   position: sticky;
   top: calc(var(--nav-h, 40px) + 16px);

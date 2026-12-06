@@ -2,12 +2,19 @@
 import type { DailyPost } from '../../api/daily/_shared'
 import { dailyDateParts, formatDailyDate, mediaUrl } from '../../api/daily/_shared'
 
-// A line of the timeline and nothing to open: no link in or out, the photos and videos shown as stills (Yu 2026-12-06)
-const { post, full = false } = defineProps<{
+// A line of the timeline and nothing to open: no link in or out, the photos and videos shown as stills (Yu 2026-12-06).
+// The one way to move is along it: a reply's Re goes to the post it answers, further down the same timeline
+const { post, full = false, lock } = defineProps<{
   post: DailyPost
-  /** The post's own page: its replies in full */
+  /** The post a link went to: its replies in full */
   full?: boolean
+  /** Locked on, for a moment after a link landed here: the line saying what was found */
+  lock?: { label: string, long: boolean }
 }>()
+// a reply to another post of the channel, as /api/daily gives it (dailyAt)
+const replyTo = computed(() => post.reply?.url.startsWith('/daily?at=')
+  ? post.reply.url
+  : undefined)
 
 const date = computed(() => dailyDateParts(post.datetime))
 const columns = computed(() => [2, 4].includes(post.images.length)
@@ -28,7 +35,8 @@ function mediaBox(ratio = 1) {
 </script>
 
 <template>
-  <article class="tr entry">
+  <article :id="`intercept-${post.id}`" class="tr entry" :class="{ cmk: lock, locked: lock, long: lock?.long }">
+    <span v-if="lock" class="tag lock-tag" role="status">{{ lock.label }}</span>
     <!-- Day and time in a column of their own, so every post starts at the same clear edge -->
     <div class="when" :title="formatDailyDate(post.datetime)" :data-lock="`#${post.id}`">
       <time :datetime="post.datetime">{{ date.day }}</time>
@@ -42,7 +50,10 @@ function mediaBox(ratio = 1) {
 
       <div v-if="post.reply" class="aside">
         <span class="lbl">Re</span>
-        <span class="line-clamp-1">{{ post.reply.text }}</span>
+        <RouterLink v-if="replyTo" :to="replyTo" replace class="line-clamp-1 re-to">
+          {{ post.reply.text }}
+        </RouterLink>
+        <span v-else class="line-clamp-1">{{ post.reply.text }}</span>
       </div>
 
       <div v-if="post.html" class="daily-content" v-html="html" />
@@ -101,6 +112,87 @@ function mediaBox(ratio = 1) {
   padding-top: 14px;
   padding-bottom: 14px;
   font: var(--type-body);
+  /* where a link to the post stops it: a quarter down the screen, well clear of the top bar; the browser's own anchor
+     scrolling stops there too */
+  scroll-margin-top: max(calc(var(--nav-h, 40px) + 24px), 25vh);
+}
+/* locked on: the theme's corner marks close in on the post and its date goes yellow, hold, then ease off. A link to a
+   post that isn't there holds longer on the one it found instead */
+.entry.locked::after {
+  animation:
+    lock-in 240ms steps(4, end),
+    lock-off 2600ms ease-in both;
+}
+.entry.locked .when {
+  animation: lock-date 2600ms ease-in both;
+}
+.entry.locked .when time {
+  animation: lock-ink 2600ms ease-in both;
+}
+/* on the frame's top edge at the right, where the band and the day's foot above leave the line empty */
+.lock-tag {
+  position: absolute;
+  top: -8px;
+  right: 16px;
+  z-index: 3;
+  max-width: calc(100% - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: lock-off 2600ms ease-in both;
+}
+.entry.long::after {
+  animation-duration: 240ms, 6000ms;
+}
+.entry.long .when,
+.entry.long .when time,
+.long .lock-tag {
+  animation-duration: 6000ms;
+}
+@keyframes lock-in {
+  from {
+    inset: -14px;
+  }
+}
+@keyframes lock-off {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes lock-date {
+  0%,
+  70% {
+    background-color: var(--color-sel);
+    box-shadow: 0 0 0 4px var(--color-sel);
+    color: var(--color-on-sel);
+  }
+}
+@keyframes lock-ink {
+  0%,
+  70% {
+    color: var(--color-on-sel);
+  }
+}
+/* reduced motion: the marks are just there, and go */
+@media (prefers-reduced-motion: reduce) {
+  .entry.locked::after {
+    animation: lock-off 2600ms ease-in both;
+  }
+  .entry.long::after {
+    animation-duration: 6000ms;
+  }
+}
+.re-to {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--edge-k);
+  text-underline-offset: 3px;
+}
+.re-to:hover {
+  color: var(--color-text);
 }
 .when {
   display: flex;

@@ -11,6 +11,7 @@ import { crtFocus, crtRun, dailyText, jst, machineRecords, onCrt, reducedMotion,
 import { firstBoot } from '~/logics/show'
 import { feedLive } from '~/logics/sky'
 import { sfx } from '~/logics/sound'
+import { dailyAt } from '../../api/daily/_shared'
 
 // The one glowing thing on the site: a beige CRT with a terminal and three more channels. Every control on it does one
 // thing: YEAR and TOPIC tune the archive, the channel buttons switch the picture, SIMULATE picks a record, the lamp says
@@ -864,7 +865,7 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
                 CH 2 · INTERCEPTS · @pseudoyulife
               </div>
               <div class="scroll from-top">
-                <RouterLink v-for="r in dailyRows.slice(0, dailyShown)" :key="r.id" :to="`/daily/${r.id}`" class="ln icp">
+                <RouterLink v-for="r in dailyRows.slice(0, dailyShown)" :key="r.id" :to="dailyAt(r.id)" class="ln icp">
                   <span class="d">{{ r.at.slice(5, 10) }} {{ r.at.slice(11, 16) }}</span>  {{ r.t.slice(0, 160) }}
                 </RouterLink>
                 <RouterLink v-if="dailyRows.length && dailyShown >= dailyRows.length" to="/daily" class="ln icp more">

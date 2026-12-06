@@ -318,10 +318,7 @@ const crumb = computed(() => {
     })),
   ]
 })
-// a daily post is named by its number, as an intercept; its time is in the band under the head
-const title = computed(() => route.path.startsWith('/daily/') && 'id' in route.params
-  ? `Intercept #${route.params.id}`
-  : frontmatter.display ?? frontmatter.title)
+const title = computed(() => frontmatter.display ?? frontmatter.title)
 </script>
 
 <template>

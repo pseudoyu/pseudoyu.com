@@ -6,6 +6,7 @@ import type { MachineRecord } from '../../logics/machine'
 import type { PropId } from './layout'
 import type { Ctx, Hit, Thing } from './thing'
 import { BufferGeometry, CanvasTexture, Curve, CylinderGeometry, Euler, Group, LatheGeometry, LinearFilter, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, QuadraticBezierCurve3, Quaternion, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3 } from 'three'
+import { dailyAt } from '../../../api/daily/_shared'
 import { plan as housePlan } from '../../logics/heyanpo-plan'
 import { PX } from '../../logics/house'
 import { dailyText, jst, recordNo } from '../../logics/machine'
@@ -618,7 +619,7 @@ function buildPrinter(ctx: Ctx, o: Things): Thing {
       head: `${t.slice(0, 10)} ${t.slice(11, 16)} · #${p.id}`,
       body: wrap(text),
       text,
-      to: `/daily/${p.id}`,
+      to: dailyAt(p.id),
     }
     rows.push(row)
     if (rows.length > 6)
