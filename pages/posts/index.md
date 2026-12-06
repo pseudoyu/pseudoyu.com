@@ -1,9 +1,13 @@
 ---
 title: Blog - pseudoyu
 display: ''
-art: plum
+head: false
 ---
 
+<!-- @layout-full-width -->
+
 <SubNav />
+
+<RecordNetwork />
 
 <ListPosts only-date type="blog" />

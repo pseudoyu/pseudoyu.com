@@ -42,13 +42,20 @@ if (typeof window !== 'undefined') {
   window.Cal('init', { origin: 'https://app.cal.com' })
 
   onMounted(() => {
-    window.Cal('ui', { theme: isDark.value ? 'dark' : 'light', styles: { branding: { brandColor: '#000000' } }, hideEventTypeDetails: false, layout: 'month_view' })
+    window.Cal('ui', {
+      theme: isDark.value ? 'dark' : 'light',
+      styles: {
+        branding: { brandColor: '#000000' },
+      },
+      hideEventTypeDetails: false,
+      layout: 'month_view',
+    })
   })
 }
 </script>
 
 <template>
-  <button :data-cal-link="link" btn-gray text-sm>
+  <button :data-cal-link="link" class="btn">
     <div i-ri-calendar-event-fill />
     {{ title }}
   </button>

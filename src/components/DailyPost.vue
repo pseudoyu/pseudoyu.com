@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { DailyPost } from '../../api/daily/_shared'
 import { useHead } from '@unhead/vue'
-import { isDark } from '~/logics'
-import { CHANNEL, dailyDateParts } from '../../api/daily/_shared'
+import { jst } from '~/logics/jst'
+import { openIntercept } from '~/logics/seen'
+import { CHANNEL } from '../../api/daily/_shared'
 
 const route = useRoute('/daily/[id]')
 
@@ -10,67 +11,102 @@ const { data, error, statusCode, isFetching, execute } = useFetch(() => `/api/da
   immediate: false,
   refetch: true,
   // Navigating mid-load aborts the old request, which VueUse would otherwise report as an error
-  onFetchError: ctx => ctx.error?.name === 'AbortError' ? { error: null } : ctx,
+  onFetchError: ctx => ctx.error?.name === 'AbortError'
+    ? { error: null }
+    : ctx,
 }).json<DailyPost>()
 onMounted(execute)
 
 const missing = computed(() => statusCode.value === 400 || statusCode.value === 404)
-// The day column only shows the day, so the month and year go above the post
-const month = computed(() => {
-  const date = data.value && dailyDateParts(data.value.datetime)
-  return date ? `${date.month} ${date.year}` : ''
+// The day column only shows the day, so the whole time it was sent goes above the post, in Tokyo
+const sent = computed(() => {
+  const t = data.value && jst(data.value.datetime)
+  return t
+    ? `${t.slice(0, 10)} ${t.slice(11, 16)} JST`
+    : ''
 })
 
-// Telegram's discussion widget replaces this script with the comments iframe; rebuilt on theme change
-const comments = ref<HTMLElement>()
-watch([data, comments, isDark], () => {
-  if (!data.value || !comments.value)
+// opened before in this browser: the band says when, the Machine knowing a returning visitor. Once per opening
+const returning = ref('')
+watch(() => data.value?.id, (id) => {
+  if (!id)
     return
-  const script = document.createElement('script')
-  script.async = true
-  script.src = 'https://telegram.org/js/telegram-widget.js?22'
-  script.dataset.telegramDiscussion = `${CHANNEL}/${data.value.id}`
-  script.dataset.commentsLimit = '50'
-  script.dataset.colorful = '1'
-  if (isDark.value)
-    script.dataset.dark = '1'
-  comments.value.replaceChildren(script)
+  const before = openIntercept(id)
+  const t = before && jst(before)
+  returning.value = t
+    ? `RETURNING · LAST SEEN ${t.slice(0, 10)} ${t.slice(11, 16)} JST`
+    : ''
 })
 
+// named by its number, as the head of the page is
 useHead({
-  title: () => data.value?.title ? `${data.value.title} - Daily - pseudoyu` : 'Daily - pseudoyu',
+  title: () => `Intercept #${route.params.id} - pseudoyu`,
 })
 </script>
 
 <template>
-  <div>
-    <div v-if="missing" py2 op50>
-      { this post isn't on the channel }
-      <RouterLink to="/daily">
-        back to daily
-      </RouterLink>
+  <section class="sect">
+    <div v-if="missing" class="tbl">
+      <div class="tr state">
+        <span class="sec">This post isn't on the channel.</span>
+        <RouterLink class="btn" to="/daily">
+          Back to daily
+        </RouterLink>
+      </div>
     </div>
-    <div v-else-if="error" py2 op50>
-      { couldn't load this post from Telegram }
-      <button underline @click="execute()">
-        try again
-      </button>
+    <div v-else-if="error" class="tbl">
+      <div class="tr state">
+        <span class="sec">Couldn't load this post from Telegram.</span>
+        <button class="btn" @click="execute()">
+          Try again
+        </button>
+      </div>
     </div>
-    <div v-else-if="!data || isFetching" py2 op50>
-      { loading… }
+    <div v-else-if="!data || isFetching" class="tbl">
+      <div class="tr state">
+        <span class="lbl">INTERCEPTING…</span>
+      </div>
     </div>
     <template v-else>
-      <div class="text-xs uppercase tracking-[0.2em] op50">
-        {{ month }}
+      <div class="tbl">
+        <div class="tr band">
+          <span>{{ sent }}</span><span v-if="returning" class="ret">{{ returning }}</span>
+        </div>
+        <DailyEntry :post="data" full />
       </div>
-      <DailyEntry :post="data" mt-4 />
-      <!-- Lined up with the post's text, right of the day column -->
-      <p text-sm op50 pl-14>
-        <a :href="`https://t.me/${CHANNEL}/${data.id}`" target="_blank" rel="noopener">
-          <span i-ri-telegram-line /> View on Telegram
-        </a>
+      <p class="acts">
+        <a class="btn" :href="`https://t.me/${CHANNEL}/${data.id}`" target="_blank" rel="noopener">View on Telegram</a>
+        <RouterLink class="btn" to="/daily">
+          All of daily
+        </RouterLink>
       </p>
-      <div ref="comments" pl-14 />
     </template>
-  </div>
+  </section>
 </template>
+
+<style scoped>
+.tr.band {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.ret {
+  color: var(--color-text-secondary);
+}
+@media (max-width: 720px) {
+  .tr.band {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+}
+.tr.state {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 44px;
+}
+.acts {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+</style>

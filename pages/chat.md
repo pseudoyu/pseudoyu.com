@@ -3,10 +3,20 @@ title: 和 pseudoyu 聊聊天！
 display: 聊聊天！
 description: 和 pseudoyu 聊聊天
 image: https://pseudoyu.com/og/chat.png
-art: random
+cmd: 'pickup line-4'
+cmdNote: 'line 4'
+head: false
 ---
 
-2022 年，我开始在 <a href="https://x.com/pseudo_yu" target="_blank"><span op75 i-ri-twitter-x-fill /> Twitter</a> 上更新动态、创建了一个记录自己信息流输入输出的 <a href="https://t.me/s/pseudoyulife" target="_blank"><span op75 i-simple-icons-telegram /> Yu's Life</a> 频道并持续地写博客。从技术教程、效率工具、博客搭建到生活周报，不知不觉已经三年了；在这期间也非常幸运能够参与到 {RSSHub}、{Folo} 等开源社区中，做出一些微小的贡献。
+<!-- @layout-full-width -->
+
+<Payphone />
+
+<section class="sect chat">
+<div class="lbl">Why the line is open</div>
+<div class="prose">
+
+2022 年，我开始在 [Twitter](https://x.com/pseudo_yu) 上更新动态、创建了一个记录自己信息流输入输出的 [Yu's Life](https://t.me/s/pseudoyulife) 频道并持续地写博客。从技术教程、效率工具、博客搭建到生活周报，不知不觉已经三年了；在这期间也非常幸运能够参与到 [RSSHub](https://github.com/DIYgod/RSSHub)、[Folo](https://github.com/RSSNext/Folo) 等开源社区中，做出一些微小的贡献。
 
 我喜欢分享，也享受于能够做出对他人有益的内容或是工具，和大家一起学习和成长，期间被许多人看见，也直接或是间接地帮助到了一些素昧谋面的朋友。
 
@@ -16,11 +26,25 @@ art: random
 
 因此，如果你也对当前或是未来感到迷茫，对迈出第一步感到不确定；或是对工作、学习、技术或是生活有一些不解，想要寻求一些建议；抑或是想搭建一个自己的博客不知道从何下手，甚至只是对某些工具效率软件使用有些疑问 -- 我很愿意与你聊聊，分享我的经验和见解，在力所能及的范围内给予你支持与帮助。
 
+</div>
+</section>
+
+<section class="sect chat">
+<div class="lbl">Chat · 10 min · free</div>
+<div class="prose">
+
 ### 约个时间聊聊天
 
 我希望可以让这样的聊天的简单且开放。你可以使用下面的链接预约一个 10 分钟的会议和我聊聊你的疑问。时间对我而言十分宝贵，我相信你也是，希望你能提前做一些准备，对你的问题有所研究和思考。期待与你有一个短暂但有意义的聊天！
 
 <CalCom link="pseudoyu/quick-chat" title="约个时间聊聊天" />
+
+</div>
+</section>
+
+<section class="sect chat">
+<div class="lbl">Consulting · 40 min</div>
+<div class="prose">
 
 ### 预约咨询
 
@@ -43,6 +67,27 @@ art: random
 
 > 注：如果你不方便使用以上平台，可以通过邮箱 <span font-mono>pseudoyu<span i-carbon-at/>connect.hku.hk</span> 与我联系。
 
-## Credits
+</div>
+</section>
+
+<section class="sect chat">
+<div class="lbl">Credits</div>
+<div class="prose">
 
 此计划深受 [Anthony Fu 一对一开源咨询](https://workshop.antfu.me/zh/one-to-one/0) 的启发与鼓舞。
+
+</div>
+</section>
+
+<style>
+.sect.chat > .lbl {
+  display: block;
+  margin-bottom: 6px;
+}
+.sect.chat .prose {
+  margin: 0;
+}
+.sect.chat .prose > :first-child {
+  margin-top: 0;
+}
+</style>

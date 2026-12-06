@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { Post } from '~/types'
 import { useRouter } from 'vue-router/auto'
-import { englishOnly, formatDate } from '~/logics'
+import { lastSeen } from '~/logics/backup'
+import { isRead, jstDay, machineRecords, machineView, pFinish, recordNo } from '~/logics/machine'
+import { recordReads } from '~/logics/seen'
 
 const props = defineProps<{
   type?: string
@@ -27,16 +29,30 @@ const routes: Post[] = router.getRoutes()
   }))
 
 const posts = computed(() =>
-  [...(props.posts || routes), ...props.extra || []]
-    .sort((a, b) => +new Date(b.date) - +new Date(a.date))
-    .filter(i => !englishOnly.value || !i.lang || i.lang === 'en'),
+  [
+    ...(props.posts || routes),
+    ...props.extra || [],
+  ]
+    .sort((a, b) => +new Date(b.date) - +new Date(a.date)),
 )
 
-const getYear = (a: Date | string | number) => new Date(a).getFullYear()
+const getYear = (a: Date | string | number) => Number(jstDay(a).slice(0, 4))
 const isFuture = (a?: Date | string | number) => a && new Date(a) > new Date()
-const isSameYear = (a?: Date | string | number, b?: Date | string | number) => a && b && getYear(a) === getYear(b)
-function isSameGroup(a: Post, b?: Post) {
-  return (isFuture(a.date) === isFuture(b?.date)) && isSameYear(a.date, b?.date)
+
+// R-numbers come from the whole archive, so a record keeps its number on every list
+const records = machineRecords(router.getRoutes())
+const byPath = new Map(records.map(r => [r.path, r]))
+const numbers = new Map(records.map(r => [r.path, r.no]))
+const mounted = useMounted()
+// podcasts and other outside lists have no record numbers: their column goes
+const numbered = computed(() => posts.value.some(p => numbers.has(p.path)))
+// its view adds the chance this visitor reads each record to the end
+const odds = computed(() => mounted.value && machineView.value && numbered.value)
+function pf(path: string) {
+  const r = byPath.get(path)
+  return r
+    ? pFinish(r, records).toFixed(2)
+    : ''
 }
 
 function getGroupName(p: Post) {
@@ -44,36 +60,74 @@ function getGroupName(p: Post) {
     return 'Upcoming'
   return getYear(p.date)
 }
+// one sunken table, a band per year with twelve month bars for how much was written
+const groups = computed(() => {
+  const out: { name: string | number, posts: Post[], months: number[] }[] = []
+  for (const p of posts.value) {
+    const name = getGroupName(p)
+    let g = out[out.length - 1]
+    if (!g || g.name !== name) {
+      g = {
+        name,
+        posts: [],
+        months: Array.from<number>({ length: 12 }).fill(0),
+      }
+      out.push(g)
+    }
+    g.posts.push(p)
+    g.months[Number(jstDay(p.date).slice(5, 7)) - 1]++
+  }
+  return out
+})
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+// a record this visitor read to the end carries the day they did, from their own reads kept in this browser
+const seen = computed(() => lastSeen(recordReads.value))
+const norm = (p: string) => p.replace(/\/$/, '')
+function md(d: string) {
+  return jstDay(d).slice(5)
+}
 </script>
 
 <template>
-  <ul>
-    <template v-if="!posts.length">
-      <div py2 op50>
-        { nothing here yet }
+  <section class="sect list-posts">
+    <SectHead
+      :no="1" title="By year" :glyph="type === 'note' ? 'notes' : 'posts'"
+      :status="`${posts.length} ${posts.length === 1 ? 'record' : 'records'}`"
+    />
+    <div class="tbl" :class="{ nonum: !numbered, odds }">
+      <div class="tr head">
+        <span v-if="numbered">No.</span><span>Date</span><span>Title</span><span class="u">Length</span><span v-if="odds" class="pf">P(finish)</span>
       </div>
-    </template>
-
-    <template v-for="route, idx in posts" :key="route.path">
-      <div
-        v-if="!isSameGroup(route, posts[idx - 1])"
-        select-none relative h20 pointer-events-none slide-enter
-        :style="{
-          '--enter-stage': idx - 2,
-          '--enter-step': '60ms',
-        }"
-      >
-        <span text-8em color-transparent absolute left--3rem top--2rem font-bold text-stroke-2 text-stroke-hex-aaa op10>{{ getGroupName(route) }}</span>
+      <div v-if="!posts.length" class="tr">
+        <span class="muted">No records.</span>
       </div>
-      <div
-        class="slide-enter"
-        :style="{
-          '--enter-stage': idx,
-          '--enter-step': '60ms',
-        }"
-      >
+      <template v-for="g in groups" :key="g.name">
+        <div :id="`y-${String(g.name).toLowerCase()}`" class="tr band" :data-ch="String(g.name)">
+          <span>{{ g.name }} · {{ g.posts.length }} {{ g.posts.length === 1 ? 'record' : 'records' }}</span>
+          <span class="mo" aria-hidden="true">
+            <i
+              v-for="(c, m) in g.months" :key="m" :class="{ z: !c }"
+              :style="{ height: `${c ? Math.max(3, Math.round(c / Math.max(...g.months) * 14)) : 1}px` }"
+              :title="`${MONTHS[m]}: ${c}`"
+            />
+          </span>
+        </div>
         <component
           :is="route.path.includes('://') ? 'a' : 'RouterLink'"
+          v-for="route in g.posts" :key="route.path"
           v-bind="
             route.path.includes('://') ? {
               href: route.path,
@@ -83,62 +137,114 @@ function getGroupName(p: Post) {
               to: route.path,
             }
           "
-          class="item block font-normal mb-6 mt-2 no-underline"
+          class="tr item"
+          :data-lock="numbers.has(route.path) ? recordNo(numbers.get(route.path)!) : ''"
         >
-          <li class="no-underline" flex="~ col md:row gap-2 md:items-center">
-            <div class="title text-lg leading-1.2em" flex="~ gap-2">
-              <span
-                v-if="route.lang === 'zh'"
-                align-middle flex-none
-                class="text-xs bg-zinc:15 text-zinc5 rounded px-1 py-0.5 ml--12 mr2 my-auto hidden md:block"
-              >中文</span>
-              <span align-middle>{{ route.title }}</span>
-              <span
-                v-if="route.redirect"
-                align-middle op50 flex-none text-xs ml--1.5
-                i-carbon-arrow-up-right
-                title="External"
-              />
-            </div>
-
-            <div flex="~ gap-2 items-center">
-              <span
-                v-if="route.inperson"
-                align-middle op50 flex-none
-                i-ri:group-2-line
-                title="In person"
-              />
-              <span
-                v-if="route.recording || route.video"
-                align-middle op50 flex-none
-                i-ri:film-line
-                title="Provided in video"
-              />
-              <span
-                v-if="route.radio"
-                align-middle op50 flex-none
-                i-ri:radio-line
-                title="Provided in radio"
-              />
-
-              <span text-sm op50 ws-nowrap>
-                {{ formatDate(route.date, true) }}
-              </span>
-              <span v-if="route.duration" text-sm op40 ws-nowrap>· {{ route.duration }}</span>
-              <span v-if="route.platform" text-sm op40 ws-nowrap>· {{ route.platform }}</span>
-              <span v-if="route.place" text-sm op40 ws-nowrap md:hidden>· {{ route.place }}</span>
-              <span
-                v-if="route.lang === 'zh'"
-                align-middle flex-none
-                class="text-xs bg-zinc:15 text-zinc5 rounded px-1 py-0.5 my-auto md:hidden"
-              >中文</span>
-            </div>
-          </li>
-          <div v-if="route.place" op50 text-sm hidden mt--2 md:block>
-            {{ route.place }}
-          </div>
+          <span v-if="numbered" class="no">{{ numbers.has(route.path) ? recordNo(numbers.get(route.path)!) : '' }}</span>
+          <time>{{ md(route.date) }}</time>
+          <span class="t">
+            {{ route.title }}
+            <span v-if="route.lang && route.lang !== 'zh'" class="tag quiet">{{ route.lang }}</span>
+            <span v-if="route.redirect || route.path.includes('://')" class="tag quiet">External</span>
+            <span v-if="mounted && seen.get(norm(route.path))" class="seen" title="You read it to the end">Seen {{ seen.get(norm(route.path))!.day }}</span>
+            <i v-else-if="mounted && isRead(route.path)" class="rd" title="Finished" />
+            <span v-if="route.place" class="tag quiet">{{ route.place }}</span>
+          </span>
+          <span class="u">{{ route.duration || route.platform || '' }}</span>
+          <span v-if="odds" class="pf">{{ pf(route.path) }}</span>
         </component>
-      </div>
-    </template>
-  </ul>
+      </template>
+    </div>
+  </section>
 </template>
+
+<style scoped>
+.tr {
+  grid-template-columns: 64px 52px minmax(0, 1fr) 56px;
+}
+.nonum .tr {
+  grid-template-columns: 52px minmax(0, 1fr) 56px;
+}
+.odds .tr:not(.band) {
+  grid-template-columns: 64px 52px minmax(0, 1fr) 56px 72px;
+}
+.pf {
+  text-align: right;
+  font: var(--type-data);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.tr.head .pf {
+  font: inherit;
+}
+.seen {
+  margin-left: 8px;
+  font: 500 10px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+a.tr:hover .seen,
+a.tr:focus-visible .seen {
+  color: inherit;
+}
+.tr.band {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.mo {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.mo i {
+  width: 6px;
+  min-height: 1px;
+  background: var(--color-text-secondary);
+}
+.mo i.z {
+  background: var(--edge-lo);
+}
+@media (max-width: 720px) {
+  .tr:not(.head):not(.band),
+  .nonum .tr:not(.head):not(.band) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .tr.head,
+  .mo {
+    display: none;
+  }
+  /* the record number stays on every list: on a phone it leads the date line */
+  .tr .no {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .tbl:not(.nonum) .tr time {
+    padding-left: 7ch;
+  }
+  .tr .t {
+    grid-column: 1;
+    grid-row: 1;
+    font: 400 15px/20px var(--font-body);
+  }
+  .tr time {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .tr .u {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .odds .tr .u {
+    grid-row: 1;
+  }
+  .tr .pf {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+</style>

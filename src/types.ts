@@ -16,6 +16,8 @@ export interface Post {
 
 export interface Talk {
   title: string
+  /** a talk unless it says otherwise */
+  kind?: 'podcast'
   description?: string
   series?: string
   lang?: string
@@ -29,6 +31,8 @@ export interface TalkPresentation {
   conference: string
   conferenceUrl: string
   recording?: string
+  /** a podcast episode's audio */
+  listen?: string
   transcript?: string
   pdf?: string
   spa?: string

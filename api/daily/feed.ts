@@ -3,7 +3,13 @@ import { mediaUrl, SITE } from './_shared.js'
 import { fetchChannel } from './_telegram.js'
 
 const CACHE = 'public, max-age=300, s-maxage=300, stale-while-revalidate=3600'
-const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&apos;' }
+const ENTITIES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  '\'': '&apos;',
+}
 
 /** Served at /daily/feed.xml (see vercel.json) */
 export async function GET(): Promise<Response> {
@@ -57,7 +63,12 @@ function renderContent(post: DailyPost): string {
   const link = post.link
     ? `<p><a href="${escapeXml(post.link.url)}">${escapeXml(post.link.title ?? post.link.url)}</a></p>`
     : ''
-  return [html && `<p>${html}</p>`, ...images, ...videos, link].join('')
+  return [
+    html && `<p>${html}</p>`,
+    ...images,
+    ...videos,
+    link,
+  ].join('')
 }
 
 function escapeXml(value: string): string {

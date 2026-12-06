@@ -304,6 +304,8 @@ export class Renderer {
     renderPassEncoder.draw(4, PARTICLE_COUNT, 0, 0)
     renderPassEncoder.end()
 
-    commandQueue.submit([commandEncoder.finish()])
+    commandQueue.submit([
+      commandEncoder.finish(),
+    ])
   }
 }

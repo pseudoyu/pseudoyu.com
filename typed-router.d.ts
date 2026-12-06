@@ -45,13 +45,6 @@ declare module 'vue-router/auto-routes' {
       { 404: ParamValue<false> },
       | never
     >,
-    '/about': RouteRecordInfo<
-      '/about',
-      '/about',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/chat': RouteRecordInfo<
       '/chat',
       '/chat',
@@ -80,6 +73,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/house': RouteRecordInfo<
+      '/house',
+      '/house',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/media': RouteRecordInfo<
       '/media',
       '/media',
@@ -97,13 +97,6 @@ declare module 'vue-router/auto-routes' {
     '/photos': RouteRecordInfo<
       '/photos',
       '/photos',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/podcasts': RouteRecordInfo<
-      '/podcasts',
-      '/podcasts',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -286,13 +279,6 @@ declare module 'vue-router/auto-routes' {
     '/projects': RouteRecordInfo<
       '/projects',
       '/projects',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/sponsors-list': RouteRecordInfo<
-      '/sponsors-list',
-      '/sponsors-list',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -1628,14 +1614,6 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | '404'
     }
-    'pages/about.md': {
-      routes:
-        | '/about'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
     'pages/chat.md': {
       routes:
         | '/chat'
@@ -1668,6 +1646,14 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'pages/house.md': {
+      routes:
+        | '/house'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'pages/media.md': {
       routes:
         | '/media'
@@ -1687,14 +1673,6 @@ declare module 'vue-router/auto-routes' {
     'pages/photos.md': {
       routes:
         | '/photos'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'pages/podcasts.md': {
-      routes:
-        | '/podcasts'
       views:
         | never
       pathParamNames:
@@ -1903,14 +1881,6 @@ declare module 'vue-router/auto-routes' {
     'pages/projects.md': {
       routes:
         | '/projects'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'pages/sponsors-list.md': {
-      routes:
-        | '/sponsors-list'
       views:
         | never
       pathParamNames:
