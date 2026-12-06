@@ -221,8 +221,9 @@ function mediaBox(ratio = 1) {
 .intercepts {
   grid-column: 2;
 }
+/* out of the grid but still on the page: it asks for its replies when it comes into view, which a hidden one never does */
 .intercepts:empty {
-  display: none;
+  position: absolute;
 }
 @media (min-width: 1100px) {
   .entry:has(> .intercepts:not(:empty)) {
