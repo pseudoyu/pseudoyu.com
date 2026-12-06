@@ -30,6 +30,8 @@ const canvas = ref<HTMLCanvasElement>()
 const mode = ref<'live' | 'still' | 'none' | ''>('')
 const live = ref(false)
 const gone = ref(false)
+// marked desk3d before the first paint: the DOM band never shows, so its objects are not made at all (plain() brings them)
+const marked = ref(!import.meta.env.SSR && document.documentElement.classList.contains('desk3d'))
 let desk: Desk | null = null
 let scene: typeof import('~/three/desk') | null = null
 let reduce = false
@@ -278,6 +280,7 @@ function onKey(e: KeyboardEvent) {
 let seen: IntersectionObserver | undefined
 // no desk after all: the DOM objects come back
 function plain() {
+  marked.value = false
   document.documentElement.classList.remove('desk3d')
 }
 
@@ -408,7 +411,7 @@ onUnmounted(() => {
 
 <template>
   <div ref="root" class="desk" :class="{ live, still: mode === 'still', away: !inView }" @pointerdown="keyDown" @pointerup="keyUp">
-    <div v-if="!gone" class="dom" :aria-hidden="live || undefined">
+    <div v-if="!gone && !marked" class="dom" :aria-hidden="live || undefined">
       <slot />
     </div>
     <div class="skybar" role="group" aria-label="The sky over the desk">
