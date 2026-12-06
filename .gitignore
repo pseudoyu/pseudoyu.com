@@ -15,5 +15,3 @@ drafts
 src/data/sponsors-circles.json
 .cache
 scripts/.machine-index-cache
-# drawn by scripts/og/build.ts in every build
-public/og
