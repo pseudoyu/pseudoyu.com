@@ -1,4 +1,5 @@
 import type { PluginSimple as MarkdownItPlugin } from 'markdown-exit'
+import type { RouteRecordRaw } from 'vue-router'
 import { basename, resolve } from 'node:path'
 import MarkdownItShiki from '@shikijs/markdown-exit'
 import { transformerNotationDiff, transformerNotationHighlight, transformerNotationWordHighlight } from '@shikijs/transformers'
@@ -370,13 +371,26 @@ export default defineConfig({
 
   ssgOptions: {
     formatting: 'minify',
-    // Daily posts load in the browser, so every /daily/:id shares one prerendered shell (rewritten in vercel.json).
-    // /404 is the lost page written out as 404.html, which Vercel serves for any path the site does not have
-    includedRoutes: paths => [
-      ...paths.filter(path => !path.includes(':') && !path.includes('*')),
-      '/daily/0',
-      '/404',
-    ],
+    // Only routes with a page of their own: a dated folder (/zh/2025/03/18) is a route with no component, and was
+    // written out as one more copy of the lost page. Daily posts load in the browser, so every /daily/:id shares one
+    // prerendered shell (rewritten in vercel.json). /404 is the lost page written out as 404.html, which Vercel serves
+    // for any path the site does not have
+    includedRoutes(_paths, routes) {
+      const out: string[] = []
+      const walk = (list: readonly RouteRecordRaw[], prefix: string) => {
+        for (const r of list) {
+          const path = r.path.startsWith('/')
+            ? r.path
+            : `${prefix.replace(/\/$/, '')}/${r.path}`
+          if ((r.component || r.components) && !path.includes(':') && !path.includes('*'))
+            out.push(path.replace(/(.)\/$/, '$1'))
+          if (r.children)
+            walk(r.children, path)
+        }
+      }
+      walk(routes, '')
+      return [...out, '/daily/0', '/404']
+    },
   },
 })
 
