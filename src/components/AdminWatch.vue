@@ -238,7 +238,7 @@ const leaves = computed(() => {
         </div>
         <div class="bd">
           <div class="ph face">
-            <img src="/avatar.webp" alt="" width="104" height="104" class="no-preview">
+            <img src="/avatar.webp" alt="" width="104" height="104" loading="lazy" decoding="async" class="no-preview">
             <span class="bx y ab" :class="{ on: now?.admin?.online }"><b>ADMIN</b></span>
           </div>
           <dl v-if="now?.admin" class="kv">
