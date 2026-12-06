@@ -14,19 +14,22 @@ const props = defineProps<{
 const router = useRouter()
 const routes: Post[] = router.getRoutes()
   // should also include /zh to support history posts
-  .filter(i => (i.path.startsWith('/posts') || i.path.startsWith('/zh')) && i.meta.frontmatter.date && !i.meta.frontmatter.draft)
-  .filter(i => !i.path.endsWith('.html') && (i.meta.frontmatter.type || 'blog').split('+').includes(props.type))
-  .map(i => ({
-    path: i.meta.frontmatter.redirect || i.path,
-    title: i.meta.frontmatter.title,
-    date: i.meta.frontmatter.date,
-    lang: i.meta.frontmatter.lang,
-    duration: i.meta.frontmatter.duration,
-    recording: i.meta.frontmatter.recording,
-    upcoming: i.meta.frontmatter.upcoming,
-    redirect: i.meta.frontmatter.redirect,
-    place: i.meta.frontmatter.place,
-  }))
+  .filter(i => (i.path.startsWith('/posts') || i.path.startsWith('/zh')) && i.meta.frontmatter?.date && !i.meta.frontmatter?.draft)
+  .filter(i => !i.path.endsWith('.html') && (i.meta.frontmatter!.type || 'blog').split('+').includes(props.type))
+  .map((i) => {
+    const fm = i.meta.frontmatter!
+    return {
+      path: fm.redirect || i.path,
+      title: fm.title,
+      date: fm.date,
+      lang: fm.lang,
+      duration: fm.duration,
+      recording: fm.recording,
+      upcoming: fm.upcoming,
+      redirect: fm.redirect,
+      place: fm.place,
+    }
+  })
 
 const posts = computed(() =>
   [

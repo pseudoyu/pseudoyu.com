@@ -83,13 +83,11 @@ catalogs:
     '@vueuse/core': ^15.1.0
     d3-hierarchy: ^3.1.2
     d3-shape: ^3.2.0
-    dayjs: ^1.11.23
     floating-vue: ^5.2.2
     matter-attractors: ^0.1.6
     matter-js: ^0.20.0
     nprogress: ^0.2.0
     p5i: ^0.0.0
-    pinia: ^4.0.3
     pixi.js: ^8.20.0
     shiki: ^4.4.3
     simplex-noise: ^4.0.3

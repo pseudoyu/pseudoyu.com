@@ -1,6 +1,3 @@
-import dayjs from 'dayjs'
-import LocalizedFormat from 'dayjs/plugin/localizedFormat.js'
-import { createPinia } from 'pinia'
 import { ViteSSG } from 'vite-ssg'
 import { setupRouterScroller } from 'vue-router-better-scroller'
 import { routes } from 'vue-router/auto-routes'
@@ -11,7 +8,6 @@ import 'markdown-it-github-alerts/styles/github-colors-light.css'
 import 'markdown-it-github-alerts/styles/github-colors-dark-class.css'
 import 'markdown-it-github-alerts/styles/github-base.css'
 import '@shikijs/twoslash/style-rich.css'
-import '@shikijs/magic-move/style.css'
 import './styles/main.css'
 import './styles/prose.css'
 import './styles/markdown.css'
@@ -24,11 +20,7 @@ export const createApp = ViteSSG(
   {
     routes,
   },
-  ({ router, app, isClient }) => {
-    dayjs.extend(LocalizedFormat)
-
-    app.use(createPinia())
-
+  ({ router, isClient }) => {
     if (isClient) {
       const html = document.querySelector('html')!
       setupRouterScroller(router, {
