@@ -32,7 +32,6 @@ catalogs:
     '@shikijs/markdown-exit': ^4.4.3
     '@shikijs/transformers': ^4.4.3
     '@shikijs/twoslash': ^4.4.3
-    '@unocss/preset-web-fonts': ^66.8.1
     '@vitejs/plugin-vue': ^6.0.8
     gray-matter: ^4.0.3
     markdown-exit: ^2.1.3
