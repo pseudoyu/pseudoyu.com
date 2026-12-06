@@ -81,6 +81,7 @@ describe('the timeline window', () => {
     const next = join(page([4599, 4580], 4580, 4599), {
       posts: [edited],
       before: 4599,
+      after: undefined,
     })
     assert.equal(next.posts[0], edited)
   })
