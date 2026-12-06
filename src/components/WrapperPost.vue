@@ -89,12 +89,13 @@ watch(currentTheme, (theme) => {
   window.REMARK42?.changeTheme(theme)
 })
 
-// Function to initialize Remark42
-function initRemark42() {
-  if (!shouldShowComments.value || typeof window === 'undefined')
-    return
+// Function to initialize Remark42 embed (deferred until the comments section nears the viewport)
+const commentsEl = ref<HTMLElement>()
+let embedLoadedFor = ''
+let counterLoadedFor = ''
 
-  const remark_config = {
+function buildRemarkConfig() {
+  return {
     host: 'https://comments.pseudoyu.com',
     site_id: 'pseudoyu.com',
     components: ['embed', 'counter'],
@@ -103,44 +104,61 @@ function initRemark42() {
     theme: currentTheme.value,
     url: normalizedUrl.value, // Use normalized URL with trailing slash
   }
+}
 
+function loadRemarkScript(name: 'embed' | 'counter', bust = false) {
+  const host = window.remark_config.host
+  const script = document.createElement('script')
+  script.src = `${host}/web/${name}.mjs${bust
+    ? `?_=${Date.now()}`
+    : ''}`
+  script.type = 'module'
+  script.defer = true
+  script.setAttribute('data-no-instant', '')
+  document.head.appendChild(script)
+}
+
+function initRemarkCounter() {
+  if (!shouldShowComments.value || typeof window === 'undefined')
+    return
+  const url = normalizedUrl.value
+  if (counterLoadedFor === url)
+    return
+  counterLoadedFor = url
+  window.remark_config = buildRemarkConfig()
+  const existing = document.querySelectorAll('script[src*="counter.mjs"]')
+  if (existing.length) {
+    existing.forEach(s => s.remove())
+    loadRemarkScript('counter', true)
+  }
+  else {
+    loadRemarkScript('counter', false)
+  }
+}
+
+function initRemarkEmbed() {
+  if (!shouldShowComments.value || typeof window === 'undefined')
+    return
+  const url = normalizedUrl.value
+  if (embedLoadedFor === url)
+    return
+  embedLoadedFor = url
+  const remark_config = buildRemarkConfig()
   window.remark_config = remark_config
-
-  // Reset Remark42 if already loaded
   const remark42 = window.REMARK42
   if (remark42) {
     remark42.destroy()
     remark42.createInstance(remark_config)
   }
   else if (!document.querySelector('script[src$="/web/embed.mjs"]')) {
-    // Load each component as a module, once: a second route change before they arrive only updates the config they read
-    for (const component of remark_config.components) {
-      const script = document.createElement('script')
-      script.src = `${remark_config.host}/web/${component}.mjs`
-      script.type = 'module'
-      script.defer = true
-      script.setAttribute('data-no-instant', '')
-      document.head.appendChild(script)
-    }
+    loadRemarkScript('embed', false)
   }
 }
 
-// Function to specifically refresh the comment counter
-function refreshCommentCounter() {
-  if (!shouldShowComments.value || typeof window === 'undefined')
-    return
-
-  // Remove existing counter scripts to avoid duplicates
-  const existingCounterScripts = document.querySelectorAll('script[src*="counter.mjs"]')
-  existingCounterScripts.forEach(script => script.remove())
-
-  // Create a new counter instance with unique timestamp to force reload
-  const counterScript = document.createElement('script')
-  counterScript.src = `${window.remark_config.host}/web/counter.mjs?_=${Date.now()}`
-  counterScript.type = 'module'
-  counterScript.defer = true
-  counterScript.setAttribute('data-no-instant', '')
-  document.head.appendChild(counterScript)
+function maybeInitRemarkEmbed() {
+  const el = commentsEl.value
+  if (el && el.getBoundingClientRect().top <= window.innerHeight + 400)
+    initRemarkEmbed()
 }
 
 onMounted(() => {
@@ -216,22 +234,22 @@ onMounted(() => {
       setTimeout(navigate, 1000)
   }, 1)
 
-  // Initialize Remark42 happens via the immediate: true route watcher
-  // But we'll add a mounted hook specifically for the first load
-  nextTick(() => {
-    // Refresh counter after initial render to ensure counters are loaded correctly
-    setTimeout(refreshCommentCounter, 500)
-  })
+  initRemarkCounter()
 })
 
-// Re-initialize Remark42 when route changes
+useIntersectionObserver(commentsEl, ([entry]) => {
+  if (entry?.isIntersecting)
+    initRemarkEmbed()
+}, { rootMargin: '400px 0px' })
+
+// Re-initialize Remark42 counter once per route change; embed only once comments approach the viewport
 watch(() => route.path, () => {
+  embedLoadedFor = ''
   nextTick(() => {
-    initRemark42()
-    // Add a delay before refreshing counters to ensure DOM elements are ready
-    setTimeout(refreshCommentCounter, 300)
+    initRemarkCounter()
+    requestAnimationFrame(maybeInitRemarkEmbed)
   })
-}, { immediate: true })
+})
 
 // The prompt over every page: the command that would print it, and a few plain words on the right
 const command = computed(() => {
@@ -395,7 +413,7 @@ const title = computed(() => route.path.startsWith('/daily/') && 'id' in route.p
       <PostNext v-if="isRecord" :path="route.path" :type="frontmatter.type || 'blog'" />
 
       <!-- Comments section with Remark42 - only shown on blog posts and notes -->
-      <section v-if="shouldShowComments" class="group comments">
+      <section v-if="shouldShowComments" ref="commentsEl" class="group comments">
         <h3>Comments · remark42 · <span class="remark42__counter" :data-url="normalizedUrl" /></h3>
         <div id="remark42" />
       </section>
