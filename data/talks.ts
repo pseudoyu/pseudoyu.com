@@ -30,6 +30,20 @@ export const talks: Talk[] = [
     ],
   },
   {
+    title: 'Web3 开发那些年走过的弯路',
+    kind: 'podcast',
+    presentations: [
+      {
+        date: '2023-12-06',
+        location: '小宇宙',
+        conference: 'Web3 开发那些年走过的弯路',
+        lang: 'zh',
+        conferenceUrl: 'https://www.xiaoyuzhoufm.com/episode/656e8742e555654ace458abf',
+        listen: 'https://www.xiaoyuzhoufm.com/episode/656e8742e555654ace458abf',
+      },
+    ],
+  },
+  {
     title: 'Web3 前端训练营',
     description: '2024 成为 Web3 开发',
     presentations: [

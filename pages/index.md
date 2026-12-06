@@ -2,41 +2,33 @@
 title: pseudoyu
 description: pseudoyu's Portfolio
 image: https://www.pseudoyu.com/og.png
-art: random
+head: false
 ---
 
-Hey, I am pseudoyu, an indie developer & AI enthusiast.
+<!-- @layout-full-width -->
 
-Founder of {Web3Insight}<br>
-Maintaining {RSSHub}<br>
-Pre at {edgeX Exchange} {RSS3}
+<MachineHome>
+
+<p class="lead">Hey, I am pseudoyu, an indie developer & AI enthusiast.</p>
+
+<div class="prose">
 
 With a passion for building wonderful products — from web apps and marketing sites to AI agents and SaaS platforms. I have a knack for various technical stacks, from designing sleek interfaces to shipping full-stack products that solve real-life problems. You can find my [full projects list here](/projects).
 
 I write [blog posts](/posts) about life, love, cat, open source, coding, tutorials, etc.
 
-When not online, I love hanging out with my camera and do video-editing. Some of my photos can be found on [this page](/photos). I also love animate, movies and series, my media consumption can be found [here](/media). I live in Hangzhou now, if you are around, please reach me out let's have some coffee or work together.
+When not online, I love hanging out with my camera and do video-editing. Some of my photos can be found on [this page](/photos). I also love animate, movies and series, my media consumption can be found [here](/media). I live in Asakusa, Tokyo now, if you are around, please reach me out let's have some coffee or work together.
 
-<div flex-auto />
+</div>
 
----
+<template v-slot:support>
 
-Find me on
+<div class="acts">
+  <p class="note">If you enjoy my work and find them useful, consider sponsor me to help my creative work sustainable. Thank you!</p>
+  <a class="btn ask" href="https://github.com/sponsors/pseudoyu" target="_blank">Sponsor to support pseudoyu</a>
+  <a class="btn" href="https://afdian.com/a/pseudoyu" target="_blank">Support me on Afdian</a>
+</div>
 
-<p flex="~ gap-2 wrap" class="mt--2!">
-  <a href="https://github.com/pseudoyu" target="_blank"><span op75 i-simple-icons-github /> GitHub</a>
-  <a href="https://x.com/pseudo_yu" target="_blank"><span op75 i-ri-twitter-x-fill /> Twitter</a>
-  <a href="https://t.me/s/pseudoyulife" target="_blank"><span op75 i-simple-icons-telegram /> Telegram</a>
-  <a href="https://space.bilibili.com/5374948" target="_blank"><span op75 i-simple-icons-bilibili /> 哔哩哔哩</a>
-  <a href="https://www.youtube.com/@pseudoyulife" target="_blank"><span op75 i-simple-icons-youtube /> YouTube</a>
-  <a href="https://mas.to/@pseudoyu" target="_blank"><span op75 i-simple-icons-mastodon/> Mastodon</a>
-  <a href="https://www.instagram.com/pseudo.yu" target="_blank"><span op75 i-simple-icons-instagram /> Instagram</a>
-  <a href="https://www.threads.net/@pseudo.yu" target="_blank"><span op75 i-ri-threads-line /> Threads</a>
-  <a href="https://bsky.app/profile/pseudoyu.bsky.social" target="_blank"><span op75 i-ri-bluesky-fill /> Bluesky</a>
-</p>
+</template>
 
-Or mail me at <span font-mono>pseudoyu<span i-carbon-at/>connect.hku.hk</span>
-
----
-
-<SponsorButtons />
+</MachineHome>

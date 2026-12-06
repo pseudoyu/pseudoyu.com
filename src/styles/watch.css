@@ -1,0 +1,224 @@
+/* The watching layer (WatchLayer.vue, hop.ts): loaded with it, after the page. Everything here is fixed, out of
+   flow and moved by transform only, so nothing on the page shifts */
+
+/* ---------- the cut between pages: 300 ms of the Machine's feed ---------- */
+.hop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  pointer-events: none;
+}
+/* the camera's frame: corners at the screen's edge, the picture greyed under it; it zooms in as the box lands */
+.hop-lens {
+  position: absolute;
+  inset: var(--hop-top, 40px) 0 0;
+  --m: rgba(244, 244, 242, 0.9);
+  background:
+    linear-gradient(var(--m), var(--m)) 12px 12px / 28px 2px,
+    linear-gradient(var(--m), var(--m)) 12px 12px / 2px 28px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 12px) 12px / 28px 2px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 12px) 12px / 2px 28px,
+    linear-gradient(var(--m), var(--m)) 12px calc(100% - 12px) / 28px 2px,
+    linear-gradient(var(--m), var(--m)) 12px calc(100% - 12px) / 2px 28px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 12px) calc(100% - 12px) / 28px 2px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 12px) calc(100% - 12px) / 2px 28px,
+    repeating-linear-gradient(180deg, transparent 0 2px, rgba(0, 0, 0, 0.12) 2px 3px);
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+  backdrop-filter: grayscale(1) contrast(1.08);
+  -webkit-backdrop-filter: grayscale(1) contrast(1.08);
+}
+/* one line of the picture rolling down */
+.hop-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 10vh;
+  background: linear-gradient(180deg, transparent, rgba(244, 244, 242, 0.14) 80%, rgba(244, 244, 242, 0.5) 100%);
+}
+.hop-hud {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: calc(var(--hop-top, 40px) + 12px);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: #f4f4f2;
+}
+.hop-hud > * {
+  padding: 0 6px;
+  background: rgba(10, 10, 10, 0.78);
+  white-space: nowrap;
+}
+.hop-hud b {
+  font-weight: 600;
+}
+/* the box: the follow frame's yellow corners, four of them moving on their own */
+.hop-c {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  --m: var(--mark);
+  --o: var(--mark-key);
+}
+.hop-c.tl {
+  background:
+    linear-gradient(var(--m), var(--m)) 1px 1px / 10px 2px,
+    linear-gradient(var(--m), var(--m)) 1px 1px / 2px 10px,
+    linear-gradient(var(--o), var(--o)) 0 0 / 12px 4px,
+    linear-gradient(var(--o), var(--o)) 0 0 / 4px 12px;
+}
+.hop-c.tr {
+  background:
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) 1px / 10px 2px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) 1px / 2px 10px,
+    linear-gradient(var(--o), var(--o)) 100% 0 / 12px 4px,
+    linear-gradient(var(--o), var(--o)) 100% 0 / 4px 12px;
+}
+.hop-c.bl {
+  background:
+    linear-gradient(var(--m), var(--m)) 1px calc(100% - 1px) / 10px 2px,
+    linear-gradient(var(--m), var(--m)) 1px calc(100% - 1px) / 2px 10px,
+    linear-gradient(var(--o), var(--o)) 0 100% / 12px 4px,
+    linear-gradient(var(--o), var(--o)) 0 100% / 4px 12px;
+}
+.hop-c.br {
+  background:
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) calc(100% - 1px) / 10px 2px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) calc(100% - 1px) / 2px 10px,
+    linear-gradient(var(--o), var(--o)) 100% 100% / 12px 4px,
+    linear-gradient(var(--o), var(--o)) 100% 100% / 4px 12px;
+}
+.hop-c.tl,
+.hop-c.tr,
+.hop-c.bl,
+.hop-c.br {
+  background-repeat: no-repeat;
+}
+.hop-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 6px;
+  background: var(--mark);
+  color: var(--mark-key);
+  font: 600 11px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* ---------- Samaritan's read of the visitor, over its white screen ---------- */
+.sam-read {
+  position: fixed;
+  left: 24px;
+  bottom: 60px;
+  z-index: 1040;
+  width: min(460px, calc(100vw - 32px));
+  padding: 12px 14px;
+  background: #ffffff;
+  color: #0b0b0b;
+  box-shadow: 0 0 0 1px #0b0b0b;
+  font: 500 12px/18px var(--font-mono);
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+.sam-read p {
+  margin: 0;
+}
+.sam-read b {
+  font-weight: 600;
+  color: var(--color-sel);
+}
+@media (max-width: 720px) {
+  .sam-read {
+    left: 16px;
+    padding: 10px 12px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+}
+/* what it watches is a grey picture; the Machine's margin readout is not its to show */
+html.sam main img {
+  filter: grayscale(1) contrast(1.1);
+}
+html.sam .track,
+html.sam .track-box {
+  display: none;
+}
+/* its mark for a pointer: the black triangle, point down, the point where it lands */
+html.sam,
+html.sam * {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='18' viewBox='0 0 20 18'%3E%3Cpath d='M1 1h18L10 17z' fill='%230b0b0b' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E")
+      10 17,
+    auto !important;
+}
+
+/* ---------- a record, read under watch: the margin's readout and the paragraph being read ---------- */
+.track {
+  position: fixed;
+  bottom: 24px;
+  z-index: 25;
+  display: grid;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--edge-k);
+  font: 400 10px/14px var(--font-mono);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+.track b {
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.track span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.track i {
+  font-style: normal;
+}
+/* the subject's box: ink corners, never the yellow (that is for what the pointer or Tab is on) */
+.track-box {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 25;
+  pointer-events: none;
+  opacity: 0.45;
+  transition: transform 140ms var(--ease-mark, ease-out);
+  --m: var(--color-text);
+  background:
+    linear-gradient(var(--m), var(--m)) 0 0 / 8px 1px,
+    linear-gradient(var(--m), var(--m)) 0 0 / 1px 8px,
+    linear-gradient(var(--m), var(--m)) 100% 0 / 8px 1px,
+    linear-gradient(var(--m), var(--m)) 100% 0 / 1px 8px,
+    linear-gradient(var(--m), var(--m)) 0 100% / 8px 1px,
+    linear-gradient(var(--m), var(--m)) 0 100% / 1px 8px,
+    linear-gradient(var(--m), var(--m)) 100% 100% / 8px 1px,
+    linear-gradient(var(--m), var(--m)) 100% 100% / 1px 8px;
+  background-repeat: no-repeat;
+}
+@media (prefers-reduced-motion: reduce) {
+  .track-box {
+    transition: none;
+  }
+}
+@media print {
+  .track,
+  .track-box,
+  .sam-read,
+  .hop {
+    display: none !important;
+  }
+}

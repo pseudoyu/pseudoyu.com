@@ -1,8 +1,10 @@
 ---
 title: Notes - pseudoyu
-art: plum
 display: ''
+head: false
 ---
+
+<!-- @layout-full-width -->
 
 <SubNav />
 

@@ -1,5 +1,8 @@
 <script setup lang="ts">
+// floating-vue only where a tooltip is: not in every page's first script
+import { vTooltip } from 'floating-vue'
 import sponsors from '../data/sponsors-circles.json'
+import 'floating-vue/dist/style.css'
 
 const lastHovered = ref<string[]>([])
 

@@ -8,7 +8,14 @@ export const config = {
 const POST_ID = /^[1-9]\d{0,6}$/
 const FILE = /^(?:(?:photo|video|poster)-\d{1,2}|link)$/
 const PARAMS = new Set(['post', 'file'])
-const PASSED_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified']
+const PASSED_HEADERS = [
+  'content-type',
+  'content-length',
+  'content-range',
+  'accept-ranges',
+  'etag',
+  'last-modified',
+]
 // Exact types only: an SVG served from this origin could run script on the blog
 const MEDIA_TYPE = /^(?:image\/(?:jpeg|png|webp|gif)|video\/(?:mp4|webm))\s*(?:;|$)/i
 
@@ -22,19 +29,28 @@ export default async function handler(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams
   const id = params.get('post') ?? ''
   const file = params.get('file') ?? ''
-  if ([...params.keys()].some(name => !PARAMS.has(name)) || !POST_ID.test(id) || !FILE.test(file))
+  if ([
+    ...params.keys(),
+  ].some(name => !PARAMS.has(name)) || !POST_ID.test(id) || !FILE.test(file)) {
     return new Response('Bad request', { status: 400 })
+  }
 
   let target: string | undefined
   try {
     const post = await fetchPost(Number(id))
-    target = post ? mediaOf(post, file) : undefined
+    target = post
+      ? mediaOf(post, file)
+      : undefined
   }
   catch {
     return new Response('Telegram is unavailable', { status: 502 })
   }
-  if (!target)
-    return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
+  if (!target) {
+    return new Response('Not found', {
+      status: 404,
+      headers: { 'cache-control': 'no-store' },
+    })
+  }
   if (!isTelegramMedia(target))
     return new Response('Not allowed', { status: 403 })
 
@@ -42,7 +58,12 @@ export default async function handler(request: Request): Promise<Response> {
   let upstream: Response
   try {
     // A followed redirect could land outside Telegram's CDN; a 3xx fails the type check below
-    upstream = await fetch(target, { headers: range ? { range } : {}, redirect: 'manual' })
+    upstream = await fetch(target, {
+      headers: range
+        ? { range }
+        : {},
+      redirect: 'manual',
+    })
   }
   catch {
     return new Response('Upstream fetch failed', { status: 502 })

@@ -14,3 +14,4 @@ drafts
 *.log
 src/data/sponsors-circles.json
 .cache
+scripts/.machine-index-cache

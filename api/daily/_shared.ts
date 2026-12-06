@@ -3,8 +3,10 @@
 
 // The public Telegram channel behind /daily, and the timezone its posts are shown in
 export const CHANNEL = 'pseudoyulife'
-export const TIMEZONE = 'Asia/Shanghai'
+export const TIMEZONE = 'Asia/Tokyo'
 export const SITE = 'https://www.pseudoyu.com'
+// Yu's own Telegram account: its replies in the channel's discussion show as ADMIN
+export const ADMIN_USERNAME = 'pseudoyu'
 
 export interface DailyImage {
   url: string
@@ -44,6 +46,30 @@ export interface DailyPage {
   posts: DailyPost[]
   before?: number
   after?: number
+}
+
+/**
+ * One reply in a post's Telegram discussion, as the page may see it: never a name, username,
+ * avatar, user or message id, or a link to the comment
+ */
+export interface DailyComment {
+  /** 'NNN-NN-NNNN', the same for one person on every post; 'ADMIN' for Yu and the channel */
+  designation: string
+  admin: boolean
+  /** ISO */
+  time: string
+  /** Allowlisted HTML; mentions are designations, '@ADMIN' or '[REDACTED]' */
+  html: string
+  kind: 'text' | 'photo' | 'sticker' | 'voice' | 'video' | 'file'
+  /** The designation of the comment it answers, when that one is on the page */
+  replyTo?: string
+}
+
+/** GET /api/daily/comments?post= */
+export interface DailyDiscussion {
+  comments: DailyComment[]
+  /** Telegram's count, more than comments.length past the first 50 */
+  total: number
 }
 
 // Only Telegram's media CDN, so the proxy never becomes an open relay
@@ -109,11 +135,16 @@ const partsFormat = new Intl.DateTimeFormat('en-US', {
   hourCycle: 'h23',
 })
 
-/** The timeline groups posts by year and month and shows day and time beside each one, in Shanghai time */
+/** The timeline groups posts by year and month and shows day and time beside each one, in Tokyo time */
 export function dailyDateParts(datetime: string): DailyDateParts {
   const parts = partsFormat.formatToParts(new Date(datetime))
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)?.value ?? ''
-  return { year: part('year'), month: part('month'), day: part('day'), time: `${part('hour')}:${part('minute')}` }
+  return {
+    year: part('year'),
+    month: part('month'),
+    day: part('day'),
+    time: `${part('hour')}:${part('minute')}`,
+  }
 }
 
 export function formatDailyDate(datetime: string): string {

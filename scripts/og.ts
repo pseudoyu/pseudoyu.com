@@ -139,7 +139,9 @@ export async function generateOGImage(options: OGImageOptions, outputPath: strin
   }
 
   // If no fonts loaded, use a fallback font name that Satori can handle
-  const fontFamily = fonts.length > 0 ? 'Noto Sans SC' : 'Arial, sans-serif'
+  const fontFamily = fonts.length > 0
+    ? 'Noto Sans SC'
+    : 'Arial, sans-serif'
 
   // Create SVG using Satori
   const svg = await satori(
