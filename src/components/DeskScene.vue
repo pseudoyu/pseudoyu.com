@@ -134,8 +134,24 @@ function onFed(row: { head: string, text: string, to: string }) {
       }
   fed.value = row
   clearTimeout(fedTimer)
-  fedTimer = setTimeout(() => (fed.value = null), 9000)
+  fedTimer = setTimeout(unfeed, 9000)
 }
+// it goes when the hand does something else: Esc, a press outside it, another thing aimed or opened. Focus that was in
+// it goes back to the printer's button
+function unfeed() {
+  if (!fed.value)
+    return
+  const back = !!root.value?.querySelector('.pop.fed')?.contains(document.activeElement)
+  fed.value = null
+  clearTimeout(fedTimer)
+  if (back)
+    root.value?.querySelector<HTMLElement>('.keys [data-id="printer"]')?.focus({ preventScroll: true })
+}
+// a press lands before the desk acts (on the release), so a press on the printer shuts this one and feeds the next
+useEventListener('pointerdown', (e) => {
+  if (fed.value && !(e.target as Element | null)?.closest?.('.pop.fed'))
+    unfeed()
+}, { capture: true })
 
 // ---- line 4, lifted ----
 const phoneUp = ref(false)
@@ -174,6 +190,16 @@ function shut() {
 const rew = ref(0)
 const hour = ref('')
 const offer = ref<{ no: string, title: string, path: string } | { none: true } | null>(null)
+// the intercept goes when another thing on the desk is aimed or opened
+watch([
+  () => mk.value?.id,
+  phoneUp,
+  reading,
+  offer,
+], ([id, up, r, o], [, wasUp, wasR, wasO]) => {
+  if ((id && id !== 'printer') || (up && !wasUp) || (r && !wasR) || (o && !wasO))
+    unfeed()
+})
 let peak = 0
 let offerTimer: ReturnType<typeof setTimeout> | undefined
 const readList = useLocalStorage<string[]>('machine.read', [])
@@ -201,6 +227,8 @@ function onKey(e: KeyboardEvent) {
     e.preventDefault()
     return shut()
   }
+  if (e.key === 'Escape' && e.type === 'keydown' && fed.value)
+    return unfeed()
   // a print held up: the arrows go through the pile
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.type === 'keydown' && reading.value?.kind === 'print') {
     e.preventDefault()
@@ -366,7 +394,7 @@ onUnmounted(() => {
         v-if="live"
         :mk="mk" :label="mkLabel" :line="mkLine" :glows="glows" :rew="rew" :hour="hour" :offer="offer"
         :phone-up="phoneUp" :answered="answered" :reading="reading" :fed="fed" :fed-at="fedAt"
-        @shut="shut" @dismiss="offer = null" @unfeed="fed = null"
+        @shut="shut" @dismiss="offer = null" @unfeed="unfeed"
       />
     </div>
     <ol class="keys" aria-label="On the desk">
@@ -596,6 +624,12 @@ html.desk3d .keys,
   }
   .looks {
     display: flex;
+  }
+}
+/* a finger at any width: the strip a thumb tall (the steps and the looks are .btn and .seg, 44 by the site's rule) */
+@media (pointer: coarse) {
+  .bar-strip {
+    height: 44px;
   }
 }
 @media (max-width: 720px) {

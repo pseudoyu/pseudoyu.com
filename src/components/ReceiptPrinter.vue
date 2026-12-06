@@ -293,7 +293,7 @@ a.it:hover {
   font: 400 11px/16px var(--font-mono);
   color: var(--color-text-muted);
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) {
   .btns button {
     height: 44px;
     padding: 0 14px;

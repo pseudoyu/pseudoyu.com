@@ -676,7 +676,9 @@ const leaves = computed(() => {
   .sleeves {
     grid-template-columns: repeat(4, 56px);
   }
-  /* links in the readouts get a finger's height without moving the lines */
+}
+/* links in the readouts get a finger's height without moving the lines, on a touch screen of any width */
+@media (max-width: 720px), (pointer: coarse) {
   .cap a,
   .cal a {
     display: inline-block;

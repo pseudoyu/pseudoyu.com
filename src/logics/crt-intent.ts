@@ -197,8 +197,9 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\#]/g, '\\$&')
 /**
  * The records whose title, file name or topic hold the words. Latin words match whole ("so" is not in "Solidity"), with
  * a plural; a short Chinese run whole, or by half its pairs of characters, and a run of four or more as the pairs some
- * title holds, each a word of its own (东京生活: 东京, 生活). Ranked by how many of the words a record holds; one holding
- * under half of them is no match, but a word few records hold still points at those: the closest
+ * title holds, each a word of its own (东京生活: 东京, 生活). Ranked by how many of the words a record holds, then, among
+ * those split words, by the rarer one (东京 before 生活, which half the archive holds); one holding under half of them is
+ * no match, but a word few records hold still points at those: the closest
  */
 function search<R extends Rec>(l: string, records: R[]): Intent<R> {
   const words = [
@@ -208,8 +209,9 @@ function search<R extends Rec>(l: string, records: R[]): Intent<R> {
   if (!words.length && !runs.length)
     return none(records)
   const titles = records.map(r => r.title.toLowerCase())
-  // each word as a test on a record: 3 in the title, 2 a topic, 1 the file name only (or half a short Chinese run's pairs)
-  const tests: [string, (r: R, title: string) => number][] = [
+  // each word as a test on a record: 3 in the title, 2 a topic, 1 the file name only (or half a short Chinese run's pairs);
+  // a third field marks a word split out of a long Chinese run
+  const tests: [string, (r: R, title: string) => number, true?][] = [
     ...words.map((w): [string, (r: R, title: string) => number] => {
       const re = new RegExp(`(?<![a-z0-9])${escape(w.length > 3
         ? w.replace(/(?<!s)s$/, '')
@@ -225,7 +227,7 @@ function search<R extends Rec>(l: string, records: R[]): Intent<R> {
               : 0,
       ]
     }),
-    ...runs.flatMap((run): [string, (r: R, title: string) => number][] => {
+    ...runs.flatMap((run): [string, (r: R, title: string) => number, true?][] => {
       const pairs = Array.from({ length: run.length - 1 }, (_, i) => run.slice(i, i + 2))
       if (run.length < 4) {
         return [
@@ -249,6 +251,7 @@ function search<R extends Rec>(l: string, records: R[]): Intent<R> {
             (_, title) => title.includes(p)
               ? 3
               : 0,
+            true,
           ])
         : [
             [
@@ -262,13 +265,18 @@ function search<R extends Rec>(l: string, records: R[]): Intent<R> {
     r,
     s: tests.map(([, t]) => t(r, titles[i])),
   }))
+  // how many records hold each word
+  const holders = tests.map((_, k) => scored.filter(x => x.s[k]).length)
   const rank = (held: (s: number[]) => number) => scored
     .map(x => ({
       r: x.r,
       held: held(x.s),
+      rare: x.s.reduce((a, v, k) => v && tests[k][2]
+        ? a + 1 / holders[k]
+        : a, 0),
       sum: x.s.reduce((a, b) => a + b, 0),
     }))
-    .sort((a, b) => b.held - a.held || b.sum - a.sum)
+    .sort((a, b) => b.held - a.held || b.rare - a.rare || b.sum - a.sum)
   const found = rank(s => s.filter(Boolean).length).filter(x => x.held * 2 >= tests.length)
   if (found.length) {
     return {
@@ -282,10 +290,7 @@ function search<R extends Rec>(l: string, records: R[]): Intent<R> {
   }
   // under half the words anywhere; the words a tenth of the records or fewer hold (three at least) still say something
   const few = Math.max(3, Math.ceil(records.length / 10))
-  const strong = tests.map((_, k) => k).filter((k) => {
-    const n = scored.filter(x => x.s[k]).length
-    return n && n <= few
-  })
+  const strong = tests.map((_, k) => k).filter(k => holders[k] && holders[k] <= few)
   if (!strong.length)
     return none(records)
   const close = rank(s => strong.filter(k => s[k]).length).filter(x => x.held)

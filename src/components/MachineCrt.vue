@@ -1707,6 +1707,7 @@ html.sam .glass {
   .chs.seg > .ch,
   .key {
     min-height: 44px;
+    min-width: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

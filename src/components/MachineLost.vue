@@ -183,6 +183,21 @@ onMounted(() => {
 .leaf .t {
   font: var(--type-body);
 }
+/* a finger: the reveal and every guess a thumb tall, the line's place held at that height */
+@media (pointer: coarse) {
+  .clue {
+    min-height: 44px;
+  }
+  .clue button {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .leaf {
+    min-height: 44px;
+    align-items: center;
+  }
+}
 @media (max-width: 720px) {
   .clue {
     min-height: 60px;
@@ -195,6 +210,8 @@ onMounted(() => {
   }
   .leaf {
     flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
     gap: 0;
   }
 }

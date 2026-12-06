@@ -108,6 +108,35 @@ onKeyStroke('Escape', (e) => {
     e.preventDefault()
   }
 })
+
+// a dialog: focus goes to its close on open, Tab goes round its buttons while it is up, and on close focus goes back
+// to the image that opened it
+const viewer = ref<HTMLElement>()
+let opener: HTMLImageElement | undefined
+watch(imageModel, async (img, was) => {
+  if (img && !was) {
+    opener = img
+    await nextTick()
+    // opened by a pointer (an image takes no keys), so no ring until a key moves it
+    viewer.value?.querySelector<HTMLElement>('.x[aria-label="Close"]')?.focus({ focusVisible: false } as FocusOptions)
+  }
+  else if (!img && opener) {
+    if (!opener.hasAttribute('tabindex'))
+      opener.tabIndex = -1
+    opener.focus({ preventScroll: true })
+    opener = undefined
+  }
+})
+function trap(e: KeyboardEvent) {
+  if (e.key !== 'Tab' || !viewer.value)
+    return
+  const all = Array.from(viewer.value.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+  const i = all.indexOf(document.activeElement as HTMLButtonElement)
+  e.preventDefault()
+  all[(i + (e.shiftKey
+    ? -1
+    : 1) + all.length) % all.length]?.focus()
+}
 </script>
 
 <template>
@@ -128,7 +157,10 @@ onKeyStroke('Escape', (e) => {
     <FindsLayer />
   </ClientOnly>
   <Transition name="fade">
-    <div v-if="imageModel" class="viewer" @click="imageModel = undefined">
+    <div
+      v-if="imageModel" ref="viewer" class="viewer" role="dialog" aria-modal="true" :aria-label="`Image: ${imageAlt || imageModel.alt || 'untitled'}`"
+      @click="imageModel = undefined" @keydown="trap"
+    >
       <figure class="win lb">
         <div class="wbar">
           <span class="ell">{{ imageAlt || 'Image' }}</span><span class="grow" />
@@ -189,6 +221,11 @@ onKeyStroke('Escape', (e) => {
   border: 0;
   color: var(--color-title-dim);
   cursor: pointer;
+}
+/* the ring inside the key: the bar clips anything outside it */
+.lb .x:focus-visible {
+  outline-offset: -4px;
+  box-shadow: none;
 }
 .lb .x:disabled {
   opacity: 0.35;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { found } from '~/logics/finds'
 import { ringing as called, jst, machineRecords, notice, recordNo, useVisitor } from '~/logics/machine'
+import { sky, skyMode } from '~/logics/sky'
 import { ringTone } from '~/logics/sound'
 
 // Line 4: a payphone from the same maker as the CRT. Lift the handset and the two lines appear (the two Cal.com
@@ -20,7 +21,7 @@ let hookT: ReturnType<typeof setTimeout> | undefined
 // a called record's title, a word at a time
 const reading = ref('')
 // idle, the display is a clock: Tokyo time, read once a second (useNow's own clock is a frame loop, and it takes no
-// `interval`)
+// `interval`); with the sky set to a time (DAY, NIGHT or one picked on the dial), that time, as the top line says
 const now = useNow({
   scheduler: cb => useIntervalFn(cb, 1000),
 })
@@ -35,7 +36,9 @@ const lcd = computed(() => {
   if (!d) {
     return ringing.value
       ? 'RINGING'
-      : `${jst(now.value.toISOString()).slice(11, 16)} JST`
+      : `${skyMode.value === 'live'
+        ? jst(now.value.toISOString()).slice(11, 16)
+        : sky.value.jst} JST`
   }
   if (d.slice(-4) === no.value)
     return 'THAT\'S YOU'
@@ -237,9 +240,9 @@ function coil(ax: number, ay: number, cx: number, cy: number, bx: number, by: nu
   }
   return `M${pts.join('L')}`
 }
-// the handset fills the cradle, so where its mouthpiece ends up depends on the phone's height (taller on a phone, for 44px keys);
-// on a phone it is lifted less far to the left, so it stays on the screen
-const small = useMediaQuery('(max-width: 720px)')
+// the handset fills the cradle, so where its mouthpiece ends up depends on the phone's height (taller on a phone or any
+// touch screen, for 44px keys); on a phone it is lifted less far to the left, so it stays on the screen
+const small = useMediaQuery('(max-width: 720px), (pointer: coarse)')
 const size = computed(() => small.value
   ? [260, 372, 48]
   : [224, 296, 64])
@@ -651,7 +654,7 @@ html.dark :is(.ear, .mouth)::after {
 .call a.tr:hover .u {
   color: inherit;
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) {
   .booth {
     --w: 260px;
     --h: 372px;

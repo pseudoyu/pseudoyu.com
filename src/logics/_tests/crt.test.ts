@@ -304,6 +304,27 @@ describe('the search behind a question', () => {
     assert.deepEqual(a.k === 'list' && a.hits.map(r => r.no), [3, 1, 2])
   })
 
+  it('puts a run\'s rarer word before its common one, so 生活 alone does not drown 东京', () => {
+    // newest first: four records hold only 生活, then one only 东京, the oldest holds both
+    const cn: Rec[] = [
+      ['/a', '被遗忘的生活一隅'],
+      ['/b', '工作随想与被吞噬的生活'],
+      ['/c', '生活之书与读书笔记'],
+      ['/d', '生活的界限'],
+      ['/e', '日本旅行小记 - 东京'],
+      ['/f', '在东京的生活'],
+    ].map(([path, title], i) => ({
+      path,
+      title,
+      date: '2023-01-01T12:00:00+09:00',
+      no: 6 - i,
+    }))
+    const a = intent('东京生活', cn, 2026)
+    assert.equal(a.k, 'list')
+    // the record holding both parts of the run, then the one holding the rarer part, then the common part's
+    assert.deepEqual(a.k === 'list' && a.hits.map(r => r.no), [1, 2, 6])
+  })
+
   it('finds a long Chinese phrase by half its pairs of characters', () => {
     const a = q('智能合约的开发框架')
     assert.equal(a.k, 'list')

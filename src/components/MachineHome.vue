@@ -390,15 +390,18 @@ const stats = analysis(records)
   .watch-box {
     height: 1445px;
   }
+  .box-tapes {
+    height: 459px;
+  }
+}
+/* the printer's and the phone's touch sizes (ReceiptPrinter.vue, PhoneBooth.vue) */
+@media (max-width: 720px), (pointer: coarse) {
   .box-printer {
     height: 283px;
   }
   .box-booth {
     width: 260px;
     height: 372px;
-  }
-  .box-tapes {
-    height: 459px;
   }
 }
 @media (max-width: 640px) {

@@ -30,6 +30,23 @@ const unit = computed(() => width.value
   ? PX.w / width.value
   : 1)
 
+// on a touch screen Bear and the admin reach out to a thumb's 44px round their drawn boxes; not while a cell is being
+// picked, where the cells beside the admin are the targets
+const coarse = useMediaQuery('(pointer: coarse)')
+function thumb(x: number, y: number, w: number, h: number, wide = true) {
+  const m = coarse.value && wide
+    ? 44 * unit.value
+    : 0
+  const W = Math.max(w, m)
+  const H = Math.max(h, m)
+  return {
+    x: x + (w - W) / 2,
+    y: y + (h - H) / 2,
+    width: W,
+    height: H,
+  }
+}
+
 const toPx = ([x, y]: number[]): [number, number] => [PX.x + x * PX.cm, PX.y + y * PX.cm]
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1]
 
@@ -487,7 +504,7 @@ const plannedPts = computed(() => planned.value.map(c => toPx(cmOf(c)).join(',')
       </g>
       <g class="bear" data-lock="asset · bear · k-9, keeps the house">
         <rect
-          class="hit" x="187" y="273" width="24" height="35" role="button" tabindex="0" aria-label="Bear, the dog"
+          class="hit" v-bind="thumb(187, 273, 24, 35)" role="button" tabindex="0" aria-label="Bear, the dog"
           @click="meet" @keydown.enter.prevent="meet" @keydown.space.prevent="meet"
         />
         <rect class="box" x="187.5" y="273.5" width="23" height="34" />
@@ -560,7 +577,7 @@ const plannedPts = computed(() => planned.value.map(c => toPx(cmOf(c)).join(',')
         <text x="0" y="4">{{ hoverTag.t }}</text>
       </g>
       <rect
-        v-if="props.play" ref="adminEl" class="hit-admin" :x="pos[0] - 11" :y="pos[1] - 27" width="22" height="31" role="button" tabindex="0"
+        v-if="props.play" ref="adminEl" class="hit-admin" v-bind="thumb(pos[0] - 11, pos[1] - 27, 22, 31, mode !== 'pick')" role="button" tabindex="0"
         :aria-label="mode === 'pick' ? 'Choose where the admin goes: arrow keys, then Enter; Esc cancels' : 'The admin: play a turn'"
         @click="onAdmin" @keydown.enter.prevent="onAdminKey" @keydown.space.prevent="onAdminKey"
       />

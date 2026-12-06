@@ -520,7 +520,7 @@ html.dark .sect-glyph .g-ink {
   color: var(--color-text);
   box-shadow: inset 2px 0 var(--color-text);
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) {
   .rail-fold summary {
     height: 44px;
   }
@@ -849,18 +849,50 @@ main .sect :is(.hd > .a, .next > .a, .more .a, .more > a) {
   height: var(--ctl-icon);
   flex: none;
 }
-/* touch: every control is at least a thumb tall, whatever its size on a desk */
+/* touch: every control is at least a thumb tall and a thumb wide, whatever its size on a desk and whatever the
+   screen's width (a tablet or a phone on its side is as coarse as a phone) */
 @media (pointer: coarse) {
   .bar {
     min-height: var(--ctl-touch);
   }
-  :is(.btn, .seg > *, .plate, .bar .nav, .bar .cell) {
+  :is(.btn, .seg > *, .plate, .bar .nav, .bar .cell, .bar .brand) {
     min-height: var(--ctl-touch);
+  }
+  :is(.btn, .bar .nav) {
+    min-width: var(--ctl-touch);
+    justify-content: center;
+  }
+  a.tr:not(.head):not(.band),
+  .rail a {
+    min-height: var(--ctl-touch);
+    align-content: center;
   }
   :is(.hd > .a, .next > .a, .more .a, .more > a, .crumb a, .foot nav a) {
     display: inline-flex;
     align-items: center;
     min-height: var(--ctl-touch);
+  }
+  .crumb {
+    align-items: center;
+  }
+  /* a short word (~, Home, cd ..) keeps its place in the line and reaches past it to a thumb's width; the ::after is
+     free on a screen without hover (the acquire marks are hover's) */
+  :is(.hd > .a, .next > .a, .more .a, .more > a, .crumb a, .foot nav a) {
+    position: relative;
+  }
+  :is(.hd > .a, .next > .a, .more .a, .more > a, .crumb a, .foot nav a)::before {
+    content: '';
+    position: absolute;
+    inset: 0 min(0px, calc((100% - var(--ctl-touch)) / 2));
+  }
+  /* a link in a fact's line reaches both ways, over the lines round it, which have nothing to press */
+  .facts dd a {
+    position: relative;
+  }
+  .facts dd a::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - var(--ctl-touch)) / 2));
   }
 }
 /* objects stand on the window: their own bevels give the depth, no cast shadow */
@@ -1357,6 +1389,19 @@ html.dark .prose figure img {
   font: 500 11px/16px var(--font-mono);
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
+}
+/* an image that opens at full size says so: the magnifier under a mouse, one more word in its caption under a finger */
+.prose img:not(.no-preview) {
+  cursor: zoom-in;
+}
+.prose :is(a, button) img {
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .prose .fig:has(img:not(.no-preview)) .figcap::after {
+    content: ' · Tap to enlarge';
+    text-transform: uppercase;
+  }
 }
 a.item {
   opacity: 1;

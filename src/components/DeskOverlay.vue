@@ -493,6 +493,11 @@ figcaption {
   .row {
     min-height: 44px;
   }
+  /* the close is a thumb's (the site's .btn rule), so the text keeps clear of it */
+  .offer,
+  .fed {
+    padding-right: 60px;
+  }
 }
 @media (max-width: 720px) {
   .reading,
