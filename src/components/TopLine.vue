@@ -95,7 +95,7 @@ const { height: nlH } = useElementSize(nl, undefined, { box: 'border-box' })
     <RouterLink class="brand" to="/" title="pseudoyu.com" data-lock="">
       <i aria-hidden="true" />
       <span v-if="samaritanOn">SAMARITAN</span>
-      <span v-else-if="machineView" class="mvb">THE MACHINE'S VIEW<span class="watch"> · WATCHING PSEUDOYU</span></span>
+      <span v-else-if="machineView" class="mvb"><span class="mvl">THE MACHINE'S </span>VIEW<span class="watch"> · WATCHING PSEUDOYU</span></span>
       <span v-else>PSEUDOYU</span>
     </RouterLink>
     <nav class="navs" aria-label="Sections">
@@ -238,6 +238,12 @@ a.nl:hover {
 @media (min-width: 1700px) {
   .watch {
     display: inline;
+  }
+}
+/* a phone's strip has room for one word: VIEW, no wider than PSEUDOYU, so Menu stays on the screen */
+@media (max-width: 480px) {
+  .mvl {
+    display: none;
   }
 }
 /* the day and god mode's clock: tabular, so the count never moves the cells beside it */

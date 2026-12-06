@@ -97,7 +97,8 @@ export default defineConfig({
           },
           defaultColor: false,
           cssVariablePrefix: '--s-',
-          // the Machine's screens have no green: vitesse's greens become blue and brown, 5.5:1 or more in both looks
+          // the Machine's screens have no green: vitesse's greens become blue and brown, 5.5:1 or more in both looks; its
+          // pale greys and browns (comments, punctuation, numbers) are darkened to 4.5:1 or more on the code's ground
           colorReplacements: {
             'vitesse-light': {
               '#1e754f': '#2b4c7e',
@@ -106,6 +107,12 @@ export default defineConfig({
               '#22863a': '#335f8f',
               '#2e8f82': '#2f6f8a',
               '#f0fff4': '#eef3fa',
+              '#a0ada0': '#707070',
+              '#999999': '#6e6e6e',
+              '#b56959': '#9a4e40',
+              '#b5695977': '#9a4e40',
+              '#b07d48': '#8a5a2a',
+              '#998418': '#76660e',
             },
             'vitesse-dark': {
               '#4d9375': '#8fb0e0',
@@ -115,6 +122,7 @@ export default defineConfig({
               '#4c9a91': '#6a9fbf',
               '#1c6b48': '#4f7fb0',
               '#144620': '#1f3550',
+              '#666666': '#8a8a8a',
             },
           },
           transformers: [
