@@ -1,0 +1,775 @@
+/* POI tokens, after poi-theme themes/css/tokens.css (poi.pseudoyu.com). The site switches Paper/Screen with html.dark
+   (isDark) and Samaritan with html.sam. Where the site parts from the theme (look v2): the window is a clean sheet
+   (--color-bg) on the sky (below), wells a shade lighter; the theme's beige stays on the hardware (--plastic-*). */
+:root {
+  --desk: #050505;
+  --color-bg: #f6f3ec;
+  --color-face: #ece7dc;
+  --color-surface: #fcfbf7;
+  --color-surface-2: #f0ece3;
+  --color-fill: #e4dfd3;
+  --color-fill-strong: #d7d0c1;
+  --color-text: #16161a;
+  --color-text-secondary: #3a3834;
+  --color-text-muted: #5c5850;
+  --edge-hi: #ffffff;
+  --edge-lo: #a39b88;
+  --edge-k: #3b362d;
+  --edge-hot: #ffffff;
+  --win-drop: rgba(12, 20, 38, 0.32);
+  --color-sel: #f2e02a;
+  --color-on-sel: #0a0a0a;
+  --color-mark: #f1e68c;
+  --color-title: #0e0e0d;
+  --color-title-text: #f2e02a;
+  --color-title-dim: #b5b5b1;
+  --color-primary-a: #3a3933;
+  --color-primary-b: #0e0e0d;
+  --color-primary-text: #f2e02a;
+  --color-primary-edge: #000000;
+  --primary-raise: inset 1px 1px rgba(255, 255, 255, 0.28), inset -1px -1px rgba(0, 0, 0, 0.5);
+  --press: inset 1px 1px var(--edge-lo), inset 2px 2px var(--well-shade), inset -1px -1px var(--edge-hi);
+  --color-badge-text: #e2e2df;
+  --color-caret: var(--color-term-accent);
+  --color-link: #1f3a8a;
+  --color-danger: #a3261c;
+  --color-ok: #2a6436;
+  --color-warn: #6e4f00;
+  --color-term: #0c1a3d;
+  --color-term-text: #ece4cf;
+  --color-term-dim: #8d93a8;
+  --color-term-edge: #2a3f73;
+  --color-term-accent: #f2e02a;
+  --face-a: #f3efe6;
+  --face-b: #e2dccf;
+  --face-hover-a: #faf8f3;
+  --face-hover-b: #ebe6db;
+  --face-press: #d8d1c2;
+  /* the hardware's plastic: CRT, phone, printer and tape deck cases */
+  --color-plastic: #d4ccb8;
+  --color-plastic-edge: #8c8471;
+  --plastic-a: #dfd8c6;
+  --plastic-b: #cbc2ab;
+  --plastic-c: #bdb49d;
+  --plastic-hi: #f6f1e4;
+  --well-shade: rgba(59, 54, 45, 0.08);
+  --raise: inset 1px 1px var(--edge-hi), inset -1px -1px var(--edge-lo);
+  --well: inset 1px 1px var(--edge-k), inset 2px 2px var(--well-shade);
+  --well-edge: var(--edge-lo) var(--edge-hi) var(--edge-hi) var(--edge-lo);
+  --groove-a: var(--edge-lo);
+  --groove-b: var(--edge-hi);
+  --mark: #f2e02a;
+  --mark-key: #0e0e0d;
+  --bar-bg: #050505;
+  --bar-text: #e2e2df;
+  --bar-dim: #8b8b88;
+  --bar-line: #3c3c3a;
+  --bar-brand: #f2e02a;
+  --bar-well: #000 var(--bar-line) var(--bar-line) #000;
+  --ime-bg: #101010;
+  --ime-edge: #3c3c3a;
+  --ime-text: #f4f4f2;
+  --ime-dim: #8b8b88;
+  --ime-sel: #f2e02a;
+  --ime-on-sel: #0a0a0a;
+  --ime-pre: #f2e02a;
+  --font-body:
+    'IBM Plex Sans', 'IBM Plex Sans Fallback', 'PingFang SC', 'Hiragino Sans', 'Noto Sans CJK SC', 'Microsoft YaHei',
+    system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'IBM Plex Mono Fallback', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --type-label: 500 11px/16px var(--font-mono);
+  --type-data: 400 13px/20px var(--font-body);
+  --type-body: 400 15px/24px var(--font-body);
+  --type-title: 600 20px/28px var(--font-body);
+  --type-display: 600 40px/44px var(--font-body);
+  color-scheme: light;
+}
+
+/* the map round the window (SkySurround.vue, SkyMap.vue): Asakusa from overhead, its inks blended by the sun's elevation
+   in degrees, --sun, which index.html's head script and SkySurround set on html. Full night below -6 (where the page
+   turns Screen), full day from 6 up, dusk and dawn between. The ground (also html's, for overscroll), the river, the
+   lanes, streets and avenues, and the marks: cameras, labels, the graticule and the HUD */
+:root {
+  --sun: 30;
+  --sky-d: clamp(0%, (var(--sun) + 6) * 8.333%, 100%);
+  --sky-bottom: color-mix(in oklab, #d2cfc6 var(--sky-d), #121314);
+  --sky-water: color-mix(in oklab, #b8bdbe var(--sky-d), #050505);
+  --sky-street: color-mix(in oklab, #bcb8ae var(--sky-d), #1d1f21);
+  --sky-line: color-mix(in oklab, #a8a397 var(--sky-d), #2b2e31);
+  --sky-road: color-mix(in oklab, #8a8579 var(--sky-d), #4b5056);
+  --sky-mark: color-mix(in oklab, #46423a var(--sky-d), #9a9da0);
+  --sky-hot: color-mix(in oklab, #16161a var(--sky-d), #ffffff);
+}
+
+/* Screen, the theme's dark look: a black screen with line frames (poi-theme tokens.css, data-appearance=dark) */
+html.dark {
+  --desk: #050505;
+  --color-bg: #0b0b0b;
+  --color-face: #1c1c1b;
+  --color-surface: #111110;
+  --color-surface-2: #181817;
+  --color-fill: #141414;
+  --color-fill-strong: #262625;
+  --color-text: #e2e2df;
+  --color-text-secondary: #c9c9c6;
+  --color-text-muted: #8b8b88;
+  --edge-hi: #3c3c3a;
+  --edge-lo: #000000;
+  --edge-k: #6e6e6b;
+  --edge-hot: #555552;
+  --win-drop: rgba(0, 0, 0, 0.45);
+  --color-sel: #f2e02a;
+  --color-on-sel: #0a0a0a;
+  --color-mark: #4d4712;
+  --color-title: #050505;
+  --color-title-text: #f2e02a;
+  --color-title-dim: #8b8b88;
+  --color-primary-a: #050505;
+  --color-primary-b: #050505;
+  --color-primary-text: #f2e02a;
+  --color-primary-edge: #6e6e6b;
+  --primary-raise: inset 1px 1px #3c3c3a, inset -1px -1px #000;
+  --color-link: #7daeff;
+  --color-danger: #ff453a;
+  --color-ok: #5ec98b;
+  --color-warn: #e3c04a;
+  --face-a: #262625;
+  --face-b: #171716;
+  --face-hover-a: #323230;
+  --face-hover-b: #1f1f1e;
+  --face-press: #0b0b0b;
+  --color-plastic: #1c1c1b;
+  --color-plastic-edge: #000000;
+  --plastic-a: #262625;
+  --plastic-b: #171716;
+  --plastic-c: #262625;
+  --plastic-hi: #3c3c3a;
+  --well-shade: rgba(0, 0, 0, 0.35);
+  --mark: #f2e02a;
+  --mark-key: #000000;
+  color-scheme: dark;
+}
+
+/* Samaritan, as the show draws it: the Machine's picture inverted, white with black type, flat 1px black lines, red for
+   what it targets. The terminals stay black screens (the CRT keeps its glass) */
+html.sam,
+html.dark.sam {
+  --desk: #d6d6d2;
+  /* Samaritan sees no map: the ground goes flat */
+  --sky-bottom: #d6d6d2;
+  --sky-water: transparent;
+  --sky-street: transparent;
+  --sky-line: transparent;
+  --sky-road: transparent;
+  --sky-mark: transparent;
+  --sky-hot: transparent;
+  --win-drop: transparent;
+  --color-bg: #f7f7f5;
+  --color-face: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #efefec;
+  --color-fill: #e4e4e0;
+  --color-fill-strong: #d6d6d2;
+  --color-text: #0b0b0b;
+  --color-text-secondary: #262626;
+  --color-text-muted: #5c5c59;
+  --edge-hi: #0b0b0b;
+  --edge-lo: #0b0b0b;
+  --edge-k: #0b0b0b;
+  --edge-hot: #0b0b0b;
+  --color-sel: #d71a24;
+  --color-on-sel: #ffffff;
+  --color-mark: #f4c6c8;
+  --color-title: #0b0b0b;
+  --color-title-text: #ffffff;
+  --color-title-dim: #9a9a96;
+  --color-primary-a: #ffffff;
+  --color-primary-b: #ffffff;
+  --color-primary-text: #0b0b0b;
+  --color-primary-edge: #d71a24;
+  --primary-raise: none;
+  --press: none;
+  --color-badge-text: #ffffff;
+  --color-caret: #d71a24;
+  --color-link: #0b0b0b;
+  --color-danger: #d71a24;
+  --color-ok: #2c6230;
+  --color-warn: #7a5d00;
+  --color-term: #0d0f0e;
+  --color-term-text: #dfe2dc;
+  --color-term-dim: #7b827c;
+  --color-term-edge: #3d423e;
+  --color-term-accent: #eceeea;
+  --face-a: #ffffff;
+  --face-b: #ffffff;
+  --face-hover-a: #efefec;
+  --face-hover-b: #efefec;
+  --face-press: #e4e4e0;
+  --color-plastic: #f7f7f5;
+  --color-plastic-edge: #0b0b0b;
+  --plastic-a: #f7f7f5;
+  --plastic-b: #f7f7f5;
+  --plastic-c: #f7f7f5;
+  --plastic-hi: #ffffff;
+  --well-shade: transparent;
+  --raise: inset 0 0 0 0 transparent;
+  --well: inset 0 0 0 0 transparent;
+  --well-edge: var(--edge-lo);
+  --groove-a: var(--edge-lo);
+  --groove-b: transparent;
+  --mark: #0b0b0b;
+  --mark-key: #ffffff;
+  --bar-bg: #ffffff;
+  --bar-text: #0b0b0b;
+  --bar-dim: #5c5c59;
+  --bar-line: #0b0b0b;
+  --bar-brand: #d71a24;
+  --bar-well: var(--bar-line);
+  --ime-bg: #ffffff;
+  --ime-edge: #0b0b0b;
+  --ime-text: #0b0b0b;
+  --ime-dim: #5c5c59;
+  --ime-sel: #d71a24;
+  --ime-on-sel: #ffffff;
+  --ime-pre: #0b0b0b;
+  color-scheme: light;
+}
+
+/* The control scale (sizes only, the site's own; brief-scale): one nav size, two button sizes, a floor for labels.
+   The small size is for dense tables and bezels only; on touch every hit area is at least --ctl-touch */
+:root {
+  --nav-fs: 15px;
+  --nav-h: 40px;
+  --ctl-h: 32px;
+  --ctl-fs: 14px;
+  --ctl-h-sm: 26px;
+  --ctl-fs-sm: 12px;
+  --ctl-icon: 16px;
+  --ctl-touch: 44px;
+  --link-fs: 14px;
+}
+
+/* Components, copied from poi-theme themes/css/poi.css (the block after the tokens) as poi.pseudoyu.com draws them.
+   Same values; the only changes: no .ime (the site has no input method), and .bar is the site's top strip. Keep in sync with poi-theme. */
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+}
+/* no paint of its own: the map (SkySurround.vue) shows through, html's is its ground colour for overscroll */
+body {
+  background: transparent;
+  color: var(--color-text);
+  font: var(--type-body);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+::selection {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.sec {
+  color: var(--color-text-secondary);
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.lbl {
+  font: var(--type-label);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.a {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* status line: the desk's own strip, readouts sit in sunken wells */
+.bar {
+  min-height: var(--nav-h);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  background: var(--bar-bg);
+  color: var(--bar-text);
+  box-shadow: inset 0 -1px var(--bar-line);
+  font: 400 13px/18px var(--font-body);
+  min-width: 0;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 10px;
+  font: 600 12px/18px var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bar-brand);
+  flex: none;
+}
+/* the mark: four corners around a point */
+.brand i {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  flex: none;
+  background:
+    linear-gradient(currentColor, currentColor) 0 0/5px 2px,
+    linear-gradient(currentColor, currentColor) 0 0/2px 5px,
+    linear-gradient(currentColor, currentColor) 100% 0/5px 2px,
+    linear-gradient(currentColor, currentColor) 100% 0/2px 5px,
+    linear-gradient(currentColor, currentColor) 0 100%/5px 2px,
+    linear-gradient(currentColor, currentColor) 0 100%/2px 5px,
+    linear-gradient(currentColor, currentColor) 100% 100%/5px 2px,
+    linear-gradient(currentColor, currentColor) 100% 100%/2px 5px,
+    linear-gradient(currentColor, currentColor) 50% 50%/4px 4px;
+  background-repeat: no-repeat;
+}
+.bar .nav {
+  height: var(--nav-h);
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--nav-fs);
+  color: var(--bar-text);
+  white-space: nowrap;
+}
+.bar .nav.on {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+.bar .cell {
+  height: var(--ctl-h-sm);
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 var(--ctl-fs-sm) / 1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bar-dim);
+  border: 1px solid;
+  border-color: var(--bar-well);
+  white-space: nowrap;
+  background: transparent;
+}
+.bar .cell b {
+  font-weight: 500;
+  color: var(--bar-text);
+}
+
+/* the window */
+.win {
+  position: relative;
+  max-width: 1160px;
+  margin: 36px auto 44px;
+  background: var(--color-bg);
+  border: 1px solid var(--edge-k);
+  box-shadow:
+    var(--raise),
+    2px 2px 0 var(--win-drop);
+}
+.wbar {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  background: var(--color-title);
+  color: var(--color-title-text);
+  font: 600 12px/1 var(--font-body);
+  white-space: nowrap;
+}
+.wbar .meta {
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-title-dim);
+}
+/* a window drawn inside the page is not the one in front: its name is dim, the accent stays on the front one */
+.wbar.back > span:first-child {
+  color: var(--color-title-dim);
+}
+.sect {
+  padding: 44px 48px;
+  border-top: 1px solid var(--groove-a);
+  box-shadow: inset 0 1px var(--groove-b);
+}
+.sect:first-of-type {
+  border-top: 0;
+  box-shadow: none;
+}
+.sect > .lbl {
+  display: block;
+  margin-bottom: 6px;
+}
+.sect h2 {
+  font: var(--type-title);
+  text-wrap: balance;
+}
+.sect .lead {
+  max-width: 640px;
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+/* corner marks: on the one thing in focus */
+.cmk {
+  position: relative;
+}
+.cmk::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  z-index: 2;
+  --m: var(--mark);
+  --o: var(--mark-key);
+  background:
+    linear-gradient(var(--m), var(--m)) 1px 1px/10px 2px,
+    linear-gradient(var(--m), var(--m)) 1px 1px/2px 10px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) 1px/10px 2px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) 1px/2px 10px,
+    linear-gradient(var(--m), var(--m)) 1px calc(100% - 1px) / 10px 2px,
+    linear-gradient(var(--m), var(--m)) 1px calc(100% - 1px) / 2px 10px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) calc(100% - 1px) / 10px 2px,
+    linear-gradient(var(--m), var(--m)) calc(100% - 1px) calc(100% - 1px) / 2px 10px,
+    linear-gradient(var(--o), var(--o)) 0 0/12px 4px,
+    linear-gradient(var(--o), var(--o)) 0 0/4px 12px,
+    linear-gradient(var(--o), var(--o)) 100% 0/12px 4px,
+    linear-gradient(var(--o), var(--o)) 100% 0/4px 12px,
+    linear-gradient(var(--o), var(--o)) 0 100%/12px 4px,
+    linear-gradient(var(--o), var(--o)) 0 100%/4px 12px,
+    linear-gradient(var(--o), var(--o)) 100% 100%/12px 4px,
+    linear-gradient(var(--o), var(--o)) 100% 100%/4px 12px;
+  background-repeat: no-repeat;
+}
+
+/* materials and controls */
+.raised {
+  background-color: var(--color-face);
+  border: 1px solid var(--edge-k);
+  box-shadow: var(--raise);
+}
+.sunken {
+  background-color: var(--color-surface);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: var(--well);
+}
+.btn {
+  height: var(--ctl-h);
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 var(--ctl-fs) / 18px var(--font-body);
+  color: var(--color-text);
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid var(--edge-k);
+  background-color: var(--color-face);
+  background-image: linear-gradient(var(--face-a), var(--face-b));
+  box-shadow: var(--raise);
+}
+.btn:hover {
+  background-image: linear-gradient(var(--face-hover-a), var(--face-hover-b));
+}
+.btn:active {
+  background-image: none;
+  background-color: var(--face-press);
+  box-shadow: var(--press);
+}
+.btn.primary {
+  background-image: linear-gradient(var(--color-primary-a), var(--color-primary-b));
+  color: var(--color-primary-text);
+  border-color: var(--color-primary-edge);
+  box-shadow: var(--primary-raise);
+  font-weight: 600;
+}
+.btn.sm {
+  height: var(--ctl-h-sm);
+  padding: 0 8px;
+  font-size: var(--ctl-fs-sm);
+}
+.seg {
+  display: inline-flex;
+}
+.seg > * {
+  height: var(--ctl-h);
+  padding: 0 12px;
+  margin-left: -1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 var(--ctl-fs) / 18px var(--font-body);
+  color: var(--color-text);
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid var(--edge-k);
+  background-color: var(--color-face);
+  background-image: linear-gradient(var(--face-a), var(--face-b));
+  box-shadow: var(--raise);
+}
+.seg > :first-child {
+  margin-left: 0;
+}
+.seg > .on {
+  background-image: none;
+  background-color: var(--face-press);
+  box-shadow: var(--press);
+  font-weight: 600;
+}
+.seg > .on::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--color-sel);
+  box-shadow: 0 0 0 1px var(--mark-key);
+  flex: none;
+}
+.field {
+  height: 28px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--color-surface);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: var(--well);
+  font: 400 13px/18px var(--font-body);
+  color: var(--color-text);
+  min-width: 0;
+}
+input.field,
+select.field {
+  width: 100%;
+  border-radius: 0;
+  outline: 0;
+  appearance: none;
+}
+.kbd {
+  font: 500 11px/16px var(--font-mono);
+  padding: 0 4px;
+  min-width: 18px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--edge-lo);
+  background: var(--color-surface);
+  display: inline-block;
+}
+.tag {
+  display: inline-block;
+  font: 600 10px/16px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0 6px;
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+  /* the yellow keeps a dark keyline, so it holds on the light sheet */
+  box-shadow: inset 0 0 0 1px var(--mark-key);
+  white-space: nowrap;
+}
+.tag.quiet {
+  background: transparent;
+  color: var(--color-text-muted);
+  box-shadow: inset 0 0 0 1px var(--edge-lo);
+}
+/* what the keyboard is on gets the four corners, as the pointer's target does */
+:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--mark-key);
+}
+
+/* a command to copy: the text in a sunken well, the button raised beside it */
+.cmd {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.cmd code {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 13px/20px var(--font-mono);
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: var(--well);
+}
+.cmd code .p {
+  color: var(--color-text-muted);
+  margin-right: 8px;
+  user-select: none;
+}
+.cmd .btn {
+  height: 36px;
+  margin-left: -1px;
+}
+.cmd.sm code {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.cmd.sm .btn {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* code and the terminal */
+.code {
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  white-space: pre;
+  font: 400 12.5px/20px var(--font-mono);
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: var(--well);
+}
+.code .k {
+  color: var(--color-link);
+}
+.code .c {
+  color: var(--color-text-muted);
+}
+.code .s {
+  color: var(--color-ok);
+}
+.term {
+  margin: 0;
+  padding: 10px 12px;
+  overflow: hidden;
+  white-space: pre;
+  font: 400 12.5px/20px var(--font-mono);
+  background: var(--color-term);
+  color: var(--color-term-text);
+  border: 1px solid var(--edge-k);
+}
+.term .p {
+  color: var(--color-term-accent);
+}
+.term .d {
+  color: var(--color-term-dim);
+}
+.term .ok {
+  color: var(--color-term-text);
+}
+.caret {
+  display: inline-block;
+  width: 8px;
+  height: 15px;
+  vertical-align: -3px;
+  background: var(--color-caret);
+}
+
+/* etched group box, its name sitting on the frame line */
+.group {
+  position: relative;
+  padding: 18px 16px 16px;
+  border: 1px solid var(--edge-lo);
+  box-shadow:
+    1px 1px 0 var(--groove-b),
+    inset 1px 1px 0 var(--groove-b);
+}
+.group > h3 {
+  position: absolute;
+  left: 10px;
+  top: -10px;
+  padding: 0 6px;
+  background: var(--color-bg);
+  font: 400 13px/20px var(--font-body);
+  color: var(--color-text-secondary);
+}
+
+/* tables: a sunken list with a raised header */
+.tbl {
+  background-color: var(--color-surface);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: var(--well);
+  padding: 1px;
+  font: var(--type-data);
+}
+.tr {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+}
+.tr.head {
+  min-height: 24px;
+  font: 600 12px/16px var(--font-body);
+  background: linear-gradient(var(--face-a), var(--face-b));
+  border-bottom: 1px solid var(--edge-k);
+  box-shadow: var(--raise);
+}
+.tr.band {
+  min-height: 26px;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font: var(--type-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tr.sel,
+a.tr:hover,
+a.tr:focus-visible {
+  background: var(--color-sel);
+  color: var(--color-on-sel);
+}
+.tr.sel .muted,
+.tr.sel .sec,
+a.tr:hover .muted,
+a.tr:hover .sec,
+a.tr:focus-visible .muted,
+a.tr:focus-visible .sec {
+  color: inherit;
+}
+.tr.sel .tag.quiet,
+a.tr:hover .tag.quiet,
+a.tr:focus-visible .tag.quiet {
+  color: inherit;
+  box-shadow: inset 0 0 0 1px currentColor;
+}

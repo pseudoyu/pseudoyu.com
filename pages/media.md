@@ -1,9 +1,12 @@
 ---
 title: Media Consumption - pseudoyu
 display: Media Consumption
-description: pseudoyu's Media Consumption
+subtitle: These are the ones I enjoyed, not exhaustive. And not necessarily recommendations.
+description: Books, anime, films, series and games pseudoyu enjoyed. Not exhaustive, not necessarily recommendations.
+cmd: 'ls media/'
+cmdNote: 'watched'
 ---
 
-<MediaConsumption />
+<!-- @layout-full-width -->
 
-<div class="op50 mt-10">These are the ones I enjoyed, not exhaustive. And not necessarily recommendations.</div>
+<MediaConsumption />

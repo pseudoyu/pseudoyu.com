@@ -1,5 +1,6 @@
 import type { FeedOptions, Item } from 'feed'
 import { dirname } from 'node:path'
+import ansis from 'ansis'
 import fg from 'fast-glob'
 import { Feed } from 'feed'
 import fs from 'fs-extra'
@@ -27,7 +28,7 @@ async function buildBlogRSS() {
 
   const options = {
     title: 'pseudoyu',
-    description: 'pseudoyu\'s Blog',
+    description: 'Posts by pseudoyu, indie developer & AI enthusiast in Asakusa, Tokyo. Since 2020.',
     id: 'https://www.pseudoyu.com/',
     link: 'https://www.pseudoyu.com/',
     copyright: 'CC BY-NC-SA 4.0 2020 © pseudoyu',
@@ -57,7 +58,8 @@ async function buildBlogRSS() {
           if (Number.isNaN(dateObj.getTime()))
             return
 
-          const html = markdown.render(content)
+          // ANSI escape codes in code blocks are not valid XML characters, so they must not reach the feed
+          const html = ansis.strip(markdown.render(content))
             .replace('src="/', `src="${DOMAIN}/`)
             // Internal links like /daily stay relative on the site; feed readers need the full URL
             .replace(/href="\/(?!\/)/g, `href="${DOMAIN}/`)

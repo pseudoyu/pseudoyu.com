@@ -1,5 +1,5 @@
 import type { PluginSimple as MarkdownItPlugin } from 'markdown-exit'
-import { basename, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import MarkdownItShiki from '@shikijs/markdown-exit'
 import { transformerNotationDiff, transformerNotationHighlight, transformerNotationWordHighlight } from '@shikijs/transformers'
 import { rendererRich, transformerTwoslash } from '@shikijs/twoslash'
@@ -24,10 +24,14 @@ import Exclude from 'vite-plugin-optimize-exclude'
 import SVG from 'vite-svg-loader'
 import { VueRouterAutoImports } from 'vue-router/unplugin'
 import VueRouter from 'vue-router/vite'
-import { generateOGImage } from './scripts/og.ts'
+import { MachineData } from './scripts/machine-data.ts'
+import { ogMeta, ogPages } from './scripts/og/pages.ts'
 import { slugify } from './scripts/slugify.ts'
+import { routeOf } from './src/logics/og.ts'
 
-const promises: Promise<any>[] = []
+const previews = new Map(ogPages().map(p => [p.route, p]))
+// every linked picture's size, read once by scripts/image-sizes.ts: the page holds each box before the picture comes
+const imageSizes: Record<string, [number, number]> = fs.readJSONSync('data/image-sizes.json', { throws: false }) ?? {}
 
 export default defineConfig({
   resolve: {
@@ -46,10 +50,13 @@ export default defineConfig({
   },
   plugins: [
     UnoCSS(),
+    // the book cipher and channel 5's notes, read from the posts and git at build time
+    MachineData(),
 
     VueRouter({
       extensions: ['.vue', '.md'],
       routesFolder: 'pages',
+      caseSensitive: false,
       // logs: true,
       extendRoute(route) {
         const path = route.components.get('default')
@@ -91,6 +98,34 @@ export default defineConfig({
           },
           defaultColor: false,
           cssVariablePrefix: '--s-',
+          // the Machine's screens have no green: vitesse's greens become blue and brown, 5.5:1 or more in both looks; its
+          // pale greys and browns (comments, punctuation, numbers) are darkened to 4.5:1 or more on the code's ground
+          colorReplacements: {
+            'vitesse-light': {
+              '#1e754f': '#2b4c7e',
+              '#1c6b48': '#2b4c7e',
+              '#59873a': '#7a4a2a',
+              '#22863a': '#335f8f',
+              '#2e8f82': '#2f6f8a',
+              '#f0fff4': '#eef3fa',
+              '#a0ada0': '#707070',
+              '#999999': '#6e6e6e',
+              '#b56959': '#9a4e40',
+              '#b5695977': '#9a4e40',
+              '#b07d48': '#8a5a2a',
+              '#998418': '#76660e',
+            },
+            'vitesse-dark': {
+              '#4d9375': '#8fb0e0',
+              '#80a665': '#d0a878',
+              '#5da994': '#a9b8d8',
+              '#85e89d': '#a9b8d8',
+              '#4c9a91': '#6a9fbf',
+              '#1c6b48': '#4f7fb0',
+              '#144620': '#1f3550',
+              '#666666': '#8a8a8a',
+            },
+          },
           transformers: [
             transformerTwoslash({
               explicitTrigger: true,
@@ -151,33 +186,43 @@ export default defineConfig({
         })
 
         md.use(GitHubAlerts as unknown as MarkdownItPlugin)
-      },
-      frontmatterPreprocess(frontmatter, options, id, defaults) {
-        (() => {
-          if (!id.endsWith('.md'))
-            return
-          const route = basename(id, '.md')
-          if (route === 'index' || frontmatter.image || !frontmatter.title)
-            return
 
-          // Try to extract the first image from markdown content
-          // Only match images hosted on image.pseudoyu.com/images/
-          const content = fs.readFileSync(id, 'utf-8')
-          const imageMatch = content.match(/!\[.*?\]\((https:\/\/image\.pseudoyu\.com\/images\/[^)]+)\)/)
-          if (imageMatch) {
-            frontmatter.image = imageMatch[1]
-            return
+        // a code block is a window: its language in the strip, Copy beside it (WrapperPost does the copying)
+        const fence = md.renderer.rules.fence!
+        md.renderer.rules.fence = (tokens, idx, ...rest) => {
+          const lang = md.utils.escapeHtml(tokens[idx].info.trim().split(/\s/)[0] || 'text')
+          const wrap = (html: string) => `<figure class="win code-win"><div class="wbar back"><span>${lang}</span><span class="grow"></span><button class="btn sm copy" type="button">Copy</button></div>${html}</figure>\n`
+          const out = fence(tokens, idx, ...rest)
+          return typeof out === 'string'
+            ? wrap(out)
+            : (out as Promise<string>).then(wrap)
+        }
+        // an image alone in its paragraph is a figure, numbered down the page: "FIG 01 · its alt" under it.
+        // An alt that is only a file name ("weekly_review_103") says nothing, so the number stands alone
+        const image = md.renderer.rules.image!
+        md.renderer.rules.image = (tokens, idx, options, env, self) => {
+          const size = imageSizes[tokens[idx].attrGet('src') ?? '']
+          if (size) {
+            tokens[idx].attrSet('width', String(size[0]))
+            tokens[idx].attrSet('height', String(size[1]))
           }
-
-          // Fallback: generate OG image if no image found in content
-          const path = `og/${route}.png`
-          promises.push(
-            fs.existsSync(`${id.slice(0, -3)}.png`)
-              ? fs.copy(`${id.slice(0, -3)}.png`, `public/${path}`)
-              : generateOg(frontmatter.title!.trim(), `public/${path}`),
-          )
-          frontmatter.image = `https://www.pseudoyu.com/${path}`
-        })()
+          const html = image(tokens, idx, options, env, self)
+          if (tokens.some((t, i) => i !== idx && !(t.type === 'text' && !t.content.trim()) && t.type !== 'softbreak'))
+            return html
+          env.fig = (env.fig || 0) + 1
+          const alt = tokens[idx].content.trim()
+          const said = alt && !/^[\w.-]+$/.test(alt)
+            ? ` · ${md.utils.escapeHtml(alt)}`
+            : ''
+          return `<span class="fig">${html}<span class="figcap">FIG ${String(env.fig).padStart(2, '0')}${said}</span></span>`
+        }
+      },
+      // every page's link preview (scripts/og/pages.ts): its card drawn by scripts/og/build.ts before this build, and
+      // the words a chat app shows beside it
+      frontmatterPreprocess(frontmatter, options, id, defaults) {
+        const page = previews.get(routeOf(id))
+        if (page)
+          Object.assign(frontmatter, ogMeta(page, String(frontmatter.ogTitle || frontmatter.title || 'pseudoyu')))
         const head = defaults(frontmatter, options)
         return { head, frontmatter }
       },
@@ -216,20 +261,15 @@ export default defineConfig({
 
     Exclude(),
 
-    {
-      name: 'await',
-      async closeBundle() {
-        await Promise.all(promises)
-      },
-    },
-
     // Serve the Vercel functions in api/ during `pnpm dev`, with the /daily/feed.xml rewrite from vercel.json
     {
       name: 'vercel-api-dev',
       configureServer(server) {
         server.middlewares.use(async (req, res, next) => {
           const url = new URL(req.url!, 'http://localhost')
-          const path = url.pathname === '/daily/feed.xml' ? '/api/daily/feed' : url.pathname
+          const path = url.pathname === '/daily/feed.xml'
+            ? '/api/daily/feed'
+            : url.pathname
           // Like Vercel, `_` and `.` names (shared code, tests) are not endpoints
           const isEndpoint = path.startsWith('/api/') && !/\/[_.]/.test(path)
           const file = [`.${path}.ts`, `.${path}/index.ts`].find(file => isEndpoint && fs.existsSync(file))
@@ -237,10 +277,27 @@ export default defineConfig({
             return next()
           try {
             const handler = await server.ssrLoadModule(file)
-            const response: Response = await (handler.GET ?? handler.default)(new Request(url, { headers: req.headers as HeadersInit }))
+            const method = req.method ?? 'GET'
+            const fn = handler[method] ?? (method === 'GET'
+              ? handler.default
+              : undefined)
+            if (!fn)
+              return next()
+            // a POST (api/ask.ts) brings a body and streams its answer back. Its bytes are copied into a plain
+            // ArrayBuffer, the only kind a Request body is typed to take (a Buffer may sit on a shared one)
+            const body = method === 'GET' || method === 'HEAD'
+              ? undefined
+              : await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
+                  const parts: Buffer[] = []
+                  req.on('data', (c: Buffer) => parts.push(c)).on('end', () => resolve(Uint8Array.from(Buffer.concat(parts)))).on('error', reject)
+                })
+            const response: Response = await fn(new Request(url, { method, headers: req.headers as HeadersInit, body }))
             res.statusCode = response.status
             response.headers.forEach((value, key) => res.setHeader(key, value))
-            res.end(Buffer.from(await response.arrayBuffer()))
+            const reader = response.body?.getReader()
+            for (let r = await reader?.read(); r && !r.done; r = await reader!.read())
+              res.write(r.value)
+            res.end()
           }
           catch (error) {
             next(error)
@@ -261,14 +318,5 @@ export default defineConfig({
 
   ssgOptions: {
     formatting: 'minify',
-    // Daily posts load in the browser, so every /daily/:id shares one prerendered shell (rewritten in vercel.json)
-    includedRoutes: paths => [...paths.filter(path => !path.includes(':') && !path.includes('*')), '/daily/0'],
   },
 })
-
-async function generateOg(title: string, output: string) {
-  if (fs.existsSync(output))
-    return
-
-  await generateOGImage({ title }, output)
-}

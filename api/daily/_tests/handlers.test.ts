@@ -1,8 +1,11 @@
+// eslint-disable-next-line test/no-import-node-test
+import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 // The blog has no test framework; Node's built-in runner keeps it that way
 // eslint-disable-next-line test/no-import-node-test
 import { afterEach, describe, it, mock } from 'node:test'
+import { GET as getComments } from '../comments.js'
 import { GET as getFeed } from '../feed.js'
 import { GET as getDaily } from '../index.js'
 import getMedia from '../media.js'
@@ -12,7 +15,11 @@ const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, imp
 function stubFetch(respond: (url: string) => Response) {
   const calls: { url: string, headers: Headers, redirect?: RequestRedirect }[] = []
   mock.method(globalThis, 'fetch', async (input: string | URL, init?: RequestInit) => {
-    calls.push({ url: String(input), headers: new Headers(init?.headers), redirect: init?.redirect })
+    calls.push({
+      url: String(input),
+      headers: new Headers(init?.headers),
+      redirect: init?.redirect,
+    })
     return respond(String(input))
   })
   return calls
@@ -20,7 +27,7 @@ function stubFetch(respond: (url: string) => Response) {
 
 afterEach(() => mock.restoreAll())
 
-describe('GET /api/daily', () => {
+describe('gET /api/daily', () => {
   it('returns the posts of the requested page and caches them for five minutes', async () => {
     const calls = stubFetch(() => new Response(fixture('channel.html')))
     const response = await getDaily(new Request('https://www.pseudoyu.com/api/daily?tag=music&before=4592'))
@@ -50,7 +57,15 @@ describe('GET /api/daily', () => {
   it('rejects malformed cursors and tags without calling Telegram', async () => {
     const calls = stubFetch(() => new Response(''))
     // Unknown parameters too: each one would be a separate CDN cache entry and a fresh Telegram fetch
-    for (const query of ['before=abc', 'after=-1', 'id=1e3', 'tag=a%20b', 'tag=', 'x=1', 'tag=music&utm_source=a']) {
+    for (const query of [
+      'before=abc',
+      'after=-1',
+      'id=1e3',
+      'tag=a%20b',
+      'tag=',
+      'x=1',
+      'tag=music&utm_source=a',
+    ]) {
       const response = await getDaily(new Request(`https://www.pseudoyu.com/api/daily?${query}`))
       assert.equal(response.status, 400, query)
     }
@@ -76,7 +91,82 @@ describe('GET /api/daily', () => {
   })
 })
 
-describe('GET /daily/feed.xml', () => {
+describe('gET /api/daily/comments', () => {
+  const commentsRequest = (query: string) => new Request(`https://www.pseudoyu.com/api/daily/comments?${query}`)
+  const withKey = (t: TestContext, key: string | undefined) => {
+    const before = process.env.DAILY_ALIAS_KEY
+    const set = (value: string | undefined) => {
+      if (value === undefined)
+        delete process.env.DAILY_ALIAS_KEY
+      else
+        process.env.DAILY_ALIAS_KEY = value
+    }
+    set(key)
+    t.after(() => set(before))
+  }
+
+  it('returns the post\'s comments, anonymized, cached like /api/daily', async (t) => {
+    withKey(t, 'test-alias-key')
+    const calls = stubFetch(() => new Response(fixture('discussion-4680.html')))
+    const response = await getComments(commentsRequest('post=4680'))
+
+    assert.equal(calls[0].url, 'https://t.me/pseudoyulife/4680?embed=1&discussion=1&comments_limit=50')
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('cache-control')!, /s-maxage=300/)
+    const { comments, total } = await response.json() as { comments: { designation: string }[], total: number }
+    assert.equal(total, 3)
+    assert.equal(comments.at(-1)!.designation, 'ADMIN')
+  })
+
+  it('answers 404 where the post has no discussion', async (t) => {
+    withKey(t, 'test-alias-key')
+    stubFetch(() => new Response(fixture('discussion-unavailable.html')))
+    const response = await getComments(commentsRequest('post=99999'))
+    assert.equal(response.status, 404)
+  })
+
+  it('rejects anything but one post id without calling Telegram', async (t) => {
+    withKey(t, 'test-alias-key')
+    const calls = stubFetch(() => new Response(''))
+    for (const query of [
+      '',
+      'post=abc',
+      'post=0',
+      'post=1e3',
+      'post=4680&x=1',
+      'id=4680',
+    ])
+      assert.equal((await getComments(commentsRequest(query))).status, 400, query)
+    assert.equal(calls.length, 0)
+  })
+
+  it('stays off without its key instead of numbering people with an unkeyed hash', async (t) => {
+    withKey(t, undefined)
+    const calls = stubFetch(() => new Response(fixture('discussion-4680.html')))
+    mock.method(console, 'error', () => {})
+    const response = await getComments(commentsRequest('post=4680'))
+    assert.equal(response.status, 503)
+    assert.equal(response.headers.get('cache-control'), null)
+    assert.equal(calls.length, 0)
+  })
+
+  it('answers 502 without caching when Telegram fails or its layout changed', async (t) => {
+    withKey(t, 'test-alias-key')
+    mock.method(console, 'error', () => {})
+    for (const body of ['<html><body><div class="new_layout"></div></body></html>', null]) {
+      stubFetch(() => body === null
+        ? new Response('', { status: 500 })
+        : new Response(body))
+      const response = await getComments(commentsRequest('post=4680'))
+      assert.equal(response.status, 502)
+      assert.equal(response.headers.get('cache-control'), null)
+      mock.restoreAll()
+      mock.method(console, 'error', () => {})
+    }
+  })
+})
+
+describe('gET /daily/feed.xml', () => {
   it('lists the latest posts as RSS items that link back to /daily', async () => {
     const calls = stubFetch(() => new Response(fixture('channel.html')))
     const response = await getFeed()
@@ -85,19 +175,25 @@ describe('GET /daily/feed.xml', () => {
     assert.equal(calls[0].url, 'https://t.me/s/pseudoyulife')
     assert.match(response.headers.get('content-type')!, /^application\/rss\+xml/)
     assert.equal(xml.match(/<item>/g)?.length, 6)
-    assert.ok(xml.includes('<link>https://www.pseudoyu.com/daily/4633</link>'))
+    assert.ok(xml.includes('<link>https://www.pseudoyu.com/daily?at=4633</link>'))
+    // the guid stays what readers already have, so no item shows up as new; it only redirects now
+    assert.ok(xml.includes('<guid isPermaLink="false">https://www.pseudoyu.com/daily/4633</guid>'))
+    // a video's poster links to the post's place too
+    assert.ok(xml.includes('&lt;a href=&quot;https://www.pseudoyu.com/daily?at=4617&quot;&gt;&lt;img'))
     assert.ok(xml.includes('<title>去 Randy 家作客，厨艺大比拼！</title>'))
     assert.ok(xml.includes('&lt;a href=&quot;https://www.pseudoyu.com/daily?tag=douban&quot;&gt;#douban&lt;/a&gt;'))
     assert.ok(xml.includes('&lt;img src=&quot;https://www.pseudoyu.com/api/daily/media?post=4595&amp;amp;file=photo-0&quot;&gt;'))
   })
 })
 
-describe('GET /api/daily/media', () => {
+describe('gET /api/daily/media', () => {
   const mediaRequest = (query: string, headers?: HeadersInit) =>
     new Request(`https://www.pseudoyu.com/api/daily/media?${query}`, { headers })
   // Telegram's embed page of post 4617 (a video) for t.me, the given answer for its CDN
   const telegram = (media: () => Response) => (url: string) =>
-    url.startsWith('https://t.me/') ? new Response(fixture('embed-4617.html')) : media()
+    url.startsWith('https://t.me/')
+      ? new Response(fixture('embed-4617.html'))
+      : media()
 
   it('streams a file of a channel post with the visitor\'s range and a long cache', async () => {
     const calls = stubFetch(telegram(() => new Response('part', {
@@ -119,13 +215,22 @@ describe('GET /api/daily/media', () => {
 
   it('only takes a post number and a file name, so it cannot fetch arbitrary URLs', async () => {
     const calls = stubFetch(() => new Response(''))
-    for (const query of ['', 'url=https%3A%2F%2Fcdn5.telesco.pe%2Ffile%2Fa.jpg', 'post=4617', 'post=abc&file=photo-0', 'post=4617&file=..%2Fx', 'post=4617&file=photo-0&url=x'])
+    for (const query of [
+      '',
+      'url=https%3A%2F%2Fcdn5.telesco.pe%2Ffile%2Fa.jpg',
+      'post=4617',
+      'post=abc&file=photo-0',
+      'post=4617&file=..%2Fx',
+      'post=4617&file=photo-0&url=x',
+    ])
       assert.equal((await getMedia(mediaRequest(query))).status, 400, query)
     assert.equal(calls.length, 0)
   })
 
   it('answers 404 without caching for a missing post or a file the post does not have', async () => {
-    stubFetch(url => url.includes('/99999') ? new Response(fixture('embed-missing.html')) : new Response(fixture('embed-4617.html')))
+    stubFetch(url => url.includes('/99999')
+      ? new Response(fixture('embed-missing.html'))
+      : new Response(fixture('embed-4617.html')))
     for (const query of ['post=99999&file=photo-0', 'post=4617&file=photo-0', 'post=4617&file=link']) {
       const response = await getMedia(mediaRequest(query))
       assert.equal(response.status, 404, query)
@@ -134,20 +239,27 @@ describe('GET /api/daily/media', () => {
   })
 
   it('refuses upstream content that is not an image or a video', async () => {
-    stubFetch(telegram(() => new Response('<script>alert(1)</script>', { headers: { 'content-type': 'text/html' } })))
+    stubFetch(telegram(() => new Response('<script>alert(1)</script>', {
+      headers: { 'content-type': 'text/html' },
+    })))
     const response = await getMedia(mediaRequest('post=4617&file=poster-0'))
     assert.equal(response.status, 502)
     assert.equal(await response.text(), 'Unsupported media')
   })
 
   it('refuses SVG, which could run script on the blog\'s origin', async () => {
-    stubFetch(telegram(() => new Response('<svg><script>alert(1)</script></svg>', { headers: { 'content-type': 'image/svg+xml' } })))
+    stubFetch(telegram(() => new Response('<svg><script>alert(1)</script></svg>', {
+      headers: { 'content-type': 'image/svg+xml' },
+    })))
     const response = await getMedia(mediaRequest('post=4617&file=poster-0'))
     assert.equal(response.status, 502)
   })
 
   it('does not follow an upstream redirect, which could leave Telegram\'s CDN', async () => {
-    const calls = stubFetch(telegram(() => new Response(null, { status: 302, headers: { location: 'https://evil.example/a.jpg' } })))
+    const calls = stubFetch(telegram(() => new Response(null, {
+      status: 302,
+      headers: { location: 'https://evil.example/a.jpg' },
+    })))
     const response = await getMedia(mediaRequest('post=4617&file=poster-0'))
     assert.equal(calls[1].redirect, 'manual')
     assert.equal(response.status, 502)

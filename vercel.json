@@ -3,6 +3,12 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/ask.ts": {
+      "includeFiles": "api/_data/index/**",
+      "maxDuration": 60
+    }
+  },
   "headers": [
     {
       "source": "/assets/(.*)",
@@ -15,18 +21,24 @@
     }
   ],
   "rewrites": [
-    { "source": "/daily/feed.xml", "destination": "/api/daily/feed" },
-    { "source": "/daily/:id(\\d+)", "destination": "/daily/0" }
+    { "source": "/daily/feed.xml", "destination": "/api/daily/feed" }
   ],
   "redirects": [
+    { "source": "/daily/:id(\\d+)", "destination": "/daily?at=:id", "statusCode": 301 },
     { "source": "/zh", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },
     { "source": "/zh/", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },
     { "source": "/zh/search", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },
     { "source": "/zh/search/", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },
-    { "source": "/zh/about", "destination": "https://www.pseudoyu.com/about", "statusCode": 301 },
-    { "source": "/zh/about/", "destination": "https://www.pseudoyu.com/about", "statusCode": 301 },
+    { "source": "/about", "destination": "https://www.pseudoyu.com/#whoami", "statusCode": 301 },
+    { "source": "/about/", "destination": "https://www.pseudoyu.com/#whoami", "statusCode": 301 },
+    { "source": "/zh/about", "destination": "https://www.pseudoyu.com/#whoami", "statusCode": 301 },
+    { "source": "/zh/about/", "destination": "https://www.pseudoyu.com/#whoami", "statusCode": 301 },
     { "source": "/zh/links", "destination": "https://www.pseudoyu.com/friends", "statusCode": 301 },
     { "source": "/zh/links/", "destination": "https://www.pseudoyu.com/friends", "statusCode": 301 },
+    { "source": "/podcasts", "destination": "https://www.pseudoyu.com/talks", "statusCode": 301 },
+    { "source": "/podcasts/", "destination": "https://www.pseudoyu.com/talks", "statusCode": 301 },
+    { "source": "/sponsors-list", "destination": "https://www.pseudoyu.com/friends#backers", "statusCode": 301 },
+    { "source": "/sponsors-list/", "destination": "https://www.pseudoyu.com/friends#backers", "statusCode": 301 },
     { "source": "/zh/category/:path*", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },
     { "source": "/zh/tags/:path*", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },
     { "source": "/en", "destination": "https://www.pseudoyu.com/posts", "statusCode": 301 },

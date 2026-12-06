@@ -1,131 +1,140 @@
 <script setup lang="ts">
-defineProps<{ projects: Record<string, any[]> }>()
+const props = defineProps<{ projects: Record<string, any[]> }>()
 
 function slug(name: string) {
   return name.toLowerCase().replace(/[\s\\/]+/g, '-')
 }
+// the numbers row: counted from the list itself
+const all = computed(() => Object.values(props.projects).flat())
+const numbers = computed(() => {
+  const hosts = all.value.map(p => host(p.link))
+  return [
+    ['Projects', all.value.length],
+    ['Groups', Object.keys(props.projects).length],
+    ['On GitHub', hosts.filter(h => h === 'github.com').length],
+    ['Own sites', new Set(hosts.filter(h => h !== 'github.com')).size],
+  ] as const
+})
+function host(link: string) {
+  try {
+    const u = new URL(link)
+    return u.hostname.replace(/^www\./, '')
+  }
+  catch {
+    return link
+  }
+}
 </script>
 
 <template>
-  <div class="max-w-300 mx-auto">
-    <p text-center mt--6 mb5 op50 text-lg italic>
-      Projects that I created or maintaining.
+  <section class="sect">
+    <SectHead :no="1" title="By the numbers" glyph="numbers" />
+    <dl class="nums">
+      <div v-for="[k, v] in numbers" :key="k">
+        <dt>{{ k }}</dt>
+        <dd><CountUp :value="v" /></dd>
+      </div>
+    </dl>
+  </section>
+  <section class="sect">
+    <SectHead :no="2" title="Built" glyph="projects" :status="`${all.length} projects`" />
+    <div class="tbl projects">
+      <div class="tr head">
+        <span>Name</span><span>What it is</span><span class="u">Where</span>
+      </div>
+      <template v-for="key in Object.keys(projects)" :key="key">
+        <div :id="slug(key)" class="tr band" :data-ch="key">
+          <span>{{ key }}</span><span>{{ projects[key].length }}</span>
+        </div>
+        <a
+          v-for="item in projects[key]" :key="item.name"
+          class="tr" :href="item.link" target="_blank" rel="noopener" :data-lock="host(item.link)"
+        >
+          <span class="nm">{{ item.name }}</span>
+          <span class="sec" v-html="item.desc" />
+          <span class="u">{{ host(item.link) }}</span>
+        </a>
+      </template>
+    </div>
+  </section>
+  <section class="sect">
+    <SectHead :no="3" title="Support" glyph="sponsors" />
+    <SponsorButtons />
+    <p class="files">
+      <a class="a" href="https://github.com/pseudoyu" target="_blank">All of it on GitHub</a>
     </p>
-    <div class="prose pb5 mx-auto mt10 text-center">
-      <div flex="~ gap-2 justify-center">
-        <a
-          href="https://github.com/pseudoyu"
-          target="_blank"
-          class="group btn-blue inline-block"
-        >
-          <div
-            i-ph-github-logo-duotone
-            group-hover="i-ph-github-logo-fill text-blue"
-          />
-          GitHub
-        </a>
-        <!-- <a
-          href="https://releases.antfu.me"
-          target="_blank"
-          class="group btn-amber inline-block"
-        >
-          <div
-            i-ph-rocket-launch-duotone
-            group-hover="i-ph-rocket-launch-fill text-amber"
-          />
-          Recent Releases
-        </a>
-        <a
-          href="https://yak.antfu.me"
-          target="_blank"
-          class="group btn-lime inline-block"
-        >
-          <div
-            i-ph-cow-duotone
-            group-hover="i-ph-cow-duotone-fill text-lime"
-          />
-          Yak Map
-        </a> -->
-      </div>
-      <hr>
-    </div>
-    <div
-      v-for="key, cidx in Object.keys(projects)" :key="key" slide-enter
-      :style="{ '--enter-stage': cidx + 1 }"
-    >
-      <div
-        :id="slug(key)"
-        select-none relative h18 mt5 pointer-events-none slide-enter
-        :style="{
-          '--enter-stage': cidx - 2,
-          '--enter-step': '60ms',
-        }"
-      >
-        <span text-5em color-transparent absolute left--1rem top-0rem font-bold leading-1em text-stroke-1.5 text-stroke-hex-aaa op35 dark:op20>{{ key }}</span>
-      </div>
-      <div
-        class="project-grid py-2 max-w-500 w-max mx-auto"
-        grid="~ cols-1 md:cols-2 gap-4 lg:cols-3"
-      >
-        <a
-          v-for="item, idx in projects[key]"
-          :key="idx"
-          class="item relative flex items-center"
-          :href="item.link"
-          target="_blank"
-          :title="item.name"
-        >
-          <div v-if="item.icon" class="pt-2 pr-5">
-            <Slidev v-if="item.icon === 'slidev'" class="text-4xl opacity-50" />
-            <VueUse v-else-if="item.icon === 'vueuse'" class="text-4xl opacity-50" />
-            <VueReactivity v-else-if="item.icon === 'vue-reactivity'" class="text-4xl opacity-50" />
-            <VueDemi v-else-if="item.icon === 'vue-demi'" class="text-4xl opacity-50" />
-            <Unocss v-else-if="item.icon === 'unocss'" class="text-4xl opacity-50" />
-            <Vitest v-else-if="item.icon === 'vitest'" class="text-4xl opacity-50" />
-            <Elk v-else-if="item.icon === 'elk'" class="text-4xl opacity-50" />
-            <AnthonyFu v-else-if="item.icon === 'af'" class="text-4xl opacity-50" />
-            <div v-else class="text-3xl opacity-50" :class="item.icon || 'i-carbon-unknown'" />
-          </div>
-          <div class="flex-auto">
-            <div class="text-normal">{{ item.name }}</div>
-            <div class="desc text-sm opacity-50 font-normal" v-html="item.desc" />
-          </div>
-        </a>
-      </div>
-    </div>
-    <div class="prose pb5 mx-auto mt10 text-center">
-      <!-- <div block mt-5>
-        <a href="https://antfu.me/stars-rank" target="_blank" op50>All projects sort by Stars</a>
-      </div> -->
-      <hr>
-      <SponsorButtons />
-    </div>
-  </div>
-  <!-- <div>
-    <div class="table-of-contents">
-      <div class="table-of-contents-anchor">
-        <div class="i-ri-menu-2-fill" />
-      </div>
-      <ul>
-        <li v-for="key of Object.keys(projects)" :key="key">
-          <a :href="`#${slug(key)}`">{{ key }}</a>
-        </li>
-      </ul>
-    </div>
-  </div> -->
+  </section>
 </template>
 
 <style scoped>
-.project-grid a.item {
-  background: transparent;
-  font-size: 1.1rem;
-  width: 350px;
-  max-width: 100%;
-  padding: 0.5rem 0.875rem 0.875rem;
-  border-radius: 6px;
+.nums {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--color-surface);
+  border: 1px solid;
+  border-color: var(--well-edge);
+  box-shadow: var(--well);
 }
-
-.project-grid a.item:hover {
-  background: #88888811;
+.nums > div {
+  padding: 10px 12px 12px;
+}
+.nums > div + div {
+  box-shadow: inset 1px 0 var(--hair);
+}
+.nums dt {
+  font: var(--type-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.nums dd {
+  margin: 4px 0 0;
+  font: 500 28px/32px var(--font-mono);
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+.tr {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr) 200px;
+}
+.tr.band {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+@media (max-width: 720px) {
+  .nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nums > div:nth-child(3) {
+    box-shadow: inset 0 1px var(--hair);
+  }
+  .nums > div:nth-child(4) {
+    box-shadow:
+      inset 1px 0 var(--hair),
+      inset 0 1px var(--hair);
+  }
+  .nums dd {
+    font-size: 24px;
+    line-height: 28px;
+  }
+  .tr:not(.head):not(.band) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .tr.head,
+  .tr .u {
+    display: none;
+  }
+  .nm {
+    font: 400 15px/20px var(--font-body);
+  }
+}
+@media (pointer: coarse) {
+  .files .a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 </style>

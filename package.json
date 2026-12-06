@@ -1,16 +1,18 @@
 {
   "type": "module",
   "private": true,
-  "packageManager": "pnpm@11.24.0",
+  "packageManager": "pnpm@12.26.0",
   "scripts": {
-    "build": "cross-env NODE_ENV=production vite-ssg build && tsx ./scripts/copy-fonts.ts && tsx ./scripts/rss.ts && cp _redirects dist/_redirects",
+    "build": "tsx ./scripts/records.ts && tsx ./scripts/og/build.ts && cross-env NODE_ENV=production vite-ssg build && tsx ./scripts/check-client-index.ts && tsx ./scripts/copy-fonts.ts && tsx ./scripts/rss.ts && cp _redirects dist/_redirects",
     "dev": "vite --port 3333",
     "preview": "vite preview",
     "lint": "eslint .",
     "compress": "tsx scripts/img-compress-staged.ts",
     "photos": "tsx scripts/photos-manage.ts",
+    "images:sizes": "tsx scripts/image-sizes.ts",
+    "photos:sizes": "tsx scripts/photo-sizes.ts",
     "prepare": "simple-git-hooks",
-    "test": "tsx --test \"api/**/*.test.ts\""
+    "test": "tsx --test \"api/**/*.test.ts\" \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@shikijs/magic-move": "catalog:frontend",
@@ -32,6 +34,7 @@
     "satori": "catalog:",
     "shiki": "catalog:frontend",
     "simplex-noise": "catalog:frontend",
+    "three": "catalog:",
     "vue": "catalog:frontend",
     "vue-router": "catalog:frontend",
     "vue-router-better-scroller": "catalog:frontend"
@@ -54,6 +57,7 @@
     "@types/node": "catalog:types",
     "@types/nprogress": "catalog:types",
     "@types/prompts": "catalog:types",
+    "@types/three": "catalog:",
     "@unocss/preset-web-fonts": "catalog:build",
     "@vitejs/plugin-vue": "catalog:build",
     "@webgpu/types": "catalog:types",

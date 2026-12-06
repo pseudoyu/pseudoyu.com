@@ -36,9 +36,9 @@ duration: 10min
 - [Notes](https://www.pseudoyu.com/notes)
 - [Projects](https://www.pseudoyu.com/projects)
 - [Talks](https://www.pseudoyu.com/talks)
-- [Podcasts](https://www.pseudoyu.com/podcasts)
+- [Podcasts](https://www.pseudoyu.com/talks)
 - [Photos](https://www.pseudoyu.com/photos)
-- [Sponsors](https://www.pseudoyu.com/sponsors-list)
+- [Sponsors](https://www.pseudoyu.com/friends#backers)
 - [Friends](https://www.pseudoyu.com/friends)
 - [Let's Chat](https://www.pseudoyu.com/chat)
 
@@ -74,7 +74,7 @@ Blog 主要会是周报及一些更完整的技术文章/教程等，并提供 R
 
 ![pseudoyu_podcasts](https://image.pseudoyu.com/images/pseudoyu_podcasts.png)
 
-**[Podcasts](https://www.pseudoyu.com/podcasts)** 部分目前还很单薄，其实只有我几年前在技术播客节参加的一期，当时思路和分享深度也很有限，但却也还是享受播客这种形式的，今年会多参与甚至自己尝试做一些。
+**[Podcasts](https://www.pseudoyu.com/talks)** 部分目前还很单薄，其实只有我几年前在技术播客节参加的一期，当时思路和分享深度也很有限，但却也还是享受播客这种形式的，今年会多参与甚至自己尝试做一些。
 
 #### Photos
 
@@ -90,7 +90,7 @@ Blog 主要会是周报及一些更完整的技术文章/教程等，并提供 R
 
 ![pseudoyu_sponsor](https://image.pseudoyu.com/images/pseudoyu_sponsor.png)
 
-以及所有的 [Sponsors](https://www.pseudoyu.com/sponsors-list) 会展示在这个页面以示感谢。
+以及所有的 [Sponsors](https://www.pseudoyu.com/friends#backers) 会展示在这个页面以示感谢。
 
 #### Friends
 

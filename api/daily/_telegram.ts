@@ -3,13 +3,30 @@ import type { AnyNode, Element, Text } from 'domhandler'
 import type { DailyImage, DailyLink, DailyPage, DailyPost, DailyVideo } from './_shared.js'
 // The slim build parses strings only; it skips undici and parse5, so the function starts faster
 import { load } from 'cheerio/slim'
-import { CHANNEL } from './_shared.js'
+import { CHANNEL, dailyAt } from './_shared.js'
 
 const TELEGRAM = 'https://t.me'
 const TITLE_LENGTH = 60
-const KEPT_TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'del', 'code', 'pre', 'blockquote'])
+const KEPT_TAGS = new Set([
+  'b',
+  'strong',
+  'i',
+  'em',
+  'u',
+  's',
+  'del',
+  'code',
+  'pre',
+  'blockquote',
+])
 const CHANNEL_POST = new RegExp(`^https://t\\.me/${CHANNEL}/(\\d+)`)
-const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }
+const ENTITIES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  '\'': '&#39;',
+}
 
 export interface ChannelQuery {
   before?: number
@@ -26,7 +43,9 @@ export function channelUrl({ before, after, tag }: ChannelQuery = {}): string {
   if (after)
     params.set('after', String(after))
   const query = params.toString()
-  return `${TELEGRAM}/s/${CHANNEL}${query ? `?${query}` : ''}`
+  return `${TELEGRAM}/s/${CHANNEL}${query
+    ? `?${query}`
+    : ''}`
 }
 
 export function postUrl(id: number): string {
@@ -41,7 +60,7 @@ export async function fetchPost(id: number): Promise<DailyPost | null> {
   return parsePost(await fetchHtml(postUrl(id)))
 }
 
-async function fetchHtml(url: string): Promise<string> {
+export async function fetchHtml(url: string): Promise<string> {
   const response = await fetch(url, {
     headers: {
       'accept': 'text/html',
@@ -107,14 +126,16 @@ function parseMessage($: CheerioAPI, message: Cheerio<Element>): DailyPost | nul
     forwardedFrom: forwardedFromOf(message),
     reply: replyOf(message),
   }
-  return post.html || post.images.length || post.videos.length || post.link ? post : null
+  return post.html || post.images.length || post.videos.length || post.link
+    ? post
+    : null
 }
 
 /**
  * Rebuilds Telegram's message HTML from an allowlist: text, line breaks,
  * basic formatting and http(s) links. Everything else is dropped or unwrapped.
  */
-function render($: CheerioAPI, node: AnyNode): string {
+export function render($: CheerioAPI, node: AnyNode): string {
   if (isText(node))
     return escapeHtml(node.data)
   if (!isTag(node))
@@ -133,7 +154,9 @@ function render($: CheerioAPI, node: AnyNode): string {
       if ($(node).hasClass('emoji'))
         return escapeHtml($(node).text())
   }
-  return KEPT_TAGS.has(node.name) ? `<${node.name}>${inner()}</${node.name}>` : inner()
+  return KEPT_TAGS.has(node.name)
+    ? `<${node.name}>${inner()}</${node.name}>`
+    : inner()
 }
 
 // Explicit guards: Vercel's TypeScript build does not narrow domhandler nodes by `type`
@@ -146,7 +169,9 @@ function isTag(node: AnyNode): node is Element {
 }
 
 function renderLink(href = '', content: string): string {
-  const query = href.startsWith('?') ? new URLSearchParams(href.slice(1)).get('q') : null
+  const query = href.startsWith('?')
+    ? new URLSearchParams(href.slice(1)).get('q')
+    : null
   if (query?.startsWith('#'))
     return `<a href="/daily?tag=${encodeURIComponent(query.slice(1))}">${content}</a>`
   if (/^https?:\/\//i.test(href))
@@ -163,7 +188,9 @@ function titleOf(text: Cheerio<Element>): string {
     .map(line => line.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s+/g, ' ').trim())
     .find(Boolean) ?? ''
   const chars = [...line]
-  return chars.length > TITLE_LENGTH ? `${chars.slice(0, TITLE_LENGTH).join('')}…` : line
+  return chars.length > TITLE_LENGTH
+    ? `${chars.slice(0, TITLE_LENGTH).join('')}…`
+    : line
 }
 
 function imagesOf($: CheerioAPI, message: Cheerio<Element>): DailyImage[] {
@@ -172,7 +199,11 @@ function imagesOf($: CheerioAPI, message: Cheerio<Element>): DailyImage[] {
     const url = backgroundOf(wrap.attr('style'))
     // Albums carry the ratio; single photos size an inner box with padding
     const ratio = Number(wrap.attr('data-ratio')) || ratioOf(wrap.find('.tgme_widget_message_photo').attr('style'))
-    return url ? [{ url, ratio }] : []
+    return url
+      ? [
+          { url, ratio },
+        ]
+      : []
   })
 }
 
@@ -206,7 +237,12 @@ function forwardedFromOf(message: Cheerio<Element>): DailyPost['forwardedFrom'] 
   if (!from.length)
     return undefined
   const url = from.attr('href')
-  return { name: from.text().trim(), url: url && /^https?:\/\//i.test(url) ? url : undefined }
+  return {
+    name: from.text().trim(),
+    url: url && /^https?:\/\//i.test(url)
+      ? url
+      : undefined,
+  }
 }
 
 function replyOf(message: Cheerio<Element>): DailyPost['reply'] {
@@ -216,7 +252,9 @@ function replyOf(message: Cheerio<Element>): DailyPost['reply'] {
   if (!id && !/^https?:\/\//i.test(href))
     return undefined
   return {
-    url: id ? `/daily/${id}` : href,
+    url: id
+      ? dailyAt(id)
+      : href,
     text: textOf(reply.find('.js-message_reply_text')) ?? '',
   }
 }
@@ -227,14 +265,18 @@ function textOf(element: Cheerio<Element>): string | undefined {
 
 function backgroundOf(style = ''): string | undefined {
   const url = style.match(/background-image:url\('(.+?)'\)/)?.[1]
-  return url?.startsWith('//') ? `https:${url}` : url
+  return url?.startsWith('//')
+    ? `https:${url}`
+    : url
 }
 
 /** Telegram sizes media boxes as width% / padding-top% of their container */
 function ratioOf(style = ''): number | undefined {
   const width = Number(style.match(/(?:^|;)\s*width:\s*([\d.]+)%/)?.[1] ?? 100)
   const height = Number(style.match(/padding-top:\s*([\d.]+)%/)?.[1])
-  return height ? width / height : undefined
+  return height
+    ? width / height
+    : undefined
 }
 
 function escapeHtml(value: string): string {

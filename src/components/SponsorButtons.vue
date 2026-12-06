@@ -1,33 +1,32 @@
 <template>
-  <p>
+  <p class="lead">
     If you enjoy my work and find them useful,
     consider sponsor me to help my creative work sustainable. Thank you!
   </p>
 
-  <p flex="~ gap-2 wrap">
+  <p class="acts">
     <a
       href="https://github.com/sponsors/pseudoyu"
       target="_blank"
-      class="group btn-rose inline-block"
+      class="btn ask"
     >
-      <div
-        i-ph-heart-duotone
-        group-hover="i-ph-heart-fill text-rose"
-        transition-all duration-200 ease-out
-      />
       Sponsor to support pseudoyu
     </a>
     <a
       href="https://afdian.com/a/pseudoyu"
       target="_blank"
-      class="group btn-yellow inline-block"
+      class="btn"
     >
-      <div
-        i-ph-lightning-duotone
-        group-hover="i-ph-lightning-fill text-yellow"
-        transition-all duration-200 ease-out
-      />
-      在爱发电上支持我
+      Support me on Afdian
     </a>
   </p>
 </template>
+
+<style scoped>
+.acts {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+</style>
