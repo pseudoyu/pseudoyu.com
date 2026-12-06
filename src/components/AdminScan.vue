@@ -135,7 +135,7 @@ onMounted(() => {
 <template>
   <figure class="cap-w">
     <button type="button" class="cap" :class="[`s-${state}`, { settled }]" :aria-label="state === 'lock' ? 'Scan the admin again' : 'Scan the admin'" @click="scan">
-      <img src="/avatar.webp" alt="pseudoyu, a painted portrait" width="320" height="320" class="no-preview">
+      <img src="/avatar.webp" alt="pseudoyu, a painted portrait" width="320" height="320" loading="lazy" decoding="async" class="no-preview">
       <span class="lines" aria-hidden="true" />
       <svg class="mesh" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <path v-if="state === 'lock'" :d="MESH" />

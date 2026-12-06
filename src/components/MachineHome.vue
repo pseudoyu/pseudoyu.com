@@ -110,7 +110,7 @@ const OBJECTS = 5
         <!-- its view: the hero is the file it keeps on the admin; nothing about work, the city and no closer -->
         <div class="card mv-only">
           <div class="ph face">
-            <img src="/avatar.webp" alt="" class="no-preview">
+            <img src="/avatar.webp" alt="" width="104" height="104" loading="lazy" decoding="async" class="no-preview">
             <span class="bx y" style="inset: -6px"><b>ADMIN</b></span>
           </div>
           <dl>
