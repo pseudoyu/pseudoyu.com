@@ -395,6 +395,7 @@
     <li id="6YWHttDh"><b>第一次打开</b>（A8）：自检约 2.4 秒，按任意键跳过，减少动效时直接出结果；发访客号；然后用 Machine 的口吻先问一句 <code>LINE 4 · MAY I CALL YOU?</code>，点 ALLOW 才弹系统的通知权限。点 NOT NOW 以后不再自己问，去设置里开。</li>
     <li id="i3KgBSyN"><b>声音和耗电</b>：键、旋钮、雪花、撕纸有声音，跟设置里的 SOUND；响铃用系统通知，跟专注模式。面板关着不画帧；开着闲 2 秒后着色器停在最后一帧；闪烁只在插着电时有，和网站的电池规则一样。</li>
   </ol>
+  <p id="impl-a01"><ref verify="machine-app" to="hYzBU9kyDB3UUH3DStyJx" /> v0.1 的 3 TRACE 把机器收成一行 <code>NODES 03/03 ON · 01 BUSY</code>，不按代号列；SIGNAL LOST 不用红色。</p>
   <h2 id="0_ypi_X1">B · iPhone：每一屏和手感</h2>
   <p id="z8FFpK5x">草图：<ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-ios" /> <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-widgets" /></p>
   <ol id="bXxy3a_w">
@@ -654,6 +655,28 @@
   <ul id="d4Qy50f2">
     <li id="S3fY61Qw">画板 <code>artboard/machine-app</code>（<code>.artideck/artifacts/artboard/machine-app/</code>）。第 1 页「方向」：三选一，选了 A；A 的 6 块草图。第 2 页「A + B + 私有模式」：菜单栏六种样子，面板的四个公开频道和断网，配对和 5–7 频道（假数据），桌面 CRT、设置、第一次打开，iPhone 的五屏，小组件四块，/machine 页的桌面和手机两块。公开模式的数字取自 2026-12-08 02:50 JST 线上的 /api/now。</li>
     <li id="wRXLXPG6">依据：<code>docs/artideck/specs/2026-12-05-machine-redesign-design.md</code>；网站的 <code>api/now.ts</code>、<code>api/ask.ts</code>、<code>api/daily/</code>；mygo 仓库的 docs（菜单和托盘、窗口、着色器、手机界面、iOS 扩展、推送插件）；Machine Panel 桌面客户端的说明（它的接口、配对和 Touch ID 的做法）。</li>
+  </ul>
+  <h2 id="impl-h2">实现结论</h2>
+  <p id="impl-ref"><ref verify="machine-app" to="hYzBU9kyDB3UUH3DStyJx" /></p>
+  <p id="impl-diff">和 spec 不同的地方：</p>
+  <ul id="impl-diffs">
+    <li id="impl-d1"><b>一个 app</b>：Panel 以后逐页并进 Analog Interface，代码留在 <code>internal/</code>，不先拆 <code>core/</code>。还要两个 app 时就错了，v0.2 先搬包。</li>
+    <li id="impl-d2"><b>TRACE 只报数量</b>：机器一行 <code>NODES 03/03 ON · 01 BUSY</code>，app 和仓库里不出现机器名，网站接口里的名字只当键用。想看每台的忙闲时就错了。</li>
+    <li id="impl-d3"><b>CI 只打包不发版</b>：dmg 留在 Actions，发布等 Developer ID 和更新密钥。想打 tag 就自动发时要加上传。</li>
+    <li id="impl-d4"><b>睡醒和断网</b>：取不到 30 秒后重试，不等下一轮；Mac 睡醒后旧数据先算 SIGNAL LOST，马上重拉。醒来那一下的闪动不能接受时就错了。</li>
+    <li id="impl-d5"><b>SIGNAL LOST 不是红色</b>：红色只给 Samaritan。</li>
+  </ul>
+  <p id="impl-open">spec 没定、做的时候定的：</p>
+  <ul id="impl-opens">
+    <li id="impl-o1">4 号线按文章路径记，不按编号：编号是按日期排的位置，删文或补发旧日期的文章会整体挪动。</li>
+    <li id="impl-o2">关面板不打断正在打字的回答，下次打开接着看。</li>
+    <li id="impl-o3">bundle id 是 <code>jp.lyratech.analoginterface</code>；下载页在手机上也显示 Download for Mac。</li>
+  </ul>
+  <p id="impl-pit">路上踩的坑：</p>
+  <ul id="impl-pits">
+    <li id="impl-p1"><b>面板一开就关</b>：自己摆位置的窗口在菜单栏 app 里拿不到焦点，失焦立刻收起。换成 mygo 的托盘 Flyout（Focusable），弹出前先 <code>mygo.App.Focus()</code>。</li>
+    <li id="impl-p2"><b>第一次启动没数据</b>：开机时网络还没好，第一轮失败后要等整整一个周期（文章清单是一小时）。加了失败后 30 秒重试。</li>
+    <li id="impl-p3"><b>mygo 命令行</b>：<code>go run …/cmd/mygo</code> 不带版本会因为 go.sum 失败，要写 <code>@v1.0.0-beta.4</code>。</li>
   </ul>
 </doc>
 
