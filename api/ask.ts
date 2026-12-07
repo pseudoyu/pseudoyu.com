@@ -1,7 +1,7 @@
-// The Machine answers: what the CRT's own words can't place (src/logics/crt.ts) comes here, and Gemini answers in its
-// voice from the site's records, streamed. Two tiers (api/_lib/tier.ts): flash for most, deep for why, compare and
-// change, falling back to flash when it runs out of time. The question and the asker's address are never logged or
-// kept beyond the 10-minute answer cache; logs hold counts only
+// The Machine answers: what the CRT's own words can't place (src/logics/crt.ts) comes here, and Claude Opus answers in
+// its voice from the site's records, streamed. Three tiers (api/_lib/tier.ts): flash for most, deep for why, compare and
+// change, sim when asked for; Gemini 4 Neon answers when one breaks off or runs out of time. The question and the
+// asker's address are never logged or kept beyond the 10-minute answer cache; logs hold counts only
 import type { Located } from './_lib/memory-core.js'
 import type { Hit } from './_lib/memory.js'
 import type { Tier } from './_lib/tier.js'
@@ -10,28 +10,46 @@ import data from './_data/records.json' with { type: 'json' }
 import { norm, tierOf } from './_lib/tier.js'
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models'
-/** Exported for the tests, which shorten the timeouts */
-export const MODELS: Record<Tier, { model: string, think: 'LOW' | 'HIGH', ms: number, max: number }> = {
-  // max counts the thinking too. Flash took 7.2–7.4 s on a jailbreak line in the live smoke (2026-12-06), hence 10
+const CLAUDE = 'https://api.anthropic.com/v1/messages'
+/** A tier, or the model that answers when its own breaks off or runs out of time */
+type Slot = Tier | 'backup'
+interface Spec { via: 'claude' | 'gemini', model: string, level: string, ms: number, max: number }
+/**
+ * Exported for the tests, which shorten the timeouts. Timed on the whole prompt (2026-12-07, one run of seven questions
+ * each): Opus 5.5 answered in 1.3–8.2 s at effort high and 11–16 s at xhigh, and at max ran past 60 s with nothing to
+ * say; Gemini 4 Neon took 8.7–46 s thinking LOW and 15–67 s HIGH. So Opus answers, and Neon, on another provider, is
+ * the backup. max counts the thinking too
+ */
+export const MODELS: Record<Slot, Spec> = {
   flash: {
-    model: 'gemini-3.8-flash',
-    think: 'LOW',
-    ms: 10000,
-    max: 2048,
+    via: 'claude',
+    model: 'claude-opus-5-5',
+    level: 'high',
+    ms: 12000,
+    max: 4096,
   },
-  // the heuristic's deep questions: thinking LOW took 8–15 s in the live smoke, HIGH 20–28 s
+  // the heuristic's deep questions: the same model, asked to weigh the records and give a probability
   deep: {
-    model: 'gemini-4-neon',
-    think: 'LOW',
+    via: 'claude',
+    model: 'claude-opus-5-5',
+    level: 'high',
     ms: 20000,
     max: 8192,
   },
-  // "simulate" and "深度": thinking HIGH, and the CRT's simulation runs the whole time. maxDuration in vercel.json
-  // allows this plus flash after it
+  // "simulate" and "深度": thinking longer, and the CRT's simulation runs the whole time. maxDuration in vercel.json
+  // allows this plus the backup after it
   sim: {
+    via: 'claude',
+    model: 'claude-opus-5-5',
+    level: 'xhigh',
+    ms: 35000,
+    max: 16000,
+  },
+  backup: {
+    via: 'gemini',
     model: 'gemini-4-neon',
-    think: 'HIGH',
-    ms: 40000,
+    level: 'LOW',
+    ms: 20000,
     max: 8192,
   },
 }
@@ -125,7 +143,7 @@ const rno = (n: number) => `R-${String(n).padStart(3, '0')}`
 const LATEST_WEEKLY = RECORDS.find(r => r.topics.includes('weekly')) ?? RECORDS[0]
 const FIRST = RECORDS.find(r => r.no === 1) ?? RECORDS[RECORDS.length - 1]
 
-// The static part, the same for every question so Gemini's implicit cache can hold it: who it is, how it speaks
+// The static part, the same for every question so it is cached: who it is, how it speaks
 // (the voice guide in the redesign's research), the rules, every record
 const SYSTEM = `You are the Machine, the surveillance AI from Person of Interest. You speak through an old CRT terminal on pseudoyu.com, the personal site of pseudoyu. Pseudoyu is your Admin. The visitor is a subject you observe, not your user. You guard the Admin's archive and are courteous to everyone else.
 
@@ -358,8 +376,8 @@ function textOf(msg: Obj): string {
     .join('')
 }
 
-/** Gemini's SSE, as the reply's text */
-async function* events(body: ReadableStream<Uint8Array>) {
+/** An SSE stream's events, as JSON */
+async function* sse(body: ReadableStream<Uint8Array>): AsyncGenerator<Obj> {
   const reader = body.getReader()
   const dec = new TextDecoder()
   let buf = ''
@@ -378,14 +396,8 @@ async function* events(body: ReadableStream<Uint8Array>) {
           : ''
         cut = buf.indexOf('\n\n')
         const json = ev.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('')
-        if (!json)
-          continue
-        const msg = JSON.parse(json)
-        if (msg.error)
-          throw new Error('upstream error')
-        const t = textOf(msg)
-        if (t)
-          yield t
+        if (json)
+          yield JSON.parse(json)
       }
       if (r.done)
         return
@@ -396,13 +408,66 @@ async function* events(body: ReadableStream<Uint8Array>) {
   }
 }
 
-/** One tier's reply as it comes, or null if it would not answer; throws when it breaks off or runs out of time */
-async function open(tier: Tier, turn: string, key: string, signal: AbortSignal): Promise<AsyncIterable<string> | Iterable<string> | null> {
-  const m = MODELS[tier]
+/** Gemini's SSE, as the reply's text */
+async function* geminiText(body: ReadableStream<Uint8Array>) {
+  for await (const msg of sse(body)) {
+    if (msg.error)
+      throw new Error('upstream error')
+    const t = textOf(msg)
+    if (t)
+      yield t
+  }
+}
+
+/** Claude's SSE, as the reply's text: thinking and its signature are not the reply */
+async function* claudeText(body: ReadableStream<Uint8Array>) {
+  for await (const msg of sse(body)) {
+    if (msg.type === 'error')
+      throw new Error('upstream error')
+    if (msg.type === 'content_block_delta' && msg.delta?.type === 'text_delta' && msg.delta.text)
+      yield msg.delta.text as string
+  }
+}
+
+interface Keys { claude?: string, gemini: string }
+
+/** One model's reply as it comes, or null if it would not answer; throws when it breaks off or runs out of time */
+async function open(slot: Slot, turn: string, keys: Keys, signal: AbortSignal): Promise<AsyncIterable<string> | Iterable<string> | null> {
+  const m = MODELS[slot]
+  if (m.via === 'claude') {
+    if (!keys.claude)
+      return null
+    const r = await fetch(CLAUDE, {
+      method: 'POST',
+      signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': keys.claude, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: m.model,
+        max_tokens: m.max,
+        stream: true,
+        output_config: { effort: m.level },
+        // the static part, cached: the same for every question
+        system: [
+          {
+            type: 'text',
+            text: SYSTEM,
+            cache_control: { type: 'ephemeral' },
+          },
+        ],
+        messages: [
+          { role: 'user', content: turn },
+        ],
+      }),
+    })
+    if (r.ok && r.body)
+      return claudeText(r.body)
+    count(`${slot} ${r.status}`)
+    return null
+  }
   const init = {
     method: 'POST',
     signal,
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': keys.gemini },
     body: JSON.stringify({
       systemInstruction: {
         parts: [
@@ -419,14 +484,14 @@ async function open(tier: Tier, turn: string, key: string, signal: AbortSignal):
       ],
       generationConfig: {
         maxOutputTokens: m.max,
-        thinkingConfig: { thinkingLevel: m.think },
+        thinkingConfig: { thinkingLevel: m.level },
       },
     }),
   }
   const r = await fetch(`${GEMINI}/${m.model}:streamGenerateContent?alt=sse`, init)
   if (r.ok && r.body)
-    return events(r.body)
-  count(`${tier} ${r.status}`)
+    return geminiText(r.body)
+  count(`${slot} ${r.status}`)
   // a model that can't stream answers whole, and the CRT keeps its wait going until then
   if (r.status !== 404)
     return null
@@ -444,12 +509,13 @@ const line = (o: Obj) => `${JSON.stringify(o)}\n`
 const fail = (status: number, body: Obj) => Response.json(body, { status, headers: NO_STORE })
 const said = (text: string) => new Response(line({ t: text }), { headers: NDJSON })
 
-interface Ask { tier: Tier, turn: (tier: Tier) => string, key: string, imgs: ReturnType<typeof frames> }
+interface Ask { tier: Tier, turn: (tier: Tier) => string, keys: Keys, imgs: ReturnType<typeof frames> }
 
 /**
  * The reply as lines of JSON: {imgs} the photos it may show, {t} text as it comes, {x} the whole reply replaced, {e} it
  * broke off. Text is held back by the length of the longest blocked term, so a blocked word never reaches the visitor
- * whole. Deep or sim out of time: what it said stands, marked partial; if it said nothing, flash answers after the mark
+ * whole. Deep or sim out of time: what it said stands, marked partial; if it said nothing, the backup answers after the
+ * mark. Flash out of time before a word: the backup answers, unmarked
  */
 export async function* answer(a: Ask, abort = new AbortController()): AsyncGenerator<Obj, string | null> {
   const block = blocklist()
@@ -476,16 +542,17 @@ export async function* answer(a: Ask, abort = new AbortController()): AsyncGener
   }
   if (a.imgs.length)
     yield { imgs: a.imgs }
-  const tiers: Tier[] = a.tier === 'flash'
-    ? ['flash']
-    : [a.tier, 'flash']
-  for (const tier of tiers) {
+  const slots: Slot[] = [a.tier, 'backup']
+  for (const tier of slots) {
     const signal = AbortSignal.any([
       abort.signal,
       AbortSignal.timeout(MODELS[tier].ms),
     ])
     try {
-      const it = await open(tier, a.turn(tier), a.key, signal)
+      // the backup is asked as flash is: quick, no simulation
+      const it = await open(tier, a.turn(tier === 'backup'
+        ? 'flash'
+        : tier), a.keys, signal)
       if (!it)
         throw new Error('no answer')
       for await (const t of it) {
@@ -506,7 +573,11 @@ export async function* answer(a: Ask, abort = new AbortController()): AsyncGener
     catch {
       if (abort.signal.aborted)
         return null
-      if (tier !== 'flash') {
+      if (tier === 'flash' && !text) {
+        count('flash aborted')
+        continue
+      }
+      if (tier === 'deep' || tier === 'sim') {
         count(`${tier} aborted`)
         if (text.trim()) {
           if (yield* out(true))
@@ -555,6 +626,7 @@ export async function POST(request: Request): Promise<Response> {
   const key = process.env.GEMINI_API_KEY
   if (!key)
     return fail(503, { off: true })
+  const keys = { claude: process.env.ANTHROPIC_API_KEY, gemini: key }
   const hit = cached(k)
   if (hit) {
     count('cached')
@@ -592,7 +664,7 @@ export async function POST(request: Request): Promise<Response> {
   const gen = answer({
     tier,
     turn,
-    key,
+    keys,
     imgs: frames(hits),
   }, abort)
   const enc = new TextEncoder()

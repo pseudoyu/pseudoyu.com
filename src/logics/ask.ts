@@ -162,7 +162,7 @@ export async function askMachine(io: AskIO) {
   const abort = new AbortController()
   let res: Response
   try {
-    // sim may think for 40 s, and flash answers after it if it runs out
+    // sim may think for 35 s, and the backup answers after it if it runs out
     res = known
       ? new Response(`${JSON.stringify({ t: known })}\n`)
       : await fetch('/api/ask', {

@@ -8,6 +8,7 @@ import { MODELS, POST, resetLimits, useSearch } from '../ask.js'
 
 const SITE = 'https://www.pseudoyu.com'
 const KEY = 'test-key-not-real'
+const CLAUDE_KEY = 'test-claude-key-not-real'
 const ABORTED = 'SIMULATION ABORTED · PARTIAL ANSWER'
 
 function ask(q: unknown, opts: { origin?: string | null, ip?: string, raw?: string, cls?: string } = {}) {
@@ -40,20 +41,69 @@ function chunk(parts: object[]) {
     usageMetadata: { promptTokenCount: 9 },
   })}\r\n\r\n`
 }
-// Gemini's SSE, each event cut in two; a thought and the closing signature part, as gemini-4-neon sends them, come too
-function sse(texts: string[], extra: string[] = []) {
-  const events = [
-    chunk([
-      { text: 'planning the reply', thought: true },
-    ]),
-    ...texts.map(t => chunk([
-      { text: t },
-    ])),
-    ...extra,
-    chunk([
-      { text: '', thoughtSignature: 'c2ln' },
-    ]),
-  ]
+const isClaude = (url: string) => url.startsWith('https://api.anthropic.com/')
+// one event of Claude's SSE
+const ev = (type: string, o: object = {}) => `event: ${type}\r\ndata: ${JSON.stringify({ type, ...o })}\r\n\r\n`
+function delta(text: string) {
+  return ev('content_block_delta', {
+    index: 1,
+    delta: { type: 'text_delta', text },
+  })
+}
+// a piece of the reply, as the model at this address sends it
+function piece(url: string, text: string) {
+  return isClaude(url)
+    ? delta(text)
+    : chunk([
+        { text },
+      ])
+}
+// the SSE of the model at this address, each event cut in two. Gemini: a thought and the closing signature part, as
+// gemini-4-neon sends them, come too. Claude: a thinking block with its signature first, as Opus 5.5 sends them
+function sse(url: string, texts: string[], extra: string[] = []) {
+  const events = isClaude(url)
+    ? [
+        ev('message_start', {
+          message: { id: 'msg_1', model: 'claude-opus-5-5', content: [] },
+        }),
+        ev('content_block_start', {
+          index: 0,
+          content_block: { type: 'thinking', thinking: '' },
+        }),
+        ev('content_block_delta', {
+          index: 0,
+          delta: { type: 'thinking_delta', thinking: 'planning the reply' },
+        }),
+        ev('content_block_delta', {
+          index: 0,
+          delta: { type: 'signature_delta', signature: 'c2ln' },
+        }),
+        ev('content_block_stop', { index: 0 }),
+        ev('ping'),
+        ev('content_block_start', {
+          index: 1,
+          content_block: { type: 'text', text: '' },
+        }),
+        ...texts.map(delta),
+        ...extra,
+        ev('content_block_stop', { index: 1 }),
+        ev('message_delta', {
+          delta: { stop_reason: 'end_turn' },
+        }),
+        ev('message_stop'),
+      ]
+    : [
+        chunk([
+          { text: 'planning the reply', thought: true },
+        ]),
+        ...texts.map(t => chunk([
+          { text: t },
+        ])),
+        ...extra,
+        chunk([
+          { text: '', thoughtSignature: 'c2ln' },
+        ]),
+      ]
   return new ReadableStream<Uint8Array>({
     start(c) {
       for (const e of events) {
@@ -82,7 +132,7 @@ function stubFetch(model: Model, now: () => Response = () => Response.json({ at:
   return calls
 }
 function stream(texts: string[], extra?: string[]): Model {
-  return () => new Response(sse(texts, extra), {
+  return url => new Response(sse(url, texts, extra), {
     headers: { 'content-type': 'text/event-stream' },
   })
 }
@@ -92,29 +142,42 @@ const never: Model = (_, init) => new Promise((_, reject) => {
 })
 // a model that starts, then goes quiet past its time
 function stalls(first: string): Model {
-  return (_, init) => new Response(new ReadableStream<Uint8Array>({
+  return (url, init) => new Response(new ReadableStream<Uint8Array>({
     start(c) {
-      c.enqueue(enc.encode(chunk([
-        { text: first },
-      ])))
+      c.enqueue(enc.encode(piece(url, first)))
       init?.signal?.addEventListener('abort', () => c.error(init.signal!.reason))
     },
   }))
 }
-const models = (calls: Call[]) => calls.filter(c => c.url.includes('/models/')).map(c => /models\/([^:]+):(\w+)/.exec(c.url)!.slice(1).join(':'))
 const bodyOf = (c: Call) => JSON.parse(String(c.init?.body))
-const turnOf = (c: Call) => bodyOf(c).contents[0].parts[0].text as string
+// each model asked, in order: Claude's by model and effort, Gemini's by model and method
+function models(calls: Call[]) {
+  return calls.filter(c => !c.url.endsWith('/api/now')).map(c => isClaude(c.url)
+    ? `${bodyOf(c).model}:${bodyOf(c).output_config.effort}`
+    : /models\/([^:]+):(\w+)/.exec(c.url)!.slice(1).join(':'))
+}
+function turnOf(c: Call) {
+  return (isClaude(c.url)
+    ? bodyOf(c).messages[0].content
+    : bodyOf(c).contents[0].parts[0].text) as string
+}
 
 async function lines(r: Response) {
   return (await r.text()).split('\n').filter(Boolean).map(l => JSON.parse(l))
 }
 const said = (out: { t?: string }[]) => out.map(o => o.t ?? '').join('')
 
-const TIMEOUTS = { flash: MODELS.flash.ms, deep: MODELS.deep.ms, sim: MODELS.sim.ms }
+const TIMEOUTS = {
+  flash: MODELS.flash.ms,
+  deep: MODELS.deep.ms,
+  sim: MODELS.sim.ms,
+  backup: MODELS.backup.ms,
+}
 beforeEach(() => {
   resetLimits()
   useSearch(null)
   process.env.GEMINI_API_KEY = KEY
+  process.env.ANTHROPIC_API_KEY = CLAUDE_KEY
   delete process.env.MACHINE_BLOCK
   delete process.env.VERCEL
 })
@@ -123,7 +186,9 @@ afterEach(() => {
   MODELS.flash.ms = TIMEOUTS.flash
   MODELS.deep.ms = TIMEOUTS.deep
   MODELS.sim.ms = TIMEOUTS.sim
+  MODELS.backup.ms = TIMEOUTS.backup
   delete process.env.GEMINI_API_KEY
+  delete process.env.ANTHROPIC_API_KEY
   delete process.env.MACHINE_BLOCK
   delete process.env.VERCEL
 })
@@ -236,7 +301,7 @@ describe('POST /api/ask', () => {
     assert.equal(norm('  What should I   read？'), 'what should i read')
   })
 
-  it('asks gemini-3.8-flash, thinking low, with the static prompt first and the live state in the turn', async () => {
+  it('asks Opus 5.5 at effort high, with the static prompt cached first and the live state in the turn', async () => {
     const calls = stubFetch(stream(['I SEE YOU']), () => Response.json({
       at: 1,
       admin: { online: true, screen: true },
@@ -255,18 +320,30 @@ describe('POST /api/ask', () => {
     await (await ask('what is the admin doing')).text()
     assert.equal(calls[0].url, `${SITE}/api/now`)
     const m = calls[1]
-    assert.equal(m.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse')
+    assert.equal(m.url, 'https://api.anthropic.com/v1/messages')
     const h = new Headers(m.init?.headers)
-    assert.equal(h.get('x-goog-api-key'), KEY)
-    assert.equal(h.get('x-api-key'), null)
+    assert.equal(h.get('x-api-key'), CLAUDE_KEY)
+    assert.equal(h.get('anthropic-version'), '2023-06-01')
+    assert.equal(h.get('x-goog-api-key'), null)
     const body = bodyOf(m)
-    assert.deepEqual(Object.keys(body).sort(), ['contents', 'generationConfig', 'systemInstruction'])
-    assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'LOW' })
-    const system = body.systemInstruction.parts[0].text as string
+    assert.deepEqual(Object.keys(body).sort(), [
+      'max_tokens',
+      'messages',
+      'model',
+      'output_config',
+      'stream',
+      'system',
+    ])
+    assert.equal(body.model, 'claude-opus-5-5')
+    assert.deepEqual(body.output_config, { effort: 'high' })
+    assert.equal(body.stream, true)
+    assert.equal(body.system.length, 1)
+    assert.deepEqual(body.system[0].cache_control, { type: 'ephemeral' })
+    const system = body.system[0].text as string
     assert.match(system, /^R-\d{3} \d{4}-\d\d-\d\d \/\S+ /m)
     assert.doesNotMatch(system, /Visitor|Agents running/)
-    assert.equal(body.contents.length, 1)
-    assert.equal(body.contents[0].role, 'user')
+    assert.equal(body.messages.length, 1)
+    assert.equal(body.messages[0].role, 'user')
     const turn = turnOf(m)
     assert.match(turn, /Agents running: 7 \(claude 6, alma 1\)/)
     assert.match(turn, /Asakusa weather: 10°C cloudy/)
@@ -275,29 +352,34 @@ describe('POST /api/ask', () => {
     assert.doesNotMatch(turn, /Probability: NN%/)
   })
 
-  it('asks gemini-4-neon thinking low for a deep question, and wants a probability', async () => {
+  it('asks Opus 5.5 at effort high for a deep question, and wants a probability', async () => {
     const calls = stubFetch(stream(['THREE CITIES\nProbability: 74%']))
     const out = await lines(await ask('why did he leave beijing'))
     assert.equal(said(out), 'THREE CITIES\nProbability: 74%')
-    assert.deepEqual(models(calls), ['gemini-4-neon:streamGenerateContent'])
-    const body = bodyOf(calls[1])
-    assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'LOW' })
+    assert.deepEqual(models(calls), ['claude-opus-5-5:high'])
     assert.match(turnOf(calls[1]), /Probability: NN%/)
     assert.match(turnOf(calls[1]), /<question>why did he leave beijing<\/question>$/)
   })
 
-  it('asks gemini-4-neon thinking high for "simulate", with 40 s, and falls back to flash after it', async () => {
-    assert.equal(MODELS.sim.ms, 40000)
-    assert.equal(MODELS.flash.ms, 10000)
+  it('asks Opus 5.5 at effort xhigh for "simulate", with 35 s, and falls back to Gemini 4 Neon thinking low after it', async () => {
+    assert.equal(MODELS.sim.ms, 35000)
+    assert.equal(MODELS.backup.ms, 20000)
+    // both inside the function's 60 s (vercel.json), with room for the live state and the archive's search
+    const { functions } = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'))
+    assert.ok(MODELS.sim.ms + MODELS.backup.ms <= functions['api/ask.ts'].maxDuration * 1000 - 5000)
     MODELS.sim.ms = 30
-    const calls = stubFetch((url, init) => JSON.parse(String(init?.body)).generationConfig.thinkingConfig.thinkingLevel === 'HIGH'
+    const calls = stubFetch((url, init) => isClaude(url)
       ? never(url, init)
       : stream(['ASAKUSA, TOKYO'])(url, init))
     const out = await lines(await ask('深度 why tokyo'))
     assert.equal(said(out), `${ABORTED}\nASAKUSA, TOKYO`)
-    assert.deepEqual(models(calls), ['gemini-4-neon:streamGenerateContent', 'gemini-3.8-flash:streamGenerateContent'])
+    assert.deepEqual(models(calls), ['claude-opus-5-5:xhigh', 'gemini-4-neon:streamGenerateContent'])
+    assert.equal(bodyOf(calls[1]).max_tokens, 16000)
     assert.match(turnOf(calls[1]), /Probability: NN%/)
     assert.match(turnOf(calls[1]), /<question>why tokyo<\/question>$/)
+    const backup = bodyOf(calls[2])
+    assert.deepEqual(backup.generationConfig.thinkingConfig, { thinkingLevel: 'LOW' })
+    assert.equal(new Headers(calls[2].init?.headers).get('x-goog-api-key'), KEY)
   })
 
   it('passes the text through as it streams, in order, without thoughts or signatures', async () => {
@@ -314,57 +396,74 @@ describe('POST /api/ask', () => {
 
   it('sends the first words before the model has finished', async () => {
     let more!: ReadableStreamDefaultController<Uint8Array>
-    stubFetch(() => new Response(new ReadableStream<Uint8Array>({
+    let at = ''
+    stubFetch(url => new Response(new ReadableStream<Uint8Array>({
       start(c) {
         more = c
-        c.enqueue(enc.encode(chunk([
-          { text: 'FIRST ' },
-        ])))
+        at = url
+        c.enqueue(enc.encode(piece(url, 'FIRST ')))
       },
     })))
     const reader = (await ask('hello there')).body!.getReader()
     const first = new TextDecoder().decode((await reader.read()).value)
     assert.deepEqual(JSON.parse(first), { t: 'FIRST ' })
-    more.enqueue(enc.encode(chunk([
-      { text: 'LAST' },
-    ])))
+    more.enqueue(enc.encode(piece(at, 'LAST')))
     more.close()
     const rest = new TextDecoder().decode((await reader.read()).value)
     assert.deepEqual(JSON.parse(rest), { t: 'LAST' })
   })
 
-  it('types a whole answer where the model can\'t stream', async () => {
-    const calls = stubFetch(url => url.includes(':streamGenerateContent')
+  it('types the backup\'s whole answer where it can\'t stream', async () => {
+    const calls = stubFetch(url => isClaude(url)
       ? Response.json({
-          error: { code: 404 },
-        }, { status: 404 })
-      : Response.json({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  { text: 'x', thought: true },
-                  { text: 'WHOLE ANSWER' },
-                ],
+          type: 'error',
+          error: { type: 'overloaded_error' },
+        }, { status: 529 })
+      : url.includes(':streamGenerateContent')
+        ? Response.json({
+            error: { code: 404 },
+          }, { status: 404 })
+        : Response.json({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    { text: 'x', thought: true },
+                    { text: 'WHOLE ANSWER' },
+                  ],
+                },
               },
-            },
-          ],
-        }))
+            ],
+          }))
     assert.deepEqual(await lines(await ask('hello there')), [
       { t: 'WHOLE ANSWER' },
     ])
-    assert.deepEqual(models(calls), ['gemini-3.8-flash:streamGenerateContent', 'gemini-3.8-flash:generateContent'])
+    assert.deepEqual(models(calls), ['claude-opus-5-5:high', 'gemini-4-neon:streamGenerateContent', 'gemini-4-neon:generateContent'])
   })
 
-  it('says so when the model breaks off mid-stream', async () => {
-    stubFetch(stream(['I '], [`data: {"error": {"code": 503, "status": "UNAVAILABLE"}}\r\n\r\n`]))
+  it('says so when the model breaks off mid-stream, and asks no other after words have gone out', async () => {
+    const calls = stubFetch(stream(['I '], [
+      ev('error', {
+        error: { type: 'overloaded_error', message: 'Overloaded' },
+      }),
+    ]))
+    const out = await lines(await ask('hello there'))
+    assert.equal(said(out), 'I ')
+    assert.deepEqual(out.at(-1), { e: 1 })
+    assert.deepEqual(models(calls), ['claude-opus-5-5:high'])
+  })
+
+  it('says so when the backup breaks off mid-stream too', async () => {
+    stubFetch(url => isClaude(url)
+      ? new Response(null, { status: 500 })
+      : stream(['I '], [`data: {"error": {"code": 503, "status": "UNAVAILABLE"}}\r\n\r\n`])(url))
     const out = await lines(await ask('hello there'))
     assert.equal(said(out), 'I ')
     assert.deepEqual(out.at(-1), { e: 1 })
   })
 
-  it('ends with {e} and no text when the model refuses the call, so the CRT says its own line', async () => {
-    stubFetch(() => Response.json({
+  it('ends with {e} and no text when both models refuse the call, so the CRT says its own line', async () => {
+    const calls = stubFetch(() => Response.json({
       error: { code: 403, status: 'PERMISSION_DENIED' },
     }, { status: 403 }))
     const r = await ask('hello there')
@@ -372,16 +471,24 @@ describe('POST /api/ask', () => {
     assert.deepEqual(await lines(r), [
       { e: 1 },
     ])
+    assert.deepEqual(models(calls), ['claude-opus-5-5:high', 'gemini-4-neon:streamGenerateContent'])
   })
 
-  it('falls back to flash when deep runs out of time before a word, and says so', async () => {
+  it('has the backup answer when there is no Claude key', async () => {
+    delete process.env.ANTHROPIC_API_KEY
+    const calls = stubFetch(stream(['I SEE YOU']))
+    assert.equal(said(await lines(await ask('hello there'))), 'I SEE YOU')
+    assert.deepEqual(models(calls), ['gemini-4-neon:streamGenerateContent'])
+  })
+
+  it('falls back to the backup when deep runs out of time before a word, and says so', async () => {
     MODELS.deep.ms = 30
-    const calls = stubFetch((url, init) => url.includes('gemini-4-neon')
+    const calls = stubFetch((url, init) => isClaude(url)
       ? never(url, init)
       : stream(['ASAKUSA, TOKYO'])(url, init))
     const out = await lines(await ask('why tokyo'))
     assert.equal(said(out), `${ABORTED}\nASAKUSA, TOKYO`)
-    assert.deepEqual(models(calls), ['gemini-4-neon:streamGenerateContent', 'gemini-3.8-flash:streamGenerateContent'])
+    assert.deepEqual(models(calls), ['claude-opus-5-5:high', 'gemini-4-neon:streamGenerateContent'])
     assert.doesNotMatch(turnOf(calls.at(-1)!), /Probability: NN%/)
     // a fallback is not kept: the same question goes to the models again
     await (await ask('why tokyo')).text()
@@ -393,11 +500,25 @@ describe('POST /api/ask', () => {
     const calls = stubFetch(stalls('FOUR CITIES\nTHE LAST'))
     const out = await lines(await ask('how has his city changed'))
     assert.equal(said(out), `FOUR CITIES\nTHE LAST\n${ABORTED}`)
-    assert.deepEqual(models(calls), ['gemini-4-neon:streamGenerateContent'])
+    assert.deepEqual(models(calls), ['claude-opus-5-5:high'])
   })
 
-  it('ends with {e} when flash runs out of time', async () => {
+  it('has the backup answer, unmarked, when flash runs out of time before a word', async () => {
     MODELS.flash.ms = 30
+    const calls = stubFetch((url, init) => isClaude(url)
+      ? never(url, init)
+      : stream(['I SEE YOU'])(url, init))
+    const out = await lines(await ask('hello there'))
+    assert.equal(said(out), 'I SEE YOU')
+    assert.deepEqual(models(calls), ['claude-opus-5-5:high', 'gemini-4-neon:streamGenerateContent'])
+    // a fallback is not kept
+    await (await ask('hello there')).text()
+    assert.equal(models(calls).length, 4)
+  })
+
+  it('ends with {e} when flash and the backup both run out of time', async () => {
+    MODELS.flash.ms = 30
+    MODELS.backup.ms = 30
     stubFetch((url, init) => never(url, init))
     assert.deepEqual(await lines(await ask('hello there')), [
       { e: 1 },
