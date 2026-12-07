@@ -9,6 +9,7 @@ import { GET as getComments } from '../comments.js'
 import { GET as getFeed } from '../feed.js'
 import { GET as getDaily } from '../index.js'
 import getMedia from '../media.js'
+import { GET as getReplyMedia } from '../reply-media.js'
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf-8')
 
@@ -263,5 +264,104 @@ describe('gET /api/daily/media', () => {
     const response = await getMedia(mediaRequest('post=4617&file=poster-0'))
     assert.equal(calls[1].redirect, 'manual')
     assert.equal(response.status, 502)
+  })
+})
+
+describe('gET /api/daily/reply-media', () => {
+  const STICKER = 'at=2026-08-07T14%3A23%3A05%2B00%3A00&file=sticker'
+  const replyRequest = (query: string) => new Request(`https://www.pseudoyu.com/api/daily/reply-media?${query}`)
+  const WEBP = new Uint8Array([
+    ...new TextEncoder().encode('RIFF'),
+    4,
+    0,
+    0,
+    0,
+    ...new TextEncoder().encode('WEBPVP8 '),
+  ])
+  // the discussion of post 4574 for t.me, the given answer for its CDN
+  const telegram = (media: () => Response) => (url: string) =>
+    url.startsWith('https://t.me/')
+      ? new Response(fixture('discussion-4574.html'))
+      : media()
+
+  it('serves a reply\'s sticker as the image its bytes are, whatever type Telegram labels it, with a long cache', async () => {
+    const calls = stubFetch(telegram(() => new Response(WEBP, {
+      headers: { 'content-type': 'application/octet-stream', 'set-cookie': 'a=b' },
+    })))
+    const response = await getReplyMedia(replyRequest(`post=4574&${STICKER}`))
+
+    assert.equal(calls[0].url, 'https://t.me/pseudoyulife/4574?embed=1&discussion=1&comments_limit=50')
+    assert.match(calls[1].url, /^https:\/\/cdn5\.telesco\.pe\/file\/eb184326bda288ee49f3732a\.webp\?token=/)
+    assert.equal(calls[1].redirect, 'manual')
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'image/webp')
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(response.headers.get('set-cookie'), null)
+    assert.match(response.headers.get('cache-control')!, /max-age=86400/)
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), WEBP)
+  })
+
+  it('serves a moving sticker\'s WebM as video', async () => {
+    stubFetch(telegram(() => new Response(new Uint8Array([0x1A, 0x45, 0xDF, 0xA3, 1, 2]), {
+      headers: { 'content-type': 'video/webm' },
+    })))
+    const response = await getReplyMedia(replyRequest('post=4574&at=2026-08-07T14%3A24%3A11%2B00%3A00&file=sticker-video'))
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'video/webm')
+  })
+
+  it('only takes a post number, a time and a file name, so it cannot fetch arbitrary URLs', async () => {
+    const calls = stubFetch(() => new Response(''))
+    for (const query of [
+      '',
+      'post=4574',
+      `post=abc&${STICKER}`,
+      'post=4574&at=yesterday&file=sticker',
+      'post=4574&at=2026-08-07T14%3A23%3A05%2B00%3A00&file=avatar',
+      'post=4574&at=2026-08-07T14%3A23%3A05%2B00%3A00&file=..%2Fx',
+      `post=4574&${STICKER}&url=https%3A%2F%2Fcdn5.telesco.pe%2Ffile%2Fa.jpg`,
+    ])
+      assert.equal((await getReplyMedia(replyRequest(query))).status, 400, query)
+    assert.equal(calls.length, 0)
+  })
+
+  it('answers 404 without caching for a reply that is gone or a file it does not have', async () => {
+    stubFetch(telegram(() => new Response(WEBP)))
+    for (const query of [
+      'post=4574&at=2026-08-07T14%3A23%3A06%2B00%3A00&file=sticker',
+      'post=4574&at=2026-08-07T14%3A23%3A05%2B00%3A00&file=photo-0',
+    ]) {
+      const response = await getReplyMedia(replyRequest(query))
+      assert.equal(response.status, 404, query)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+    }
+  })
+
+  it('refuses bytes that are not an image or a video, SVG included, whatever their label', async () => {
+    for (const body of ['<script>alert(1)</script>', '<svg><script>alert(1)</script></svg>']) {
+      stubFetch(telegram(() => new Response(body, {
+        headers: { 'content-type': 'image/webp' },
+      })))
+      const response = await getReplyMedia(replyRequest(`post=4574&${STICKER}`))
+      assert.equal(response.status, 502, body)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      mock.restoreAll()
+    }
+  })
+
+  it('does not follow an upstream redirect, which could leave Telegram\'s CDN', async () => {
+    stubFetch(telegram(() => new Response(null, {
+      status: 302,
+      headers: { location: 'https://evil.example/a.webp' },
+    })))
+    const response = await getReplyMedia(replyRequest(`post=4574&${STICKER}`))
+    assert.equal(response.status, 502)
+  })
+
+  it('answers 502 without caching when Telegram fails', async () => {
+    stubFetch(() => new Response('', { status: 500 }))
+    const response = await getReplyMedia(replyRequest(`post=4574&${STICKER}`))
+    assert.equal(response.status, 502)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
   })
 })

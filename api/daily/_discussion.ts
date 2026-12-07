@@ -1,10 +1,10 @@
 import type { Cheerio, CheerioAPI } from 'cheerio/slim'
 import type { AnyNode, Element, Text } from 'domhandler'
-import type { DailyComment, DailyDiscussion } from './_shared.js'
+import type { DailyComment, DailyCommentMedia, DailyDiscussion } from './_shared.js'
 import { createHmac } from 'node:crypto'
 import { load } from 'cheerio/slim'
-import { ADMIN_USERNAME, CHANNEL } from './_shared.js'
-import { fetchHtml, render } from './_telegram.js'
+import { ADMIN_USERNAME, CHANNEL, replyMediaUrl } from './_shared.js'
+import { backgroundOf, fetchHtml, ratioOf, render } from './_telegram.js'
 
 // The first 50 replies; Telegram's own count says when there are more
 const LIMIT = 50
@@ -29,7 +29,7 @@ export function discussionUrl(post: number): string {
 }
 
 export async function fetchDiscussion(post: number, key: string): Promise<DailyDiscussion | null> {
-  return parseDiscussion(await fetchHtml(discussionUrl(post)), key)
+  return parseDiscussion(await fetchHtml(discussionUrl(post)), key, post)
 }
 
 /**
@@ -51,7 +51,7 @@ export function designationOf(author: Author, key: string): string {
  * and throws when the page is neither a list of replies nor an empty one: a new layout must not
  * look like "no comments"
  */
-export function parseDiscussion(html: string, key: string): DailyDiscussion | null {
+export function parseDiscussion(html: string, key: string, post: number): DailyDiscussion | null {
   if (!key)
     throw new Error('DAILY_ALIAS_KEY is not set')
   const $ = load(html)
@@ -83,6 +83,14 @@ export function parseDiscussion(html: string, key: string): DailyDiscussion | nu
     if (!time || (kind === 'text' && !html))
       return []
     const replyTo = designations.get(message.find('.js-reply_to').attr('data-reply-to') ?? '')
+    const files = filesOf($, message)
+    const media = [...files].filter(([name]) => name !== 'sticker-video').map(([name, { ratio }]): DailyCommentMedia => ({
+      src: replyMediaUrl(post, time, name),
+      ...(name === 'sticker' && files.has('sticker-video') && {
+        video: replyMediaUrl(post, time, 'sticker-video'),
+      }),
+      ...(ratio && { ratio }),
+    }))
     return [
       {
         designation,
@@ -91,6 +99,7 @@ export function parseDiscussion(html: string, key: string): DailyDiscussion | nu
         html,
         kind,
         ...(replyTo && { replyTo }),
+        ...(media.length && { media }),
       },
     ]
   })
@@ -131,6 +140,58 @@ export function telegramLink(href: string): { username: string } | 'redact' | un
   if (path.length === 2 && path[0].toLowerCase() === CHANNEL && /^\d+$/.test(path[1]))
     return
   return 'redact'
+}
+
+/**
+ * The Telegram URL of a reply's file, named as in replyMediaUrl, found by the second the reply was sent;
+ * undefined once the reply is gone
+ */
+export function replyFile(html: string, at: string, file: string): string | undefined {
+  const $ = load(html)
+  for (const element of $('.js-message_history .tgme_widget_message[data-post-id]').toArray()) {
+    const message = $(element)
+    const url = message.find('.tgme_widget_message_date time').attr('datetime') === at
+      ? filesOf($, message).get(file)?.url
+      : undefined
+    if (url)
+      return url
+  }
+  return undefined
+}
+
+/**
+ * A reply's photos and sticker on Telegram's CDN, by the names /api/daily/reply-media takes. A sticker's
+ * image is the sticker itself, a moving one's still, or for a Lottie one Telegram's thumbnail of it; avatars
+ * and the quoted message's thumbnail are never among them
+ */
+function filesOf($: CheerioAPI, message: Cheerio<Element>): Map<string, { url: string, ratio?: number }> {
+  const files = new Map<string, { url: string, ratio?: number }>()
+  message.find('.tgme_widget_message_photo_wrap').each((i, element) => {
+    const url = backgroundOf($(element).attr('style'))
+    if (url) {
+      files.set(`photo-${i}`, {
+        url,
+        ratio: ratioOf($(element).find('.tgme_widget_message_photo').attr('style')),
+      })
+    }
+  })
+  const sticker = message.find('.tgme_widget_message_sticker_wrap').first()
+  if (!sticker.length)
+    return files
+  const ratio = ratioOf(sticker.find('[style*="padding-top"]').first().attr('style'))
+  const video = sticker.find('video.js-videosticker_video').first()
+  const still = sticker.find('.js-sticker_image').attr('data-webp')
+    || video.find('img').attr('src')
+    || message.find('.js-reply_tpl .js-sticker_thumb').attr('data-webp')
+  if (still)
+    files.set('sticker', { url: still, ratio })
+  if (video.attr('src')) {
+    files.set('sticker-video', {
+      url: video.attr('src')!,
+      ratio,
+    })
+  }
+  return files
 }
 
 function authorOf(message: Cheerio<Element>): Author {

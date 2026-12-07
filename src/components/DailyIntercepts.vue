@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DailyComment, DailyDiscussion } from '../../api/daily/_shared'
+import type { DailyComment, DailyCommentMedia, DailyDiscussion } from '../../api/daily/_shared'
 import { gridCells } from '~/logics/designation-grid'
 import { jst } from '~/logics/jst'
 import { CHANNEL } from '../../api/daily/_shared'
@@ -13,6 +13,7 @@ const { post, full = false } = defineProps<{
 const root = ref<HTMLElement>()
 const data = shallowRef<DailyDiscussion>()
 const wide = useMediaQuery('(min-width: 1100px)')
+const still = useMediaQuery('(prefers-reduced-motion: reduce)')
 const open = ref(full)
 const all = ref(full)
 // a link that lands on a post already on the timeline opens its replies there
@@ -67,6 +68,11 @@ function answers(c: DailyComment): string | undefined {
     : c.replyTo
 }
 const cells = (designation: string) => gridCells(designation)
+// a file that would not load (the reply deleted since, Telegram down): its WebM falls back to the still, the still to the label
+const broken = ref(new Set<string>())
+const breaks = (url: string) => broken.value = new Set(broken.value).add(url)
+const shows = (c: DailyComment) => c.media?.filter(m => !broken.value.has(m.src)) ?? []
+const plays = (m: DailyCommentMedia) => m.video && !still.value && !broken.value.has(m.video)
 const KIND_LABEL: Record<DailyComment['kind'], string> = {
   text: '',
   photo: '[PHOTO]',
@@ -114,10 +120,16 @@ const KIND_LABEL: Record<DailyComment['kind'], string> = {
                 </template>
                 <span v-if="answers(c)" class="re">↳ {{ answers(c) }}</span>
               </div>
+              <div v-for="m in shows(c)" :key="m.src" class="md" :class="c.kind" :style="m.ratio ? { '--r': m.ratio } : undefined">
+                <video v-if="plays(m)" :src="m.video" :poster="m.src" autoplay muted loop playsinline disablepictureinpicture aria-hidden="true" @error="breaks(m.video!)" />
+                <img v-else :src="m.src" :alt="c.kind === 'sticker' ? 'Sticker' : 'Photo'" loading="lazy" decoding="async" @error="breaks(m.src)">
+              </div>
               <!-- cleaned by /api/daily's allowlist, every name replaced by a number, on the server -->
               <p v-if="c.html" class="txt" v-html="text(c.html)" />
-              <p v-else class="txt kind">
-                {{ KIND_LABEL[c.kind] }}
+              <p v-if="!shows(c).length && (!c.html || c.media)" class="txt kind">
+                {{ KIND_LABEL[c.kind] }}<template v-if="c.media">
+                  · UNAVAILABLE
+                </template>
               </p>
             </div>
           </div>
@@ -240,6 +252,28 @@ const KIND_LABEL: Record<DailyComment['kind'], string> = {
 }
 .txt :deep(.ln) {
   color: var(--color-text-secondary);
+}
+.md {
+  --r: 1;
+  margin: 6px 0 4px;
+  aspect-ratio: var(--r);
+}
+/* a photo fills the column up to 280px wide and 320px tall, its space held before it loads */
+.md.photo {
+  width: min(100%, 280px, calc(320px * var(--r)));
+  background: var(--color-fill);
+  border: 1px solid var(--groove-a);
+}
+/* a sticker sits in a 120px square, transparent, as in Telegram */
+.md.sticker {
+  width: min(120px, calc(120px * var(--r)));
+}
+.md img,
+.md video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .txt.kind {
   font: 500 11px/18px var(--font-mono);

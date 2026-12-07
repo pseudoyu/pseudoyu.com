@@ -68,6 +68,18 @@ export interface DailyComment {
   kind: 'text' | 'photo' | 'sticker' | 'voice' | 'video' | 'file'
   /** The designation of the comment it answers, when that one is on the page */
   replyTo?: string
+  /** Its photos or sticker, for the kinds the page can show; html is then the caption */
+  media?: DailyCommentMedia[]
+}
+
+/** A photo or sticker of a reply, at /api/daily/reply-media: never Telegram's own address, which carries a token */
+export interface DailyCommentMedia {
+  /** An image: the photo, the sticker, or a still of a moving one */
+  src: string
+  /** A moving sticker's WebM, played over src where the browser can */
+  video?: string
+  /** width / height */
+  ratio?: number
 }
 
 /** GET /api/daily/comments?post= */
@@ -97,6 +109,14 @@ export function isTelegramMedia(url: string): boolean {
  */
 export function mediaUrl(postId: number, file: string, origin = ''): string {
   return `${origin}/api/daily/media?post=${postId}&file=${file}`
+}
+
+/**
+ * A file of a reply ("photo-0", "sticker", "sticker-video"), found by the post and the second the reply was
+ * sent: the reply's message id stays off the page
+ */
+export function replyMediaUrl(postId: number, time: string, file: string): string {
+  return `/api/daily/reply-media?post=${postId}&at=${encodeURIComponent(time)}&file=${file}`
 }
 
 /** The Telegram URL of a file named as in mediaUrl, if the post has it */

@@ -263,7 +263,7 @@ function textOf(element: Cheerio<Element>): string | undefined {
   return element.text().replace(/\s+/g, ' ').trim() || undefined
 }
 
-function backgroundOf(style = ''): string | undefined {
+export function backgroundOf(style = ''): string | undefined {
   const url = style.match(/background-image:url\('(.+?)'\)/)?.[1]
   return url?.startsWith('//')
     ? `https:${url}`
@@ -271,7 +271,7 @@ function backgroundOf(style = ''): string | undefined {
 }
 
 /** Telegram sizes media boxes as width% / padding-top% of their container */
-function ratioOf(style = ''): number | undefined {
+export function ratioOf(style = ''): number | undefined {
   const width = Number(style.match(/(?:^|;)\s*width:\s*([\d.]+)%/)?.[1] ?? 100)
   const height = Number(style.match(/padding-top:\s*([\d.]+)%/)?.[1])
   return height
