@@ -1,14 +1,17 @@
 // What the terminal answers for the polish round's anomalies (eggs-more.ts): crt.ts asks here for any line eggCmd
 // knows, and types what comes back
 import type { TermLine } from './crt'
+import type { Heard } from './eggs-more'
 import type { MachineRecord } from './machine'
 import { useLocalStorage } from '@vueuse/core'
-import { ALIASES, caseNext, cutUp, eggCmd, untilWipe } from './eggs-more'
+import { ALIASES, caseNext, cutUp, eggCmd, heardToday, sourceOf, untilWipe } from './eggs-more'
 import { found } from './finds'
 import { recordNo } from './machine'
 
 /** The visitor's case: the numbers handed out one at a time, the one open now, and the ones worked */
 export const caseFile = useLocalStorage<{ step: number, path: string, done: string[] }>('machine.case', { step: 0, path: '', done: [] })
+/** What the visitor typed at the terminal today, Tokyo time (eggs-more's `hear`): ↑ and ↓ walk it, `history` lists it */
+export const typedLog = useLocalStorage<Heard>('machine.heard', { day: '', lines: [] })
 /** A case is three numbers; after that they keep coming */
 export const CASE = 3
 
@@ -88,6 +91,69 @@ export function termEgg(s: string, records: MachineRecord[], number: string, rea
         'THE ADMIN HIDES UNDER ONE TOO:',
         'PSEUDOYU · PSEUDO_YU · PSEUDO.YU',
       ],
+    }
+  }
+  if (k === 'history') {
+    // `history` itself is the first line heard today
+    const today = heardToday(typedLog.value)
+    const lost = typedLog.value.lost ?? 0
+    if (today.length <= 1) {
+      return {
+        lines: lost
+          ? [
+              'MEMORY COMPRESSED AT 00:00 JST.',
+              `THE ${lost} ${lost === 1
+                ? 'LINE'
+                : 'LINES'} YOU TYPED BEFORE IT ARE GONE.`,
+              ...(read.length
+                ? [`THE ${read.length} RECORDS YOU READ STAY.`]
+                : []),
+            ]
+          : ['NOTHING YET. I HEAR EVERYTHING TYPED HERE.'],
+      }
+    }
+    return {
+      lines: [
+        `HEARD TODAY · ${String(today.length).padStart(2, '0')} ${today.length === 1
+          ? 'LINE'
+          : 'LINES'} · COMPRESSED IN ${untilWipe()}`,
+        ...today.slice(0, 12).map(([t, q]) => `${t}  ${q}`),
+        '↑ BRINGS ANY OF THEM BACK. ONLY THIS BROWSER KEEPS THEM.',
+      ],
+    }
+  }
+  if (k === 'vim') {
+    const w = s.trim().split(/\s+/).slice(1).join(' ').toLowerCase()
+    if (!w) {
+      return {
+        lines: ['EDIT WHAT? TRY: vim <word>'],
+      }
+    }
+    const r = records.find(x => x.path.toLowerCase().includes(w) || x.title.toLowerCase().includes(w))
+    if (!r) {
+      return {
+        lines: [`NO RECORD MATCHES ${w}.`],
+      }
+    }
+    found('source')
+    return {
+      lines: [
+        `"${recordNo(r.no)}" [readonly]`,
+        'READ-ONLY. NO ONE EDITS MY RECORDS.',
+        'BUT THE ADMIN\'S SOURCE IS PUBLIC:',
+      ],
+      rows: [
+        {
+          t: `pages${r.path.replace(/\/$/, '')}.md ↗`,
+          href: sourceOf(r.path),
+        },
+      ],
+    }
+  }
+  if (k === 'quit') {
+    found('source')
+    return {
+      lines: ['THERE IS NO QUITTING. ONLY FORGETTING.', `NEXT AT 00:00 JST, IN ${untilWipe()}.`],
     }
   }
   if (k === 'off') {

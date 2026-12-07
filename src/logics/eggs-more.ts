@@ -52,6 +52,12 @@ export function eggCmd(line: string) {
     return 'alias'
   if (/^(?:shutdown|poweroff|halt|kill(?:all)?|pkill)\b/.test(l) || /^(?:sudo\s+)?rm\s+-[\dA-Z_a-qs-z]*r\w*\s/.test(`${l} `))
     return 'off'
+  if (l === 'history')
+    return 'history'
+  if (/^(?:vim?|nano|emacs)(?:\s|$)/.test(l))
+    return 'vim'
+  if (/^:(?:q|q!|wq|x)$/.test(l))
+    return 'quit'
   return undefined
 }
 
@@ -204,5 +210,76 @@ export function listenFeeds(ch: Feed, path: string | (() => string), both: (ther
   return () => {
     ch.onmessage = null
     ch.close()
+  }
+}
+
+// ---- what the visitor typed at the terminal, kept in their browser for the Tokyo day: ryOS keeps its terminal's
+// history across visits; the Machine keeps it until its memory is compressed at midnight ----
+/** The day it was heard in Tokyo, its lines newest first ([hh:mm Tokyo, the line]), and how many the last midnight took */
+export interface Heard {
+  day: string
+  lines: [string, string][]
+  lost?: number
+}
+export const HEARD_MAX = 50
+
+/** The lines heard today in Tokyo; a log from an earlier day went at that midnight */
+export function heardToday(log: Heard | null | undefined, now: string | number | Date = new Date()): [string, string][] {
+  return log?.day === jst(now).slice(0, 10)
+    ? log.lines
+    : []
+}
+
+/** The log with this line heard now: on top, once, fifty at most */
+export function hear(log: Heard | null | undefined, line: string, now: string | number | Date = new Date()): Heard {
+  const t = jst(now)
+  const q = line.trim()
+  const kept = heardToday(log, now).filter(([, x]) => x !== q)
+  const day = t.slice(0, 10)
+  return {
+    day,
+    lines: (q
+      ? [
+          [
+            t.slice(11, 16),
+            q,
+          ] as [string, string],
+          ...kept,
+        ]
+      : kept).slice(0, HEARD_MAX),
+    lost: log?.day && log.day !== day
+      ? log.lines.length
+      : (log?.lost ?? 0),
+  }
+}
+
+/** The site's source, public. `vim` opens a record's markdown there; the footer links the sound sources there */
+export const REPO = 'https://github.com/pseudoyu/pseudoyu.com'
+/** A record's markdown in the repo: every record's page is `pages<path>.md` */
+export function sourceOf(path: string) {
+  return `${REPO}/blob/main/pages${path.replace(/\/$/, '')}.md`
+}
+
+/**
+ * Channel 2's prediction, as the Machine gives one: the Tokyo hour the Daily feed speaks in most, with the share of
+ * its intercepts that came in that hour, and how long since the last; none from fewer than five
+ */
+export function nextIntercept(ats: string[], now: string | number | Date = new Date()) {
+  if (ats.length < 5)
+    return null
+  const hours = ats.map(a => Number(jst(a).slice(11, 13)))
+  const count = new Map<number, number>()
+  for (const h of hours)
+    count.set(h, (count.get(h) ?? 0) + 1)
+  const [hour, n] = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]
+  const mins = Math.max(0, Math.floor((+new Date(now) - Math.max(...ats.map(a => +new Date(a)))) / 60000))
+  const pad = (h: number) => `${String(h % 24).padStart(2, '0')}:00`
+  return {
+    from: pad(hour),
+    to: pad(hour + 1),
+    p: Math.round(n / ats.length * 100),
+    ago: mins >= 2880
+      ? `${Math.floor(mins / 1440)}D`
+      : `${Math.floor(mins / 60)}H ${mins % 60}M`,
   }
 }

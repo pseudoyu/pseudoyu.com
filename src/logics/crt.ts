@@ -5,12 +5,13 @@ import type { Located } from '../../api/_lib/memory-core'
 import type { MachineRecord } from './machine'
 import { LOOKS, norm, tierOf } from '../../api/_lib/tier'
 import { branchesOf } from './branches'
-import { termEgg } from './crt-eggs'
+import { termEgg, typedLog } from './crt-eggs'
 import { completion, intent, tune as tuned, typingLine } from './crt-intent'
-import { eggCmd } from './eggs-more'
+import { eggCmd, hear, heardToday } from './eggs-more'
 import { found, openFile } from './finds'
 import { isLocate, locate } from './locate'
 import { analysis, dirOf, god, iceNine, jst, PAGES, pFinish, pickNext, recordNo, samaritan, toggleMachineView } from './machine'
+import { once } from './stale'
 
 export interface TermLine {
   t: string
@@ -21,6 +22,8 @@ export interface TermLine {
   bar?: string
   /** a record's path: the line opens it */
   to?: string
+  /** a page off the site: the line opens it in a new tab */
+  href?: string
   /** a block another part drew here (renderBlock): its kind's component gets `data` */
   block?: { kind: string, data: unknown }
   /** LOCATE's photos, drawn as camera frames (LocateStrip.vue); `t` is the subject's name */
@@ -74,6 +77,7 @@ export const CMDS = [
   'exit',
   'say',
   'number',
+  'history',
 ]
 
 /** What the boot offers to ask */
@@ -135,13 +139,14 @@ export function registerBlock(kind: string, c: Component) {
 export function blockOf(kind: string) {
   return BLOCKS.get(kind)
 }
-let sims: Promise<void> | undefined
+const sims = once(() => import('../components/SimBranches.vue').then(m => registerBlock('branches', m.default)))
 
 export function createTerminal(host: TermHost) {
   const { records, no, cls, read } = host
   const lines = ref<TermLine[]>([])
   const cmd = ref('')
-  const hist: string[] = []
+  // the arrows walk what was typed today, kept across visits until the Tokyo midnight (crt-eggs' `typedLog`)
+  const hist = () => heardToday(typedLog.value).map(([, q]) => q)
   let hi = -1
   const timers = new Map<ReturnType<typeof setTimeout>, () => void>()
   // one line types at a time; a new reply waits for the one still typing
@@ -307,7 +312,7 @@ export function createTerminal(host: TermHost) {
       return
     }
     // the If-Then-Else is drawn by its own component, fetched while the runs count up
-    sims ??= import('../components/SimBranches.vue').then(m => registerBlock('branches', m.default))
+    sims().catch(() => {})
     // one run per unread record weighed
     const total = pick.ranked.length
     enqueue((next) => {
@@ -367,6 +372,7 @@ export function createTerminal(host: TermHost) {
         'daily       channel 2, the Daily feed',
         'cam [1-6]   channel 3, the house cameras',
         'ch <1-4>    change the channel',
+        'history     what you typed today',
         'god         every link, or hold G',
         'm           its view',
         'samaritan   don\'t',
@@ -660,8 +666,7 @@ export function createTerminal(host: TermHost) {
 
   /** Runs a line as if typed, and keeps it for the arrows */
   function submit(q: string) {
-    if (q.trim() && hist[0] !== q)
-      hist.unshift(q)
+    typedLog.value = hear(typedLog.value, q)
     hi = -1
     run(q)
   }
@@ -718,16 +723,17 @@ export function createTerminal(host: TermHost) {
       submit(q)
     }
     else if (e.key === 'ArrowUp') {
-      if (hi < hist.length - 1) {
+      const h = hist()
+      if (hi < h.length - 1) {
         if (hi === -1)
           draft = cmd.value
-        cmd.value = hist[++hi]
+        cmd.value = h[++hi]
       }
       e.preventDefault()
     }
     else if (e.key === 'ArrowDown') {
       if (hi > 0) {
-        cmd.value = hist[--hi]
+        cmd.value = hist()[--hi]
       }
       else if (hi === 0) {
         hi = -1

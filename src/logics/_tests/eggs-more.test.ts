@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 // eslint-disable-next-line test/no-import-node-test
 import { describe, it } from 'node:test'
-import { caseNext, cutUp, dateIn, eggCmd, isOwnNumber, KONAMI_TOUCH, listenFeeds, machineDate, sameHour, swipeOf, touchKey, untilWipe } from '../eggs-more.js'
+import { caseNext, cutUp, dateIn, eggCmd, hear, HEARD_MAX, heardToday, isOwnNumber, KONAMI_TOUCH, listenFeeds, machineDate, nextIntercept, REPO, sameHour, sourceOf, swipeOf, touchKey, untilWipe } from '../eggs-more.js'
 
 function rec(no: number, date: string, title = `t${no}`) {
   return {
@@ -132,5 +132,77 @@ describe('the anomalies added in the polish round', () => {
     one()
     two()
     assert.deepEqual(seen.sort(), ['a:/posts', 'b:/'])
+  })
+})
+
+describe('the terminal hears what is typed, until the Tokyo midnight (ryOS keeps its terminal history; the Machine forgets)', () => {
+  const at = (t: string) => new Date(t)
+  it('keeps the day\'s lines newest first, each once, with their Tokyo time', () => {
+    let log = hear(undefined, 'ls', at('2026-12-08T01:00:00Z'))
+    log = hear(log, 'whoami', at('2026-12-08T01:05:00Z'))
+    log = hear(log, 'ls', at('2026-12-08T01:09:00Z'))
+    assert.deepEqual(heardToday(log, at('2026-12-08T02:00:00Z')), [
+      ['10:09', 'ls'],
+      ['10:05', 'whoami'],
+    ])
+  })
+  it('forgets all of it at midnight in Tokyo, even while the visitor was away', () => {
+    const log = hear(undefined, 'ls', at('2026-12-08T14:59:00Z'))
+    assert.equal(heardToday(log, at('2026-12-08T14:59:30Z')).length, 1)
+    assert.deepEqual(heardToday(log, at('2026-12-08T15:00:00Z')), [])
+  })
+  it('remembers how many lines the midnight took, for the next day', () => {
+    let log = hear(hear(undefined, 'ls', at('2026-12-08T10:00:00Z')), 'cd posts', at('2026-12-08T10:01:00Z'))
+    log = hear(log, 'history', at('2026-12-08T16:00:00Z'))
+    assert.equal(log.lost, 2)
+    assert.equal(hear(log, 'ls', at('2026-12-08T16:01:00Z')).lost, 2)
+    assert.equal(hear(undefined, 'ls', at('2026-12-08T16:01:00Z')).lost, 0)
+  })
+  it('keeps no blank line, and fifty at most', () => {
+    let log = hear(undefined, '  ', at('2026-12-08T01:00:00Z'))
+    assert.deepEqual(log.lines, [])
+    for (let i = 0; i < 60; i++) log = hear(log, `cat ${i}`, at('2026-12-08T01:00:00Z'))
+    assert.equal(log.lines.length, HEARD_MAX)
+    assert.equal(log.lines[0][1], 'cat 59')
+  })
+  it('history, an editor and its quit are terminal commands', () => {
+    assert.equal(eggCmd('history'), 'history')
+    assert.equal(eggCmd('vim hello'), 'vim')
+    assert.equal(eggCmd('vi'), 'vim')
+    assert.equal(eggCmd('nano weekly'), 'vim')
+    assert.equal(eggCmd(':q!'), 'quit')
+    assert.equal(eggCmd('video'), undefined)
+  })
+})
+
+describe('a record\'s source', () => {
+  it('is its markdown in the site\'s public repo', () => {
+    assert.equal(sourceOf('/posts/weekly_review_100'), `${REPO}/blob/main/pages/posts/weekly_review_100.md`)
+    assert.equal(sourceOf('/zh/2024/02/29/weekly_review_20240229/'), `${REPO}/blob/main/pages/zh/2024/02/29/weekly_review_20240229.md`)
+  })
+})
+
+describe('channel 2 predicts the next intercept from the hours the feed speaks in', () => {
+  const now = new Date('2026-12-08T03:00:00Z') // 12:00 in Tokyo
+  const posts = [
+    '2026-12-07T13:10:00Z',
+    '2026-12-06T13:40:00Z',
+    '2026-12-05T13:05:00Z',
+    '2026-12-04T02:00:00Z',
+    '2026-12-08T00:46:00Z',
+  ]
+  it('names the commonest Tokyo hour, its share as a percentage, and how long since the last one', () => {
+    assert.deepEqual(nextIntercept(posts, now), {
+      from: '22:00',
+      to: '23:00',
+      p: 60,
+      ago: '2H 14M',
+    })
+  })
+  it('says nothing from fewer than five', () => {
+    assert.equal(nextIntercept(posts.slice(0, 4), now), null)
+  })
+  it('counts days past two', () => {
+    assert.equal(nextIntercept(posts, new Date('2026-12-11T03:00:00Z'))?.ago, '3D')
   })
 })

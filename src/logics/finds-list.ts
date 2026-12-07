@@ -86,6 +86,13 @@ export const FINDS: Find[] = [
     near: '/',
   },
   {
+    id: 'source',
+    name: 'READ-ONLY',
+    cat: 'SIGNAL',
+    hint: ['MY RECORDS CANNOT BE EDITED. TRY ANYWAY.', 'OPEN ONE IN AN EDITOR AT MY TERMINAL: vim, AND A WORD.'],
+    near: '/',
+  },
+  {
     id: 'konami',
     name: 'FULL REBOOT',
     cat: 'SIGNAL',
