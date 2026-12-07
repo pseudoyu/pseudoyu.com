@@ -5,6 +5,7 @@ import type { DailyPage, DailyPost } from '../../api/daily/_shared'
 import { found, isFound } from './finds'
 import { jst, jstDay } from './jst'
 import { isNumber, issue, placeOf, short } from './number'
+import { once } from './stale'
 
 export { jst, jstDay }
 
@@ -385,14 +386,14 @@ export function toggleMachineView(on = !machineView.value) {
 }
 
 // god mode: the page marked at once; its labels (god.ts, a layer of them over every link on screen) come with their file
-let godLabels: Promise<typeof import('./god')> | undefined
+const godLabels = once(() => import('./god'))
 export function god(on: boolean) {
   if (typeof document === 'undefined')
     return
   document.documentElement.classList.toggle('god', on)
   if (on)
     found('god')
-  ;(godLabels ??= import('./god')).then(m => m.labels(on))
+  godLabels().then(m => m.labels(on), () => {})
 }
 
 let samTimer: ReturnType<typeof setTimeout> | undefined

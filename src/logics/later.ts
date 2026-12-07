@@ -1,12 +1,13 @@
 import type { Component } from 'vue'
+import { once } from './stale'
 
 // A part of the page the first paint can do without. Neither the server nor the first render in the browser has it, so
 // it stays out of the home's first script (vite-ssg preloads every module the server renders). Until it comes, its
 // place is held by an empty box (`box`, a class the parent sizes), or by nothing for what floats. It comes as soon as
 // the page is up (`now`), or once the page has loaded and the browser is idle (`idle`); `load()` brings it sooner.
 export function later(load: () => Promise<{ default: Component }>, o: { box?: string, when?: 'now' | 'idle' } = {}) {
-  let got: Promise<Component> | undefined
-  const get = () => (got ??= load().then(m => markRaw(m.default)))
+  // asked again if it failed (a deploy since the page loaded, stale.ts)
+  const get = once(() => load().then(m => markRaw(m.default)))
   const part = defineComponent({
     inheritAttrs: false,
     setup(_, { attrs, slots }) {

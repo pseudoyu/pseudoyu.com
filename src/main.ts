@@ -6,6 +6,7 @@ import { setupRouterScroller } from 'vue-router-better-scroller'
 import { routes } from 'vue-router/auto-routes'
 import App from './App.vue'
 import { legacyDaily } from './logics/daily-window'
+import { once, reloadTo, STALE_KEY } from './logics/stale'
 import '@unocss/reset/tailwind.css'
 
 import 'markdown-it-github-alerts/styles/github-colors-light.css'
@@ -53,9 +54,34 @@ export const createApp = ViteSSG(
         behavior: 'auto',
       })
 
+      // a deploy since this page loaded (stale.ts): a page being opened whose script is gone is loaded whole from the
+      // server; a part that failed while reading waits, and the next page opened is loaded whole. Not while offline:
+      // that is no deploy, and a reload would only show the browser's offline page
+      let opening: string | undefined
+      let stale = false
+      addEventListener('vite:preloadError', () => {
+        const to = reloadTo(opening, Number(sessionStorage.getItem(STALE_KEY)) || null, Date.now())
+        fetch('/', { method: 'HEAD', cache: 'no-store' }).then(() => {
+          stale = true
+          if (!to)
+            return
+          sessionStorage.setItem(STALE_KEY, String(Date.now()))
+          location.assign(to)
+        }, () => {})
+      })
+      router.beforeEach((to) => {
+        if (stale) {
+          location.assign(to.fullPath)
+          return false
+        }
+        opening = to.fullPath
+      })
+      router.afterEach(() => opening = undefined)
+      router.onError(() => opening = undefined)
+
       // the loading bar: only from one page to another, so its script comes with the first such move, not the first paint
-      let bar: Promise<typeof import('nprogress')> | undefined
-      const progress = (go: 'start' | 'done') => (bar ??= import('nprogress')).then(n => n.default[go]())
+      const bar = once(() => import('nprogress'))
+      const progress = (go: 'start' | 'done') => bar().then(n => n.default[go]())
       router.beforeEach((_, from) => {
         if (from.matched.length)
           progress('start')
