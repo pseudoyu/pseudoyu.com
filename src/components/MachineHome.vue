@@ -392,9 +392,13 @@ const OBJECTS = 5
 .hero h1 .fix.dec {
   color: transparent;
 }
+/* the glyphs run wider than the letters they stand for: on the word's one line, cut at its edges, never wrapped onto
+   the line under it */
 .hero h1 .scr {
   position: absolute;
   inset: 0;
+  overflow-x: clip;
+  white-space: nowrap;
   color: var(--color-text);
 }
 /* each next fact cuts in as a feed does, with one flicker (by opacity: a clip on a fact that wraps would cut its second
