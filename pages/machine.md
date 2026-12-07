@@ -31,6 +31,9 @@ Line 4 rings, as a notification, when a new Daily post or a new record comes in.
 v0.1 is not notarized yet. macOS will say it cannot check the app: open System Settings › Privacy & Security, and
 click Open Anyway beside Analog Interface.
 
+On a Mac with a notch and a full menu bar, macOS may hide the square behind the notch. Hide a few other menu bar
+items, or press ⌥⌘M.
+
 ## Source
 
 MIT, on [GitHub](https://github.com/pseudoyu/analog-interface). Written in Go with
