@@ -392,3 +392,18 @@ export function completion(v: string, cmds: readonly string[], dirs: readonly st
     ? null
     : { to }
 }
+
+/**
+ * A finger across the glass (an arrow from eggs-more's `swipeOf`, the same swipes the touch Konami reads): the channel
+ * beside the one on, in the panel's order, left for the next and right for the one before; none past either end
+ */
+export function swipeTo(chans: number[], at: number, arrow?: string): number | null {
+  const step = arrow === 'ArrowLeft'
+    ? 1
+    : arrow === 'ArrowRight'
+      ? -1
+      : 0
+  return step
+    ? chans[chans.indexOf(at) + step] ?? null
+    : null
+}

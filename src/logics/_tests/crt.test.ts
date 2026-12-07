@@ -2,7 +2,8 @@ import type { Rec } from '../crt-intent.js'
 import assert from 'node:assert/strict'
 // eslint-disable-next-line test/no-import-node-test
 import { describe, it } from 'node:test'
-import { ASKED, completion, intent, REFUSAL, SELF_LINES, spelled, topTopics, tune, typingLine, WHERE, yearsOf } from '../crt-intent.js'
+import { ASKED, completion, intent, REFUSAL, SELF_LINES, spelled, swipeTo, topTopics, tune, typingLine, WHERE, yearsOf } from '../crt-intent.js'
+import { swipeOf } from '../eggs-more.js'
 import { isLocate, openAt } from '../locate.js'
 
 // newest first, as machineRecords gives them
@@ -472,5 +473,25 @@ describe('Tab at the prompt', () => {
     assert.deepEqual(tab('cd p', 'c'), {
       list: ['posts', 'photos', 'projects'],
     })
+  })
+})
+
+describe('a finger across the glass changes channel, as ryOS swipes between windows on a phone', () => {
+  const chans = [1, 2, 3, 4]
+  it('swiped left the next channel, right the one before', () => {
+    assert.equal(swipeTo(chans, 2, swipeOf(-60, 5, 200)), 3)
+    assert.equal(swipeTo(chans, 2, swipeOf(60, -5, 200)), 1)
+  })
+  it('follows the panel\'s order, hidden channels included once open', () => {
+    assert.equal(swipeTo([1, 2, 3, 4, 5, 0], 5, 'ArrowLeft'), 0)
+  })
+  it('a short swipe, a tap, or one more down than across (the scrollback), is not one', () => {
+    assert.equal(swipeTo(chans, 2, swipeOf(-30, 0, 200)), null)
+    assert.equal(swipeTo(chans, 2, swipeOf(-60, 70, 200)), null)
+    assert.equal(swipeTo(chans, 2, swipeOf(2, 1, 90)), null)
+  })
+  it('nothing past either end', () => {
+    assert.equal(swipeTo(chans, 4, 'ArrowLeft'), null)
+    assert.equal(swipeTo(chans, 1, 'ArrowRight'), null)
   })
 })

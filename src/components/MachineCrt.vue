@@ -196,6 +196,8 @@ function onPaste(e: ClipboardEvent) {
   ls.forEach(l => term.submit(l))
 }
 // a click on the glass shows what is typing at once and gives the prompt the keys, unless it ended a text selection
+// a swipe across the glass just changed the channel (below): the tap it ends with types nothing
+let swiped = false
 function onGlass() {
   if (ch.value !== 1 || swiped)
     return
@@ -366,45 +368,6 @@ function setCh(n: number, next = true, type = true) {
     dailyShown.value = 0
     reveal()
   }
-}
-
-// ---- a finger across the glass changes channel, as ryOS swipes between windows on a phone (swipeTo): a knob's notch,
-// and while it moves the picture leans up to 10px the way it will go. Down the glass stays the scrollback's ----
-const slide = ref(0)
-let from: [number, number, number] | undefined
-let finger = -1
-let swiped = false
-function swipeDown(e: PointerEvent) {
-  swiped = false
-  if (e.pointerType !== 'touch' || !on.value || pwrAnim.value)
-    return
-  finger = e.pointerId
-  from = [e.clientX, e.clientY, e.timeStamp]
-}
-function swipeMove(e: PointerEvent) {
-  if (e.pointerId !== finger || !from)
-    return
-  const dx = e.clientX - from[0]
-  const dy = e.clientY - from[1]
-  slide.value = reduce.value || Math.abs(dy) > Math.abs(dx)
-    ? 0
-    : Math.max(-10, Math.min(10, dx / 4))
-}
-function swipeUp(e: PointerEvent) {
-  if (e.pointerId !== finger || !from)
-    return
-  const n = e.type === 'pointerup'
-    ? swipeTo(CHANS.value.map(c => c.n), ch.value, swipeOf(e.clientX - from[0], e.clientY - from[1], e.timeStamp - from[2]))
-    : null
-  finger = -1
-  from = undefined
-  slide.value = 0
-  if (n === null)
-    return
-  swiped = true
-  sfx('detent')
-  buzz(8)
-  setCh(n, true, false)
 }
 
 function degauss() {
@@ -842,6 +805,44 @@ const CHANS = computed(() => {
 const AssetsScreen = defineAsyncComponent(() => import('./AssetsScreen.vue'))
 // so do 5 and 0, with the notes and the list of anomalies
 const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
+
+// ---- a finger across the glass changes channel, as ryOS swipes between windows on a phone (swipeTo): a knob's notch,
+// and while it moves the picture leans up to 10px the way it will go. Down the glass stays the scrollback's ----
+const slide = ref(0)
+let from: [number, number, number] | undefined
+let finger = -1
+function swipeDown(e: PointerEvent) {
+  swiped = false
+  if (e.pointerType !== 'touch' || !on.value || pwrAnim.value)
+    return
+  finger = e.pointerId
+  from = [e.clientX, e.clientY, e.timeStamp]
+}
+function swipeMove(e: PointerEvent) {
+  if (e.pointerId !== finger || !from)
+    return
+  const dx = e.clientX - from[0]
+  const dy = e.clientY - from[1]
+  slide.value = reduce.value || Math.abs(dy) > Math.abs(dx)
+    ? 0
+    : Math.max(-10, Math.min(10, dx / 4))
+}
+function swipeUp(e: PointerEvent) {
+  if (e.pointerId !== finger || !from)
+    return
+  const n = e.type === 'pointerup'
+    ? swipeTo(CHANS.value.map(c => c.n), ch.value, swipeOf(e.clientX - from[0], e.clientY - from[1], e.timeStamp - from[2]))
+    : null
+  finger = -1
+  from = undefined
+  slide.value = 0
+  if (n === null)
+    return
+  swiped = true
+  sfx('detent')
+  buzz(8)
+  setCh(n, true, false)
+}
 </script>
 
 <template>
