@@ -254,7 +254,7 @@ export function hear(log: Heard | null | undefined, line: string, now: string | 
 }
 
 /** The site's source, public. `vim` opens a record's markdown there; the footer links the sound sources there */
-export const REPO = 'https://github.com/pseudoyu/pseudoyu.com'
+export const REPO = 'https://github.com/pseudoyu/pseudoyuOS'
 /** A record's markdown in the repo: every record's page is `pages<path>.md` */
 export function sourceOf(path: string) {
   return `${REPO}/blob/main/pages${path.replace(/\/$/, '')}.md`

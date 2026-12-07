@@ -1,6 +1,6 @@
 # pseudoyu.com
 
-www.pseudoyu.com: Yu's blog and archive, dressed as Person of Interest's Machine. Vue 3 and vite-ssg (a fork of antfu.me), on Vercel: its Git integration deploys `main` to production, no Actions. The design is `docs/artideck/specs/2026-12-05-machine-redesign-design.md`; its two dated update sections at the top win over the rest of it.
+The pseudoyuOS repo, www.pseudoyu.com: Yu's blog and archive, dressed as Person of Interest's Machine. Vue 3 and vite-ssg (a fork of antfu.me), on Vercel: its Git integration deploys `main` to production, no Actions. The design is `docs/artideck/specs/2026-12-05-machine-redesign-design.md`; its two dated update sections at the top win over the rest of it.
 
 ## Rules the code can't hold
 
@@ -45,4 +45,4 @@ Every sound is silent before the visitor's first click or key, in a hidden tab, 
 - Tests are Node's runner through tsx, no framework. One file runs here: `npx tsx --test src/logics/_tests/<name>.test.ts`. The whole suite, lint and the build are kept off mini by heavy-guard: `~/Developer/alma/infra/skills/fleet/scripts/remote-run.sh --wait auto pnpm test`, `... pnpm lint`, `... bash -c 'pnpm install --frozen-lockfile && pnpm build'`.
 - Dev: `pnpm dev` on port 3333. The sounds, the stale-chunk handling and the first-script size only show in a build (`pnpm build && pnpm preview`).
 - Look at home, /posts, a post, /daily, /photos and /house at 1440 and 390 wide, in DAY and NIGHT, with reduced motion, and at the iPhone Duo's folded 466 wide. Phone checks run on mbp's simulators (`remote-run.sh mbp`, simulators shut afterwards).
-- After a push to `main`: Vercel's production deployment for the commit (`gh api repos/pseudoyu/pseudoyu.com/deployments`), then read the change back on https://www.pseudoyu.com.
+- After a push to `main`: Vercel's production deployment for the commit (`gh api repos/pseudoyu/pseudoyuOS/deployments`), then read the change back on https://www.pseudoyu.com.

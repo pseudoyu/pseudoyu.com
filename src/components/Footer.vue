@@ -34,7 +34,7 @@ const WipeClock = later(() => import('./WipeClock.vue'))
       </p>
       <p v-if="showFiles" class="credit">
         Person of Interest © Warner Bros. Television, Kilter Films, Bad Robot. Sounds used as homage.
-        <a class="a" href="https://github.com/pseudoyu/pseudoyu.com/blob/main/public/assets/show/SOURCES.md" target="_blank">Sources</a>
+        <a class="a" href="https://github.com/pseudoyu/pseudoyuOS/blob/main/public/assets/show/SOURCES.md" target="_blank">Sources</a>
       </p>
     </div>
     <nav aria-label="More">
