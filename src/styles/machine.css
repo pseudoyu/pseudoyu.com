@@ -896,6 +896,13 @@ a.tr:hover .rd {
 .lockf.on {
   opacity: 1;
 }
+/* the window not in front (MachineLayer): its strip's name dims and the frame stands down until it is back */
+html.away .lockf {
+  opacity: 0;
+}
+html.away .wbar > span:first-child {
+  color: var(--color-title-dim);
+}
 .lockf.snap {
   transition-property: opacity;
 }

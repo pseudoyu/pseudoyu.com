@@ -340,6 +340,15 @@ function place(t: Element, pad = 4, snap = false) {
   nextTick(() => labelAt.value = labelSpot(t, r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2))
 }
 onMounted(() => relabel = new MutationObserver(() => framed && place(framed)))
+// the window not in front (another app or window has the keys): its strip goes dim as a window drawn behind does
+// (poi's .wbar.back) and the frame stands down, since yellow is only for what has focus. Read a tick later: focus
+// that went into a frame of ours (the comments, a video) is still ours
+function away() {
+  setTimeout(() => document.documentElement.classList.toggle('away', !document.hasFocus()))
+}
+useEventListener(window, 'blur', away)
+useEventListener(window, 'focus', away)
+onMounted(away)
 /** Any text of the page under the box (x, y, w, h): a grid of points, each checked against the text it lands on */
 function textUnder(x: number, y: number, w: number, h: number) {
   for (let i = 0; i <= 8; i++) {
