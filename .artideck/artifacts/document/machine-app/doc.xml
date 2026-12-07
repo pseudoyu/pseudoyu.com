@@ -407,6 +407,7 @@
     <li id="Vngn26ok"><b>4 号线</b>：按第 3 题。做推送的话，通知标题 <code>LINE 4 · RINGING</code>，正文是那条 Daily 的开头，点开到 2 号频道那张小票。</li>
     <li id="iFH35sMt"><b>无障碍</b>：玻璃里的字跟系统字号放大，最多到 AX1，放不下就换行，不缩小；VoiceOver 把每个频道读成普通文字；减少动效、减少透明度都照办。最低 iOS 17（为了可交互小组件和待机显示）（我的判断）。</li>
     <li id="vdd7k7rJ"><b>私有模式</b>（B5，看第 6 题）：频道键横向滚出 5 6 7，决策用 Face ID。</li>
+    <li id="duo-first"><b>iPhone Duo 第一方支持</b>（Yu 12-08）：折着（466 宽）和展开两种都是正式布局，不是放大的手机屏；开合时频道、TERM 里打了一半的字和小票位置都不丢。发版前在 Duo 上按折着和展开各验一遍。展开后的布局还没画，做 iPhone 版时先出草图。</li>
   </ol>
   <h2 id="2LJJLLON">网站要改的</h2>
   <p id="GwJR6DXZ">草图：<ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-site" /></p>
