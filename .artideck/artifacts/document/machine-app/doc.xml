@@ -1,37 +1,501 @@
 <doc>
-  <h1 id="Hh59fZqG">The Machine app：把网站那台 CRT 搬到网站之外</h1>
-  <p id="yTM_wvCq">已批准：Yu 2026-12-08 在终端说「都按你说的去实现了吧」，第 1 轮六题全按推荐。下面是要做的东西，v0.1 按方向 A。草图在画板 <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="dir" />。</p>
-  <h2 id="lDl0UzC2">为什么做</h2>
-  <p id="eePgTPCt">pseudoyu.com 现在是一台「会看着你的机器」：首页 CRT 有 4 个频道（TERM 问答、DAILY 打印、CAMS 监控、ASSETS 在跑的 agent），旁边是台灯、TRACE 城市轨迹、访客档案和 42 个异常。它的东西大多是<b>活的</b>：/api/now 每分钟报 ADMIN 在不在、跑着几个 agent、浅草天气；/api/daily 是 Telegram 频道；/api/ask 让 Claude Opus 5.5 用 Machine 的口吻回答。</p>
-  <p id="vJ7lVaX1">网站的局限是<b>你得自己打开它</b>。我的猜测：你想要的 app 不是「网站的手机版」，而是让 Machine 一直在场、会主动找人、能摆在桌上。如果只是想在手机上看网站，加到主屏的网页就够了，不值得做 app，这一点我会坚持。</p>
-  <p id="-HLVi58L">我的猜测：这个 app 同时是 mygo 1.0 的一件展示作品（你在给 mygo 提 PR，用自己的栈做一个有辨识度的 app 本身就有价值）。这条对不对，决定第 2 题怎么答。</p>
-  <p id="DGKzhxpU">做法：先做方向 A「桌上的机器」（macOS 菜单栏 + 桌面 CRT），B 是同一个仓库的后续目标。</p>
-  <h2 id="r6w6jhap">已定</h2>
-  <ul id="n50SWvTj">
-    <li id="bkoQB2jN">方向 A：macOS 菜单栏 + 桌面 CRT，见 <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" board="dir-a" />（Yu 采纳推荐）。</li>
-    <li id="nUVLn_dz">为什么现在：Yu 没单独回答；按上面的猜测，首版同时要「好看的摆件」和「新 Daily 会响」两样（我的判断）。</li>
-    <li id="fDgtTyPU">公开分发：签名公证的 dmg 和自动更新，下载页 <code>pseudoyu.com/machine</code>；网站「新增路由只有 /house」这条因此放开（Yu 采纳推荐）。</li>
-    <li id="ppMmL9sH">名字 Analog Interface；界面里 Machine 仍叫 THE MACHINE（Yu 采纳推荐）。</li>
-    <li id="D3321qLs">问答和网站共用现有上限（每 IP 10 分钟 8 次、全站每天 600 次），app 的请求带 <code>client: &quot;app&quot;</code> 单独计数（Yu 采纳推荐）。</li>
-    <li id="NycWRyR7">菜单栏只显示 agent 数；ADMIN 在不在只在面板里；CAMS 不进 app，3 号频道是 TRACE（Yu 采纳推荐）。</li>
-    <li id="A5o4sYrG">Machine 的语法照搬网站 spec：黄色只给 ADMIN、assets 和焦点，红只给威胁，没有绿；时间 <code>HH:MM JST</code>，日期 ISO，<code>DAY 2,437</code>，计数补零；Machine 只叫 Yu ADMIN（我的判断）。</li>
-    <li id="XMMXSIiI">隐私底线照搬：不出现在职公司，位置只到城市，问题不记录，访客档案只存在本机，heyanpo 的实时状态只给数量、晚 5 分钟（我的判断）。</li>
-    <li id="d3_6KY7r">不放剧的素材；声音用网站 <code>public/assets/show/</code> 里重做或 CC0 的文件，字体 IBM Plex（OFL）打包进去（我的判断）。</li>
-    <li id="gCM30_OR">app 是只读的接收端：不发 Daily、不登录评论、不离线存文章，文章用浏览器打开（我的判断）。</li>
+  <h1 id="CHQrvHIV">Analog Interface：Machine 在你的 Mac 和 iPhone 上</h1>
+  <p id="6xQCZ1nX">第 2 轮，2026-12-08。v0.1（方向 A 的公开模式）12-08 已批准，已经开始做。Yu 这一轮加了四件事：B 也要做，和 Machine Panel 共用一个核心，登录后的私有模式，开源和隐私边界。设计按这四件扩写成下面这样。「第 2 轮」里每题选一个或者评论，没动的按推荐；页面底部提交。草图在 <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-panel" />，第 2 页「A + B + 私有模式」。</p>
+  <h2 id="FondFNr_">为什么做</h2>
+  <p id="lgh7sh0_">pseudoyu.com 是一台「会看着你的机器」：CRT 有 4 个频道，有台灯、城市轨迹、访客档案和 42 个异常，数据都是<b>活的</b>（/api/now 每分钟报 ADMIN 在不在、跑着几个 agent、浅草的天气；/api/daily 是 Daily 频道；/api/ask 让 Machine 用自己的口吻回答）。网站的局限是<b>得自己去打开</b>。app 让 Machine 一直在场、会主动叫人、能摆在桌上，也能放进口袋。</p>
+  <p id="ovvjxcUv">名字有讲究：剧里 Analog Interface 是 Machine 直接对话的那个人。装上这个 app 的人就是它的 analog interface。网站的访客等级最高一级也叫 ANALOG INTERFACE。配对之后的私有模式是 ADMIN：同一台机器，ADMIN 能看到更多，也能下决定。</p>
+  <p id="dfo7czUm">我的猜测：它同时是 mygo 1.0 的一件展示作品，同一份 Go 跑在菜单栏、桌面窗口和 iPhone 上。Machine Panel 先换上这个核心，再一步步并进来，最后 ADMIN 只留一个 app。</p>
+  <h2 id="4HWRzfAK">已定</h2>
+  <ul id="lERl33CR">
+    <li id="CB8j76rW">公开下载，网站加一个 /machine 页；名字 Analog Interface；技术栈 mygo 1.0（Yu 12-08，采纳推荐）。</li>
+    <li id="odPp4ky3">A（macOS 菜单栏 + 桌面 CRT）和 B（iOS app + 小组件）都做，往细了设计、打磨精致（Yu 12-08）。</li>
+    <li id="J_eW0Gzf">不单独做 C。Analog Interface 和 Machine Panel 共用一个 mygo 核心（主题、组件、数据接口）。公开模式只有 CRT 和频道；登录后的私有模式多出机器、额度、决策三块，Panel 逐步并进来（Yu 12-08）。</li>
+    <li id="a5UmFEwd">开源仓库：仓库、spec、截图、草图里都不能有个人数据。私有模式的数据只在运行时从本地配置或者后端读，仓库里只放接口和假数据。下面「开源与隐私边界」一节写细则；之前带进去的已经清掉（Yu 12-08）。</li>
+    <li id="rpveKvA-">第 1 轮（Yu 12-08 采纳推荐）：先做 A；问答和网站共用限流，app 的请求带 <code>client: &quot;app&quot;</code> 单独计数；菜单栏只放一个数；CAMS 不进 app，3 号频道是 TRACE；界面里 Machine 仍叫 THE MACHINE。</li>
+    <li id="FZQsR0mj">Machine 的语法照搬网站 spec：黄色只给焦点、ADMIN 和 assets，红色只给威胁，不用绿色；时间写 <code>HH:MM JST</code>，日期 ISO，<code>DAY 2,437</code>，计数补零；界面全英文，Daily 和文章保持原文（我的判断）。</li>
+    <li id="zsIU9Zyk">不放剧的素材。声音用网站 <code>public/assets/show/</code> 里重做的或 CC0 的文件，字体 IBM Plex（OFL）打包进去（我的判断）。</li>
   </ul>
-  <h2 id="Bde1bFvG">实现前的裁定（2026-12-08，评审后）</h2>
-  <p id="RZZD59vN">一位没参与讨论的工程师读完这份设计提了 5 个问题，4 个按下面定了（我的判断），1 个要 Yu 定。</p>
-  <ul id="P4o19dtN">
-    <li id="XbKXJOIN"><b>问答的来源检查</b>：/api/ask 只收 pseudoyu.com 页面发来的请求（看 <code>Origin</code>）。app 不是浏览器，直接带 <code>Origin: https://www.pseudoyu.com</code> 和 <code>client: &quot;app&quot;</code>；这个检查本来只挡别的网站上的浏览器，curl 一直能绕过，真正的闸是限流（我的判断）。</li>
-    <li id="tTsI_W-0"><b>台灯</b>：和网站一样是个开关，只管桌面窗口的灯光，不再表示 ADMIN 屏幕亮着；ADMIN 在不在只出现在面板和桌面窗口的监视格里，菜单栏只有 agent 数（我的判断，照第 6 题）。</li>
-    <li id="dYHfnUKv"><b>沉到桌面层</b>：mygo 没有「桌面层窗口」，1.0 也不再收新功能，v0.1 只做「置顶」开关（我的判断）。</li>
-    <li id="Ppl773-w"><b>mygo 版本</b>：用最新标签 <code>v1.0.0-beta.4</code>，不用 fork（我的判断）。</li>
-    <li id="qNwqQNSa"><b>仓库和发布</b>：仓库 <code>pseudoyu/analog-interface</code>（随 app 名，替代上文的 <code>machine</code>），更新放 GitHub Releases；更新签名私钥放 1Password Agents 和仓库 secret，照牵牵写作台的做法（我的判断）。</li>
-    <li id="ihxy67Xx"><b>下载页</b>：<code>pseudoyu.com/machine</code> 进 v0.1，一页 Machine 风格的 markdown 页面，用网站已有的组件（我的判断）。</li>
-    <li id="rHzj-FCL"><b>要 Yu 定：苹果签名</b>。mini 和 mbp 上都只有 Apple Development 证书，没有公开分发要的 Developer ID Application，所以现在做不了公证。没有它，别人下载后第一次打开会被 Gatekeeper 拦，要去「系统设置 › 隐私与安全性」点「仍要打开」。在 Yu 定之前按 ad-hoc 签名构建，公开发布等这一项。</li>
+  <h2 id="71viAfQo">第 2 轮：要你定的</h2>
+  <h3 id="ddazH3kQ">1. Apple 开发者账号用谁的名字（决定 2–6 能不能做）</h3>
+  <p id="-1Qal01-">推荐：个人账号。<ask id="r2-apple" recommend="personal"><option value="personal">个人账号</option><option value="company">公司账号</option><option value="later">先不办，Mac 版用 ad-hoc 签名</option></ask></p>
+  <p id="MtAiqiV9">为什么：Mac 公证和任何 iOS 分发都要付费的 Apple Developer Program，现在的构建机上只有开发证书。账号的名字会出现在 App Store 卖家栏和公证信息里。公司账号会把公司名公开出去，和网站「不出现在职公司」那条冲突。先不办的话，Mac 版第一次打开会被 Gatekeeper 拦，iPhone 版做不了。</p>
+  <h3 id="hkd2C_IA">2. iPhone 版怎么发</h3>
+  <p id="rz82umAY">推荐：先发 TestFlight 公开链接，稳了再上 App Store。<ask id="r2-ios-dist" recommend="testflight-first"><option value="testflight-first">先 TestFlight，后 App Store</option><option value="app-store">直接上 App Store</option><option value="testflight-only">只发 TestFlight</option></ask></p>
+  <p id="vd1md60z">为什么：App Store 审核有两个风险：一是剧集 IP，二是 4.2 条「功能太少、只是网站的壳」。TestFlight 外部测试只过一次轻审核，链接放在 /machine 上就能装，代价是每 90 天要发一个新版本。</p>
+  <h3 id="t2P_4ytA">3. iPhone 上的 4 号线要不要推送</h3>
+  <p id="rl0_GT3r">推荐：做推送。<ask id="r2-push" recommend="push"><option value="push">做：网站每 5 分钟查一次新 Daily，有就推</option><option value="no-push">不做：只靠小组件和后台刷新</option></ask></p>
+  <p id="5ZDETJvH">为什么：「被叫一下」是三个核心时刻之一。iOS 的后台刷新什么时候跑由系统定，可能隔几个小时，不推送等于没有 4 号线。代价是网站要多存一样东西：每台设备的推送 token 和它开了哪几种响铃，别的不存，关掉响铃就删。</p>
+  <h3 id="moNYNtRz">4. v0.1 之后先做哪个</h3>
+  <p id="h5Ro5TwD">推荐：先做 Mac 的私有模式。<ask id="r2-order" recommend="private-first"><option value="private-first">先 Mac 私有模式（v0.2），再 iPhone（v0.3）</option><option value="ios-first">先 iPhone 公开版，再私有模式</option></ask></p>
+  <p id="LbhuUfsZ">为什么：私有模式是 ADMIN 每天要用的，Panel 已经有后端和配对，共用核心也是从它开始抽出来的。iPhone 版还卡在第 1 题。</p>
+  <h3 id="Gekdo31S">5. Panel 并进来之前的过渡期</h3>
+  <p id="7tPCki8I">推荐：两个 app 并存。<ask id="r2-panel" recommend="coexist"><option value="coexist">并存：私有模式先有 5–7 频道，其余点 PANEL ↗ 打开 Panel</option><option value="embed">私有模式里直接嵌 Panel 的网页，一次并完</option></ask></p>
+  <p id="oKn_L8bv">为什么：Panel 的页面是后端画好的网页，嵌进来要常驻一个 WebView，菜单栏 app 会因此变重，而且开源仓库里会多一层只为私人后端写的代码。并存期 Panel 先换上核心的主题、配对和 Touch ID，看起来和用起来已经是一套；之后每并一页就是一个新频道，Panel 最后一页并完就退役。</p>
+  <h3 id="PMzRPaNd">6. iPhone 上要不要私有模式</h3>
+  <p id="M-_pjA-B">推荐：之后再说。<ask id="r2-ios-private" recommend="later"><option value="later">之后：Mac 私有模式稳了再做</option><option value="with-b">跟 iPhone 首版一起</option><option value="never">不做</option></ask></p>
+  <p id="aI9ilXrb">为什么：手机要能连到后端（得装组网客户端），下决定要 Face ID，小组件要显示私有数据还要和 app 共享钥匙。三样都能做，但每样都要真机验，放在公开版之后风险最小。草图 B5 先画了它的样子。</p>
+  <h3 id="M0pF_kjb">7. 网站公开接口里的机器名</h3>
+  <p id="eFbPl4aT">推荐：网站一起改成 NODE-A、NODE-B、NODE-C。<ask id="r2-site-nodes" recommend="rename"><option value="rename">改：/api/now 和 4 号频道都只写代号</option><option value="keep">不动网站，只在 app 里不显示</option></ask></p>
+  <p id="ZaxblmP6">为什么：/api/now 和网站 4 号频道现在会公开写出三台机器的真名。app 和仓库按第 4 条已经不写了，但公开接口还在发。改了以后 app 的合约测试也简单，不用特地丢掉一个字段。</p>
+  <h2 id="vXSX5G5e">视觉方向</h2>
+  <ul id="W7V6yhDJ">
+    <li id="TYpP7D-9"><b>产品</b>：两种人。读者在桌上和口袋里留一台 Machine，随时问一句，Daily 一来就响。ADMIN 在同一台机器上多看机器、额度，下决定。</li>
+    <li id="ybemk_Rr"><b>性格</b>：安静，一直在看着，手感好，有点冷幽默。</li>
+    <li id="xVkqN_N3"><b>世界</b>：Machine 的米色硬件：CRT、小票机、4 号线公用电话、ADMIN 和 ASSET 的框。iPhone 上它是耳边那条线：锁屏是它的读数，通知是它在叫你。</li>
+    <li id="vWFaTihy"><b>重点时刻</b>：⌥⌘M 落下面板，PWR 开机时的 CRT 预热，4 号线响，锁屏上那个小方块。</li>
+    <li id="srZ1guXL"><b>签名</b>：菜单栏的 <code>▣</code>，<code>&gt;#</code> 提示符，跟着焦点走的黄色四角框。</li>
   </ul>
-  <h2 id="JuLVRRn8">三个方向和取舍（记录）</h2>
-  <table id="U-9bjYif">
+  <h2 id="Whfhi00u">两种模式</h2>
+  <table id="O9warJSD">
+    <tr>
+      <th />
+      <th>
+        <p>公开模式（任何人）</p>
+      </th>
+      <th>
+        <p>私有模式（ADMIN，配对后）</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>频道</p>
+      </td>
+      <td>
+        <p>1 TERM、2 DAILY、3 TRACE、4 ASSETS</p>
+      </td>
+      <td>
+        <p>多 5 NUMBERS（等你定的决策）、6 NODES（机器）、7 QUOTA（额度）</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>菜单栏</p>
+      </td>
+      <td>
+        <p><code>▣ 18</code>：此刻在跑的 agent 数</p>
+      </td>
+      <td>
+        <p><code>▣ 03</code>：等你定的数；有威胁在叫时变红的 <code>☎ 01</code>（设置里可改回 agent 数）</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>数据从哪来</p>
+      </td>
+      <td>
+        <p>pseudoyu.com 的公开接口</p>
+      </td>
+      <td>
+        <p>本机地址文件里写的后端；仓库和安装包里没有地址</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>能写什么</p>
+      </td>
+      <td>
+        <p>只能问问题</p>
+      </td>
+      <td>
+        <p>回答决策、重启失败的任务，每次都经后端核对，要 Touch ID</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>4 号线响</p>
+      </td>
+      <td>
+        <p>新 Daily、新文章</p>
+      </td>
+      <td>
+        <p>再加上：有事找你（威胁、漏打的卡、等批的请求）、额度过 90%</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>访客身份</p>
+      </td>
+      <td>
+        <p>访客号 <code>NNN-HH-MMDD</code>，IRRELEVANT 一路升到 ANALOG INTERFACE</p>
+      </td>
+      <td>
+        <p>CLASS ADMIN</p>
+      </td>
+    </tr>
+  </table>
+  <p id="QoFusZu_">怎么进私有模式（我的判断）：TERM 里输入 <code>identify</code>，或者设置 › ADMIN › PAIR。app 先读本机的地址文件（Mac 是 <code>~/Library/Application Support/Analog Interface/private.json</code>），然后由后端决定认不认这台设备（沿用 Panel 现在的网关），配对钥匙存进钥匙串，Touch ID 每次打开面板问一次。没有地址文件，Machine 就一直是公开的，屏幕上也从不出现填地址的框。这样任何人都能照着仓库里的协议接自己的后端。</p>
+  <h2 id="WkwD_5CF">共用核心：一个仓库，三个壳</h2>
+  <mermaid id="F12q8Nyq">flowchart TB
+  subgraph repo[&quot;pseudoyu/analog-interface（开源）&quot;]
+    theme[&quot;core/theme\n令牌 · 字体 · 声音槽&quot;]
+    kit[&quot;core/kit\n窗口 · 键 · 凹槽 · 四角框 · 玻璃&quot;]
+    crt[&quot;core/crt\n频道 · 旋钮 · PWR&quot;]
+    feed[&quot;core/feed\n公开和私有的数据接口 · 假数据&quot;]
+    term[&quot;core/term\n本地命令&quot;]
+    line4[&quot;core/line4\n响铃状态&quot;]
+    pair[&quot;core/pair\n配对 · 签名 · Touch ID&quot;]
+    mac[&quot;apps/mac（A）&quot;]
+    ios[&quot;apps/ios（B）+ Widgets（Swift）&quot;]
+    proto[&quot;protocol/\n私有后端的接口和假数据&quot;]
+  end
+  panel[&quot;Machine Panel（私人仓库）&quot;]
+  backend[&quot;ADMIN 自己的后端（私人）&quot;]
+  site[&quot;pseudoyu.com 公开接口&quot;]
+  mac --&gt; crt &amp; feed &amp; pair
+  ios --&gt; crt &amp; feed
+  panel --&gt;|&quot;按标签引用&quot;| theme &amp; kit &amp; pair
+  feed --&gt;|&quot;公开模式&quot;| site
+  feed --&gt;|&quot;私有模式，地址只在本机&quot;| backend
+  backend -. &quot;实现&quot; .-&gt; proto</mermaid>
+  <table id="gp6tIc1b">
+    <tr>
+      <th>
+        <p>包</p>
+      </th>
+      <th>
+        <p>放什么</p>
+      </th>
+      <th>
+        <p>谁用</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><code>core/theme</code></p>
+      </td>
+      <td>
+        <p>脚本从 poi-theme 的 <code>tokens.css</code> 生成 Go 常量（DAY、NIGHT、Samaritan），同时生成 Swift 文件给小组件用；IBM Plex；声音槽和文件</p>
+      </td>
+      <td>
+        <p>A、B、小组件、Panel</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>core/kit</code></p>
+      </td>
+      <td>
+        <p>POI 窗口（黑标题条、米色框、纸）、凸起的键、凹槽、状态格、黄色四角框、标签、<code>&gt;#</code> 提示符、旋钮、小票、刻度条、agent 人形</p>
+      </td>
+      <td>
+        <p>A、B、Panel 的原生部分</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>core/crt</code></p>
+      </td>
+      <td>
+        <p>玻璃着色器（辉光、扫描线、弧面、预热和关机）、频道接口（编号、名字、怎么画、多久刷新）、YEAR 和 TOPIC 旋钮、PWR、DEGAUSS</p>
+      </td>
+      <td>
+        <p>A、B</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>core/feed</code></p>
+      </td>
+      <td>
+        <p>两个接口：<code>Public</code>（Now、Daily、Manifest、Ask 流式）和 <code>Private</code>（Numbers、Nodes、Quota、Calls、Act）；HTTP 实现；<code>fixtures</code> 实现，供测试、截图和草图用</p>
+      </td>
+      <td>
+        <p>A、B；Panel 用 <code>Private</code></p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>core/term</code></p>
+      </td>
+      <td>
+        <p>网站 <code>crt.ts</code> 本地命令的 Go 版，和网站跑同一张「输入 → 输出」样例表</p>
+      </td>
+      <td>
+        <p>A、B</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>core/line4</code></p>
+      </td>
+      <td>
+        <p>响铃状态机：记得响过哪条，启动时第一份数据只记下不响，断网回来合成一次「3 NEW」，同一条只响一次</p>
+      </td>
+      <td>
+        <p>A、B</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>core/pair</code></p>
+      </td>
+      <td>
+        <p>配对钥匙（钥匙串）、给每次写签名、Touch ID 和 Face ID 的时间窗；从 Panel 现在的代码搬出来，去掉地址和名字</p>
+      </td>
+      <td>
+        <p>A、Panel，之后 B</p>
+      </td>
+    </tr>
+  </table>
+  <p id="479c4LXk">Panel 怎么并进来（按第 5 题的推荐）：</p>
+  <ol id="HGgsxZYT">
+    <li id="DXLYpkYj"><b>Panel 换上核心</b>：Panel 引用 <code>core/theme</code>、<code>core/kit</code>、<code>core/pair</code> 的固定标签，托盘、通知、配对、Touch ID 换成共用的。页面照旧由后端画。Panel 安装包里写死的后端地址挪到本机地址文件里，这是第 4 条的直接结果。</li>
+    <li id="jqWJ-hez"><b>私有模式上线 5–7 频道</b>：后端按 <code>protocol/</code> 加 JSON 接口（下一节）。Analog Interface 的 NUMBERS、NODES、QUOTA 是原生画的；面板多一个 PANEL ↗，打开 Panel 看其余各页。</li>
+    <li id="upD0WMM9"><b>一页一页并</b>：Panel 剩下的页按使用频率，每次并一页，成为一个新频道，或者并进现有频道。Panel 最后一页并完后停更，它的更新源最后发一个版本，告诉用户换装 Analog Interface。</li>
+  </ol>
+  <h2 id="cPzn4u0C">数据接口</h2>
+  <p id="9Z-n1F1_">公开模式只读网站已有的接口，网站改动越少越好：</p>
+  <table id="LpOM5pUb">
+    <tr>
+      <th>
+        <p>接口</p>
+      </th>
+      <th>
+        <p>app 用来</p>
+      </th>
+      <th>
+        <p>多久读一次</p>
+      </th>
+      <th>
+        <p>网站要改的</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><code>/api/now</code></p>
+      </td>
+      <td>
+        <p>菜单栏的数、监视格、ASSETS、TRACE 的天气</p>
+      </td>
+      <td>
+        <p>面板开着 60 秒；关着 5 分钟；小组件 15 分钟</p>
+      </td>
+      <td>
+        <p>不改（CDN 缓存 60 秒）；第 7 题定了就去掉机器名</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>/api/daily</code></p>
+      </td>
+      <td>
+        <p>2 号频道、4 号线</p>
+      </td>
+      <td>
+        <p>5 分钟</p>
+      </td>
+      <td>
+        <p>不改（<code>s-maxage=300</code>）</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>/api/ask</code></p>
+      </td>
+      <td>
+        <p>TERM 的问答，流式</p>
+      </td>
+      <td>
+        <p>问的时候</p>
+      </td>
+      <td>
+        <p>已加 <code>client: &quot;app&quot;</code> 单独计数和合约测试</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>/machine.json</code></p>
+      </td>
+      <td>
+        <p>记录总数、最新 5 篇、R-001 日期（算 DAY n）、最低兼容版本</p>
+      </td>
+      <td>
+        <p>启动时和每小时</p>
+      </td>
+      <td>
+        <p>已加，构建时生成</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>/api/line4</code>（新）</p>
+      </td>
+      <td>
+        <p>iPhone 登记推送 token 和开了哪几种响铃</p>
+      </td>
+      <td>
+        <p>开关响铃时</p>
+      </td>
+      <td>
+        <p>只在第 3 题选「做」时加</p>
+      </td>
+    </tr>
+  </table>
+  <p id="cBDC4b0v">私有模式的协议写在仓库的 <code>protocol/</code> 里（Go 类型加 JSON Schema），后端照着实现。所有名字和数字都由后端在运行时给，app 不认识任何一台机器、任何一个模型。</p>
+  <table id="8h4rIGBM">
+    <tr>
+      <th>
+        <p>接口</p>
+      </th>
+      <th>
+        <p>返回</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p><code>GET /v1/state</code></p>
+      </td>
+      <td>
+        <p>一次拿全菜单栏和监视格要的：<code>numbers.waiting</code>、<code>calls[]</code>（id、标题、开始时间、是不是威胁）、<code>nodes[]</code>（代号、在线、忙闲、电源、开机多久）、<code>quota[]</code>（代号、已用、上限、单位、窗口、重置时间）、版本号</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>GET /v1/numbers</code></p>
+      </td>
+      <td>
+        <p>等你定的决策：id、所属、标题、问的时间、选项（键、文字、是不是推荐）、过去照推荐选的比例、详情链接</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>GET /v1/events</code></p>
+      </td>
+      <td>
+        <p>SSE：状态变了推一个版本号，app 再去取</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p><code>POST /v1/act</code></p>
+      </td>
+      <td>
+        <p>签过名的写：回答决策、重启任务；后端再核对一遍，返回已转给、早回过了、会话正忙、拒绝及原因</p>
+      </td>
+    </tr>
+  </table>
+  <p id="KLXvq6Vr">假数据（<code>fixtures/</code>）只用一眼就看得出是假的值：机器叫 NODE-A、NODE-B、NODE-C，模型叫 MODEL-1、MODEL-2，决策属于 EXAMPLE APP 和 DOCS SITE，地址只用 <code>example.invalid</code>，时间固定在 2026-12-08 02:50 JST。草图里私有模式的每一屏都是这份假数据。</p>
+  <h2 id="SLYyN_sX">A · macOS：每一屏和手感</h2>
+  <p id="g4x2xZKd">草图：<ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-bar" /> <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-panel" /> <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-private" /> <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-desk" /></p>
+  <ol id="ULW0VcUW">
+    <li id="UPcify8G"><b>菜单栏</b>（A0）：等宽数字，两位补零。六种样子：公开 <code>▣ 18</code>；有没看的 Daily 多一个黄点（消息来自 ADMIN）；面板开着时高亮；断网是空心方块加 <code>--</code>，不留旧数字；私有模式是等你定的数 <code>▣ 03</code>；有威胁在叫时变成红色 <code>☎ 01</code>，打开面板看过才恢复。菜单栏不闪、不动。</li>
+    <li id="1mA5JQ-O"><b>面板</b>（A1–A4，380×580，从菜单栏落下）：黑标题条 <code>▣ THE MACHINE · DAY 2,437 · 02:50 JST</code>，三个监视格，CRT 玻璃，频道键和两个旋钮，OPEN SITE ↗、DESK、⌥⌘M、PWR，底部访客号和 4 号线。私有模式下频道键收成 <code>1 2 3 4 | 5 6 7</code>，多一个 PANEL ↗。</li>
+    <li id="yJBh1Xkb"><b>打开和键盘</b>：点菜单栏或 ⌥⌘M 落下，140 ms 淡入加 2 px 下落；Esc、点外面、再按 ⌥⌘M 收起。⌥⌘M 打开时键盘直接给 TERM。数字键切频道，<code>[ ]</code> 拧 YEAR，<code>{ }</code> 拧 TOPIC，Tab 移焦点时黄色四角框跟过去。</li>
+    <li id="ocGWeo0t"><b>切频道</b>：90 ms 雪花加 <code>static</code> 声，减少动效时直接切。TERM 的回答逐字打出来，速度和网站一样，按任意键立刻打完。</li>
+    <li id="QWoLKQVd"><b>2 DAILY</b>：小票从打印口垂下来；F 多打一条，T 撕下（<code>tear</code> 声，小票落下），← → 翻旧的；撕下的存进访客档案，和网站一样。</li>
+    <li id="a7jMpU_3"><b>4 ASSETS</b>：每个在跑的 agent 一个人形，第一个带黄框；按种类计数；机器只写「03/03 在线、01 忙」，不写名字。</li>
+    <li id="wVMZCaZJ"><b>断网</b>（A5）：连续两次取不到，再用另一个接口确认一次，才显示 SIGNAL LOST。写上次联系的时间和多久后重试，R 立刻重试；本地命令照样回答；不拿旧数据冒充实时。</li>
+    <li id="BsyMek9J"><b>配对</b>（P0）：TERM 里 <code>identify</code>，一行行核对地址文件、后端认不认、钥匙进钥匙串、Touch ID。没有地址文件就回 <code>NO ADDRESS FILE. THE MACHINE STAYS PUBLIC.</code></li>
+    <li id="nIEmqYmw"><b>5 NUMBERS</b>（P1）：顶上一行是正在叫的威胁（红）。每条决策一块：所属、标题、时间、选项；推荐项后面写 <code>REC · 8 OF 10</code>（过去照推荐选的比例），不用黄色。J K 移，1–9 选，↵ 回答（Touch ID，每次打开面板问一次），O 在浏览器打开详情。回答后这一块翻走（480 ms），焦点到下一条；空了是一行 <code>&gt;#</code> 加闪的光标。</li>
+    <li id="U9PoXZEx"><b>6 NODES</b>（P2）：每台机器的代号、忙闲、电源、开机多久、负载条、任务成败；常不在线的写 OFTEN OFFLINE，不算红。R 重启失败的任务（每次 Touch ID），D、L 是只读的磁盘和负载检查。</li>
+    <li id="-IV8KcvQ"><b>7 QUOTA</b>（P3）：每项额度一条刻度，写窗口和重置时间；过 90% 变红，同一个窗口只响一次。只读。</li>
+    <li id="cJGwu1Ts"><b>桌面 CRT</b>（A6）：DESK 拉出大一号的整机，带台灯（只是一个开关）、SIMULATE、DEGAUSS、FULL、PWR。最小 560×440，玻璃保持 4:3；可置顶；FULL 是全屏，玻璃居中在黑底上；按屏幕记住位置。PWR 关机时画面缩成一条线再缩成一个点（220 ms），开机反过来，带 <code>boot-sound</code>。</li>
+    <li id="VmhM39Ky"><b>设置</b>（A7）：MACHINE（菜单栏显示什么）、LINE 4（新 Daily、新文章开；东京零点记忆清除关）、SOUND、LOOK（LIVE / DAY / NIGHT）、KEYS、VISITOR（号码、等级、发现过的异常、重置）、ADMIN（配对状态；地址只显示 SET，不显示内容）、UPDATES。</li>
+    <li id="6YWHttDh"><b>第一次打开</b>（A8）：自检约 2.4 秒，按任意键跳过，减少动效时直接出结果；发访客号；然后用 Machine 的口吻先问一句 <code>LINE 4 · MAY I CALL YOU?</code>，点 ALLOW 才弹系统的通知权限。点 NOT NOW 以后不再自己问，去设置里开。</li>
+    <li id="i3KgBSyN"><b>声音和耗电</b>：键、旋钮、雪花、撕纸有声音，跟设置里的 SOUND；响铃用系统通知，跟专注模式。面板关着不画帧；开着闲 2 秒后着色器停在最后一帧；闪烁只在插着电时有，和网站的电池规则一样。</li>
+  </ol>
+  <h2 id="0_ypi_X1">B · iPhone：每一屏和手感</h2>
+  <p id="z8FFpK5x">草图：<ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-ios" /> <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-widgets" /></p>
+  <ol id="bXxy3a_w">
+    <li id="nQHVUlsX"><b>只有一屏</b>（B1–B3）：整个 app 就是那台 CRT。顶上黑标题条，三个监视格，玻璃占大半，下面一排频道键（每个至少 44 pt 高），底部是访客号、4 号线和 SET。不用系统的标签栏：频道键就是导航。</li>
+    <li id="pdwtP5M1"><b>手势</b>：在玻璃上横着划等于拧旋钮，每一格一下轻触感；TERM 点玻璃弹键盘，输入框贴在键盘上，带 <code>&gt;#</code> 和 ASK 键，打字时频道键收起；DAILY 把小票往下拖过 80 pt 就撕下（<code>tear</code> 声和一下中等触感），左右划翻旧的；长按频道键看这个频道是干什么的。</li>
+    <li id="hRbTwlwh"><b>第一次打开</b>（B4）：和 Mac 一样的自检和访客号，再用 Machine 的口吻问 4 号线能不能打给你。</li>
+    <li id="M4Ygrjp7"><b>小组件</b>（W1–W4）：小号 ASSETS（玻璃上一个大 18）、小号 LINE 4（最新一条 Daily 印在小票上）、中号（最新文章加三个监视格）、大号（一台小 CRT：小票、人形、天气）；锁屏三种（一行字、圆形 <code>▣ 18</code>、矩形的最新 Daily）；横放充电时的待机显示。点小组件直接进对应频道（<code>analog-interface://channel/2?daily=4692</code>）。</li>
+    <li id="A3cgfE7m"><b>小组件怎么拿数据</b>：自己去取公开接口，每 15 分钟一次，不和 app 共享缓存。超过 30 分钟没取到，数字变灰，写 <code>AS OF HH:MM JST</code>，不冒充实时。小组件是 SwiftUI，跑不了着色器，玻璃的扫描线是构建时用核心的着色器渲染好的一张图，所以看起来和 app 是同一块玻璃。染色模式和夜间待机由系统染成单色或红色，接受系统的做法（我的判断）。</li>
+    <li id="Vngn26ok"><b>4 号线</b>：按第 3 题。做推送的话，通知标题 <code>LINE 4 · RINGING</code>，正文是那条 Daily 的开头，点开到 2 号频道那张小票。</li>
+    <li id="iFH35sMt"><b>无障碍</b>：玻璃里的字跟系统字号放大，最多到 AX1，放不下就换行，不缩小；VoiceOver 把每个频道读成普通文字；减少动效、减少透明度都照办。最低 iOS 17（为了可交互小组件和待机显示）（我的判断）。</li>
+    <li id="vdd7k7rJ"><b>私有模式</b>（B5，看第 6 题）：频道键横向滚出 5 6 7，决策用 Face ID。</li>
+  </ol>
+  <h2 id="2LJJLLON">网站要改的</h2>
+  <p id="GwJR6DXZ">草图：<ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-site" /></p>
+  <ul id="uQobD_0s">
+    <li id="zyYCHV5I"><b>/machine</b>：和网站其他页同一扇 POI 窗口。一句话说它是什么，一张桌面 CRT 的图，下载键（Mac 的 dmg 来自 GitHub Releases；iPhone 按第 2 题；Linux 以后），然后是 WHAT IT DOES、WHAT IT SENDS（读哪几个接口，只计数，访客号只在你的设备上，没有统计）、ADMIN MODE（一句：配对自己运行的 Machine，协议和假数据在仓库里）、REQUIREMENTS、SOURCE、CHANGELOG。手机上打开时 Mac 下载键换成 <code>OPEN ON A MAC TO DOWNLOAD</code>。</li>
+    <li id="510M6MVM"><b>已做</b>：<code>/machine.json</code>、ask 的 <code>client</code> 计数、锁住 app 读的字段的合约测试（在本地 main 上，还没推）。</li>
+    <li id="OvQm8eSi"><b>看答案再做</b>：第 3 题的 <code>/api/line4</code> 和每 5 分钟的定时任务；第 7 题的机器代号。</li>
+  </ul>
+  <h2 id="vBTYAy2X">开源与隐私边界</h2>
+  <p id="GuijW4lD">原则：仓库是公开的，私有模式是一个空插座。插座的形状（接口）和一套假插头（假数据）在仓库里，真插头只在 ADMIN 自己的设备上。</p>
+  <h3 id="c0qGWkAv">不进仓库、spec、截图、草图、issue、提交说明的</h3>
+  <ul id="QJSXTZQO">
+    <li id="yIi-60ck">机器名、主机名、IP、内网和组网地址、私人服务的端口和网址。</li>
+    <li id="X44aS-cL">额度的真实数字、账号名、邮箱、团队名、同事和客户的名字。</li>
+    <li id="CtViZTN5">决策、对话、任务的内容，内部工具和内部项目的名字、链接。</li>
+    <li id="75xdJkKF">任何 token、密钥、证书，以及密码库和存储桶的名字。</li>
+  </ul>
+  <h3 id="4WjxaqtP">私有数据从哪里来</h3>
+  <ul id="zcRxrRg_">
+    <li id="uXATgetx">后端地址只从本机地址文件读（iPhone 上在设置里配对时写进钥匙串）。安装包里没有默认地址，没有钥匙，没有名字。</li>
+    <li id="LUzjt37V">认不认这台设备由后端决定；配对钥匙在钥匙串里，每次写都签名，写之前要 Touch ID 或 Face ID。</li>
+    <li id="bHCEHuS1">私有接口的返回只放内存和用户缓存目录，不写日志，不进崩溃报告；app 不带任何第三方统计和崩溃上报。</li>
+  </ul>
+  <h3 id="wkCr_5jC">仓库里放什么</h3>
+  <ul id="oYTSp8Hg">
+    <li id="HKrRjCZM"><code>protocol/</code>：私有后端的接口（Go 类型、JSON Schema、说明）。</li>
+    <li id="-HWFBCDC"><code>fixtures/</code>：上一节说的假数据，以及只用它渲染的金样图（<code>ui/golden</code>）。</li>
+    <li id="5SfAgJCf">宣传截图和 README 的图只从两种来源出：公开模式（网站本来就公开的数据，不含机器名），或者私有模式的假数据模式（<code>--fixtures</code>）。私有模式的真数据截图和验收报告只留在本机，不提交、不发布。</li>
+  </ul>
+  <h3 id="dzkslcQq">怎么守住</h3>
+  <ul id="7N8142ea">
+    <li id="7cAYLQ-k"><b>隐私扫描</b>：提交前和 CI 里各跑一次，命中就失败。规则分两层：公开的规则在仓库里（私有网段和组网网段的 IP、组网域名、不是 <code>example.com</code> 的邮箱、常见 token 和私钥的样子）；私人的词表（机器名、人名、项目名）放在 CI 的 secret 和本机仓库外的一个文件里，和网站的 <code>MACHINE_BLOCK</code> 同一个做法，词表本身不进仓库。</li>
+    <li id="k8KG9vON"><b>这份 spec 和草图</b>：在 pseudoyu.com 仓库里，提交前用同一个扫描查 <code>docs/artideck/</code> 和 <code>.artideck/</code>。</li>
+    <li id="4Olu7mHj"><b>发版</b>：自动更新的签名私钥只放 CI 的 secret；更新清单和安装包放 GitHub Releases，公开。</li>
+  </ul>
+  <h3 id="SNcYHJxo">已经清掉的</h3>
+  <ul id="ZfznIbki">
+    <li id="5LJUaP92">第 1 轮草图的 ASSETS 频道和 ADMIN 控制台写了三台机器的真名，换成了 NODE-A、NODE-B、NODE-C 和「03/03 在线」。</li>
+    <li id="YhlpVACo">这份文档的发版一节写了一个密码库的名字和一个私人项目的名字，删了。旧内容还在本地一个没推送的提交里，推送前要把这次清理并进那个提交，不然会留在公开的历史里。</li>
+    <li id="4svmviLQ">网站 <code>/api/now</code> 和 4 号频道公开写着机器名，见第 7 题。</li>
+  </ul>
+  <h2 id="XkFaUXet">技术选型</h2>
+  <p id="eWK5HX9Q">结论不变：mygo 原生界面，纯 Go；小组件用 Swift。</p>
+  <ul id="HWFN2urr">
+    <li id="3bhfHY3G"><b>为什么原生不用网页</b>：常驻菜单栏的东西必须轻，WebView 不适合一直挂着；CRT 的辉光是着色器擅长的；mygo 的原生界面在 iPhone 上也能跑，同一份 Go 出 A 和 B。Panel 现在是网页壳，所以它先共用主题、配对和数据接口，页面一页页改成原生的时候再并进来。</li>
+    <li id="QlV0VotV"><b>mygo 现在能给的</b>：托盘和托盘下的浮窗、全局快捷键、通知、开机启动、自动更新、签名公证；iPhone 的界面、推送插件；Go 写的着色器跑在 Metal 上；<code>ui/golden</code> 金样测试和自动化插件。用最新标签（现在是 <code>v1.0.0-beta.4</code>），不用 fork。</li>
+    <li id="bYqAASlL"><b>要自己补的</b>：小组件是一个用 Xcode 单独构建的扩展，通过 mygo 的 <code>ios.extensions</code> 打进包里。主 app 和扩展之间没有共享缓存（mygo 的 iOS 配置没有 App Group 字段；原生模块能不能在 iOS 上带这项权限，没验证过，是个缺口），所以公开小组件自己联网；私有小组件留到第 6 题。</li>
+    <li id="CdxDU87z"><b>没有的</b>：桌面层窗口（摆件只能做「置顶」）；1.0 之前不收新功能。</li>
+  </ul>
+  <h2 id="uoEeW7QS">版本</h2>
+  <ul id="4YLrG90T">
+    <li id="EYmql-x4"><b>v0.1 · A 公开模式</b>（已批准，在做）：菜单栏、面板和 4 个频道、⌥⌘M、4 号线通知、桌面 CRT、设置、访客号、开机启动；网站的 <code>/machine.json</code>、ask 计数、合约测试、/machine 页。从第一天就按上面的 <code>core/</code> 分包，ASSETS 不写机器名。</li>
+    <li id="rA2DvBGg"><b>v0.2 · Mac 私有模式</b>（第 4 题）：<code>core/pair</code>、<code>protocol/</code>、后端的 <code>/v1/*</code>、频道 5–7、菜单栏的 ADMIN 样子；Panel 换上核心。</li>
+    <li id="7Ex5h_0Q"><b>v0.3 · iPhone 公开版和小组件</b>：TestFlight（第 2 题）。</li>
+    <li id="0FA4YOWR"><b>v0.4 · iPhone 推送</b>（第 3 题），私有模式（第 6 题）。</li>
+    <li id="qVFTrQyA"><b>以后</b>：Linux 版（mygo 能直接出，主要是测试成本）、App Store、可交互小组件、Panel 最后一页并完后退役。</li>
+    <li id="l1AjVZen"><b>不做</b>：手表；在 app 里发 Daily、登录评论；离线读文章。</li>
+  </ul>
+  <h2 id="bBmUaCw9">怎么验收</h2>
+  <ul id="wcmM8dZP">
+    <li id="rrurog-V">网站合约测试锁住 app 读的字段，改一个字段测试变红；本地命令样例表在网站和 app 两边输出一致。</li>
+    <li id="D9UlvTa3">4 号线：同一条只响一次；杀掉 app 重开不重复响；断网 10 分钟恢复后只合成响一次。推送也按同样三条测。</li>
+    <li id="9bMvtDgs">面板关着时 CPU 接近 0、不画帧；常驻内存给一个上限（数字等原型量出来再定）。</li>
+    <li id="5-G6dx9f">隐私扫描：故意放一个私有网段 IP、一个组网域名、一个词表里的词，CI 三次都变红。</li>
+    <li id="c6ka0Zpo">私有模式的每一屏用假数据出金样图；真机截图和草图逐屏对比，DAY 和 NIGHT 两套。</li>
+    <li id="2ExyinG6">小组件：断网 30 分钟后变灰并写时间；点进去落在对应频道。</li>
+    <li id="2z5Y_q18">Mac 的面板和 iPhone 的一屏都在真机上看过，不只是能编译。</li>
+  </ul>
+  <h2 id="Wy39MI3l">风险</h2>
+  <ul id="1klv1MuC">
+    <li id="6BMydWRg"><b>mygo 1.0 还在 beta</b>：碰到的问题自己修、自己提 PR；新功能等 1.0 以后。</li>
+    <li id="vSTgESQ8"><b>剧集 IP 和审核</b>：app 名、图标、描述不用剧名、剧照和标志，界面里台词限一句；App Store 还有 4.2 条，见第 2 题。</li>
+    <li id="ZQfzuWIa"><b>核心两边一起用</b>：Analog Interface 和 Panel 都依赖 <code>core/</code>，改接口会同时打到两边。Panel 只引用打过标签的版本，核心的改动先在 Analog Interface 里过。</li>
+    <li id="tNrnJtwH"><b>问答成本</b>：快捷键会让人问得更多；有全站每天 600 次的上限兜底，最坏是网站访客当天问不了。</li>
+    <li id="pIgcoCYv"><b>隐私</b>：常驻等于持续广播作息，所以菜单栏只给数量，ADMIN 在不在只在面板里；私有模式的风险在上一节。</li>
+    <li id="JbJEh0aP"><b>数据源不稳</b>：Daily 抓取和实时状态偶尔超时，app 显示 SIGNAL LOST 而不是旧数据；轮询打在 CDN 缓存上，装的人多了也不会打穿到函数。</li>
+    <li id="blsE1p-C"><b>小组件刷新次数</b>：系统每天给的次数有限，15 分钟是上限，实际可能更稀；不靠它做 4 号线。</li>
+    <li id="Yi9Qbv7r"><b>两个 app 并存</b>：过渡期 ADMIN 的 Mac 上会有两个菜单栏图标。Panel 换上核心后，它的托盘可以设成只在 Analog Interface 没开私有模式时显示（我的判断）。</li>
+  </ul>
+  <h2 id="3u_n8JCn">实现前的裁定（v0.1，记录）</h2>
+  <ul id="2XXeLDGA">
+    <li id="kZq4kIwu"><b>问答的来源检查</b>：/api/ask 只收 pseudoyu.com 页面发来的请求（看 <code>Origin</code>）。app 直接带 <code>Origin: https://www.pseudoyu.com</code> 和 <code>client: &quot;app&quot;</code>；这个检查本来只挡别的网站上的浏览器，真正的闸是限流（我的判断）。</li>
+    <li id="7XtB-QAp"><b>台灯</b>：只是桌面窗口的一个灯光开关，不再表示 ADMIN 的屏幕亮着（我的判断）。</li>
+    <li id="m4ekuhtg"><b>沉到桌面层</b>：mygo 没有桌面层窗口，v0.1 只做「置顶」（我的判断）。</li>
+    <li id="RD5Jrieq"><b>仓库和发布</b>：仓库 <code>pseudoyu/analog-interface</code>，更新放 GitHub Releases，更新签名私钥只放仓库的 secret（我的判断）。</li>
+    <li id="ofOn1Z-H"><b>下载页</b>：<code>pseudoyu.com/machine</code> 进 v0.1（我的判断）。</li>
+    <li id="JsLOvWae"><b>苹果签名</b>：见第 2 轮第 1 题；定之前按 ad-hoc 签名构建，公开发布等这一项。</li>
+  </ul>
+  <h2 id="tJe0YXG-">三个方向（记录）</h2>
+  <p id="imQrqiza">第 1 轮的三选一在 <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="dir" />。A 和 B 现在都做；C「ADMIN 控制台」不单独做，变成了私有模式。</p>
+  <table id="Fae1d0wg">
     <tr>
       <th>
         <p>方向</p>
@@ -43,32 +507,26 @@
         <p>网站做不到的</p>
       </th>
       <th>
-        <p>要写的</p>
-      </th>
-      <th>
-        <p>主要风险</p>
+        <p>现在</p>
       </th>
     </tr>
     <tr>
       <td>
-        <p><b>A 桌上的机器</b>（推荐）</p>
+        <p><b>A 桌上的机器</b></p>
       </td>
       <td>
-        <p>读者里用 Mac 的开发者，和你自己</p>
+        <p>用 Mac 的读者，和 ADMIN</p>
       </td>
       <td>
         <p>菜单栏常驻、⌥⌘M 随时问、新 Daily 响铃、桌面摆一台 CRT</p>
       </td>
       <td>
-        <p>纯 Go（mygo 原生界面 + 着色器），网站加一个静态清单</p>
-      </td>
-      <td>
-        <p>mygo 1.0 还在 beta</p>
+        <p>v0.1 在做</p>
       </td>
     </tr>
     <tr>
       <td>
-        <p>B 口袋里的 Machine</p>
+        <p><b>B 口袋里的 Machine</b></p>
       </td>
       <td>
         <p>手机上的读者</p>
@@ -77,10 +535,7 @@
         <p>主屏和锁屏小组件、推送</p>
       </td>
       <td>
-        <p>Go 写 app，Swift 写 WidgetKit 扩展，服务端加 APNs 推送和定时任务</p>
-      </td>
-      <td>
-        <p>App Store 审核和剧集 IP；推送要一台发信的服务</p>
+        <p>v0.3、v0.4</p>
       </td>
     </tr>
     <tr>
@@ -88,296 +543,20 @@
         <p>C ADMIN 控制台</p>
       </td>
       <td>
-        <p>只有你</p>
+        <p>只有 ADMIN</p>
       </td>
       <td>
-        <p>菜单栏看站点动静、直接打印 Daily</p>
+        <p>机器、额度、决策</p>
       </td>
       <td>
-        <p>纯 Go，网站加一个要鉴权的管理接口</p>
-      </td>
-      <td>
-        <p>和 Alma、heyanpo 重叠；问题内容不记录，只剩计数</p>
+        <p>并进私有模式（v0.2）</p>
       </td>
     </tr>
   </table>
-  <p id="PFeEQ-MM">A 和 B 共用同一份 Go 核心（接口客户端、状态、CRT 着色器、本地命令），所以 A 先做，B 是同一个仓库的第二个目标，不是重来。</p>
-  <h2 id="STcFHaNs">核心体验（按 A）</h2>
-  <p id="rB8hXYtV">三个时刻，各对应一屏：</p>
-  <ul id="8dultGRF">
-    <li id="BzzIlzii"><b>瞥一眼</b>：菜单栏的 <code>▣ 18</code>，18 是此刻在跑的 agent。不点也知道 Machine 在看着。</li>
-    <li id="mhYi-kcH"><b>问一句</b>：任何地方按 ⌥⌘M，面板落下，键盘直接交给 TERM，用大白话问，Machine 逐字打出回答，<code>[R-n]</code> 点了在浏览器打开那篇。</li>
-    <li id="TynDqYru"><b>被叫一下</b>：你打印了新 Daily 或发了新文章，系统通知「LINE 4 · RINGING」，接起就是 2 号频道那张小票。</li>
-  </ul>
-  <p id="Yl4OjMOc">手感照网站：凸起能按，凹下能输入，切频道、拧旋钮、撕小票都有声音；「减少动效」时全关；面板关着的时候不画帧、不占 CPU。</p>
-  <h2 id="YaoZuF5h">每一屏（按 A）</h2>
-  <p id="a3fo6stv"><ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="screens" /></p>
-  <ol id="2zBVkaRs">
-    <li id="J9vvJL8I"><b>菜单栏项</b>：<code>▣ 18</code>。有没看的新 Daily 时数字旁多一个黄点（消息来自 ADMIN，所以用黄不用红）；显示内容可选 agent 数、东京时间、只要方块。方块跟不跟 ADMIN 屏幕亮灭看第 6 题。</li>
-    <li id="xhY60Eo6"><b>面板</b>（380×580，点菜单栏落下）：黑色标题栏 <code>▣ THE MACHINE · DAY 2,437 · 02:50 JST</code>；一排监视格（ADMIN、ASSETS、浅草天气）；CRT 玻璃；1–4 频道键和 YEAR、TOPIC 旋钮；OPEN SITE、DESK、⌥⌘M、PWR；底部访客号和 4 号线状态。</li>
-    <li id="IG1R3QBD"><b>1 TERM</b>：网站 CRT 的终端。本地命令（help、ls、daily、date、can you hear me? 等）在本机立刻回，其余发给 /api/ask，流式打出。</li>
-    <li id="qWjQunwi"><b>2 DAILY</b>：小票机打出最新一条 Daily，FEED 多打一条，TEAR 撕下，← → 翻旧的。</li>
-    <li id="L4pGTnpT"><b>3 TRACE</b>：五座城市 SUQ → HGH → HKG → BJS → TYO，TYO 黄框 ADMIN；下面是浅草的天气、日出日落、银杏和枫叶变色日、下一个假日。</li>
-    <li id="x8QiVagX"><b>4 ASSETS</b>：每个在跑的 agent 一个人形，按种类计数；三台机器忙或闲。只给数量。</li>
-    <li id="YxV98wgV"><b>桌面 CRT</b>（DESK 键拉出）：大一号的整机，加台灯（一个开关，同网站）、SIMULATE、DEGAUSS、FULL、PWR；可置顶，也可沉到桌面层当摆件。</li>
-    <li id="inw7aBFk"><b>通知和设置</b>：4 号线响铃（新 Daily、新文章、东京零点记忆清除，后者默认关）、菜单栏显示什么、快捷键、开机启动、LIVE / DAY / NIGHT、访客档案。</li>
-    <li id="NaLsiKEj"><b>第一次打开</b>：开机自检，然后发访客号 <code>NNN-HH-MMDD</code>，规则同网站；没网时整台机器显示 <code>SIGNAL LOST</code>，不拿旧数据冒充实时。</li>
-  </ol>
-  <h2 id="d99dw6Vn">和网站怎么共用</h2>
-  <p id="6ivvn3RF">原则：app 只读网站已有的公开接口，网站这边改动越少越好；共享的是 HTTP 合约和素材，不是代码。</p>
-  <mermaid id="9-YEWQMg">flowchart LR
-  app[&quot;Analog Interface\n(mygo, Go)&quot;] --&gt;|&quot;GET 每 60s&quot;| now[&quot;/api/now&quot;]
-  app --&gt;|&quot;GET 每 5 分钟&quot;| daily[&quot;/api/daily&quot;]
-  app --&gt;|&quot;POST 流式&quot;| ask[&quot;/api/ask&quot;]
-  app --&gt;|&quot;GET 启动和每小时&quot;| manifest[&quot;/machine.json\n(构建时生成, 新增)&quot;]
-  now --&gt; heyanpo[&quot;heyanpo.com&quot;]
-  daily --&gt; tg[&quot;Telegram 频道&quot;]
-  ask --&gt; claude[&quot;Claude Opus 5.5\n(Neon 备用)&quot;]</mermaid>
-  <table id="-nfmj2UH">
-    <tr>
-      <th>
-        <p>接口</p>
-      </th>
-      <th>
-        <p>app 用来</p>
-      </th>
-      <th>
-        <p>网站要改的</p>
-      </th>
-    </tr>
-    <tr>
-      <td>
-        <p><code>/api/now</code></p>
-      </td>
-      <td>
-        <p>菜单栏数字、监视格、ASSETS、TRACE 的天气</p>
-      </td>
-      <td>
-        <p>不改；CDN 缓存 60 秒，装的人再多也只打到 CDN</p>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <p><code>/api/daily</code></p>
-      </td>
-      <td>
-        <p>2 号频道、4 号线响铃</p>
-      </td>
-      <td>
-        <p>不改；已有 <code>s-maxage=300</code></p>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <p><code>/api/ask</code></p>
-      </td>
-      <td>
-        <p>TERM 的问答</p>
-      </td>
-      <td>
-        <p>请求加 <code>client: &quot;app&quot;</code> 字段，日志按它分开计数（看第 5 题）</p>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <p><code>/machine.json</code>（新增，静态）</p>
-      </td>
-      <td>
-        <p>记录总数、最新 5 篇（R-n、日期、标题、链接）、R-001 日期（算 DAY n）、app 的最低兼容版本</p>
-      </td>
-      <td>
-        <p>构建时从现有记录生成一个静态文件，不是新路由页面</p>
-      </td>
-    </tr>
-  </table>
-  <ul id="LotW_JJe">
-    <li id="A6ur7I_a"><b>合约测试</b>：网站 <code>api/_tests</code> 加一个测试，锁住 app 读的字段；改字段先让这个测试红（我的判断）。</li>
-    <li id="gOLYZlPH"><b>本地命令</b>：网站的 <code>src/logics/crt.ts</code>（857 行）里命令的回答移植成 Go，用同一份「输入 → 输出」样例表在两边各跑一遍，保证网站和 app 说一样的话（我的判断）。</li>
-    <li id="EeCfIYfp"><b>样式</b>：用脚本把 poi-theme 的 <code>tokens.css</code> 生成 Go 常量，声音和字体从网站仓库同步，不手抄色值（我的判断）。</li>
-    <li id="vkhKTRLv"><b>访客档案</b>：app 自己发号，不和网站的 localStorage 打通，也不上传（我的判断）。</li>
-    <li id="BkMyplge"><b>代码放哪</b>：新仓库 <code>~/Developer/pseudoyu/machine</code>，Go 模块；网站不是 monorepo，硬塞进去会拖慢网站的构建（我的判断）。</li>
-  </ul>
-  <h2 id="DiVu8etp">技术选型</h2>
-  <table id="_9yn_MNZ">
-    <tr>
-      <th>
-        <p />
-      </th>
-      <th>
-        <p><b>mygo 原生界面</b>（推荐）</p>
-      </th>
-      <th>
-        <p>mygo 网页窗口，复用 Vue</p>
-      </th>
-      <th>
-        <p>Swift / SwiftUI</p>
-      </th>
-      <th>
-        <p>Expo / React Native</p>
-      </th>
-    </tr>
-    <tr>
-      <td>
-        <p>CRT 辉光</p>
-      </td>
-      <td>
-        <p>Go 写的着色器，Metal 上跑</p>
-      </td>
-      <td>
-        <p>照搬网站的 CSS</p>
-      </td>
-      <td>
-        <p>SwiftUI <code>layerEffect</code> + Metal</p>
-      </td>
-      <td>
-        <p>Skia 着色器</p>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <p>菜单栏、全局快捷键、通知、开机启动</p>
-      </td>
-      <td>
-        <p>都是内置 API</p>
-      </td>
-      <td>
-        <p>同左</p>
-      </td>
-      <td>
-        <p>原生</p>
-      </td>
-      <td>
-        <p>macOS 支持弱</p>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <p>常驻的内存和耗电</p>
-      </td>
-      <td>
-        <p>低，一个几 MB 的二进制</p>
-      </td>
-      <td>
-        <p>多一个 WebView 常驻（推断：几十 MB 起）</p>
-      </td>
-      <td>
-        <p>低</p>
-      </td>
-      <td>
-        <p>中</p>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <p>复用网站</p>
-      </td>
-      <td>
-        <p>只复用合约和素材</p>
-      </td>
-      <td>
-        <p>能复用组件，但 MachineCrt.vue 2,129 行绑死在网站路由和 DOM 上</p>
-      </td>
-      <td>
-        <p>不复用</p>
-      </td>
-      <td>
-        <p>能复用一点 TS 逻辑，界面重写</p>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <p>iOS 小组件 / 手表</p>
-      </td>
-      <td>
-        <p>不支持，要另写 Swift 扩展打包进去</p>
-      </td>
-      <td>
-        <p>同左</p>
-      </td>
-      <td>
-        <p>原生最好</p>
-      </td>
-      <td>
-        <p>也要 Swift</p>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <p>Linux / Windows</p>
-      </td>
-      <td>
-        <p>白送</p>
-      </td>
-      <td>
-        <p>白送</p>
-      </td>
-      <td>
-        <p>没有</p>
-      </td>
-      <td>
-        <p>没有</p>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <p>分发</p>
-      </td>
-      <td>
-        <p>签名、公证、自动更新内置</p>
-      </td>
-      <td>
-        <p>同左</p>
-      </td>
-      <td>
-        <p>Xcode 自己搭</p>
-      </td>
-      <td>
-        <p>EAS</p>
-      </td>
-    </tr>
-  </table>
-  <p id="rSaau9Ra">结论：mygo 原生界面。理由一是常驻的东西必须轻，WebView 不适合一直挂在菜单栏；二是 CRT 这种全屏辉光正好是着色器擅长的，比 CSS 的 text-shadow 叠层更便宜；三是同一份 Go 以后直接出 iOS 和 Linux。Swift 只在 v2 写一个 WidgetKit 扩展，通过 mygo 的 <code>ios.extensions</code> 打进包里。</p>
-  <alert id="3qXMlQUZ" type="note">
-    <p>查过的 mygo 现状：仓库最新标签 <code>v1.0.0-beta.4</code>；12-07 起 1.0 只收修复，新功能（比如你提的 SetSpatialFocus）推到 1.0 之后。iOS 配置里没有 App Group 权限的字段，所以 v2 的小组件得自己联网取数据，不能和 app 共享本地缓存。这两点是 B 方向比 A 难的具体原因。</p>
-  </alert>
-  <h2 id="to-wQEeB">首版范围和之后</h2>
-  <h3 id="21p04pRw">v0.1（按 A）</h3>
-  <ul id="x9l0T7Qc" type="check">
-    <li id="paTuvm5O" checked="false">菜单栏项和面板，4 个频道，YEAR、TOPIC 旋钮</li>
-    <li id="fEMMgGWt" checked="false">⌥⌘M 全局快捷键，TERM 本地命令 + /api/ask 流式回答</li>
-    <li id="LSBRRE2E" checked="false">4 号线：新 Daily、新文章发系统通知；记住看过的最后一条，重启和断网恢复后不重复响</li>
-    <li id="sdVsH1YC" checked="false">桌面 CRT 窗口、台灯、声音、减少动效</li>
-    <li id="VyrWVb7-" checked="false">设置、访客号、开机启动</li>
-    <li id="S8GWBHZt" checked="false">网站：<code>/machine.json</code>、ask 的 <code>client</code> 字段、合约测试</li>
-    <li id="-SOuIPMy" checked="false">签名公证的 dmg 和自动更新（在 mbp 上签）</li>
-  </ul>
-  <h3 id="Za61I4-s">之后</h3>
-  <ul id="TEMSB8P-">
-    <li id="qqJub5zj"><b>v0.2</b>：Linux 和 Windows 构建（mygo 白送，主要是测试成本），Samaritan 和记忆清除这些彩蛋。</li>
-    <li id="E6ufD4Ne"><b>v0.3</b>：iOS app（同一份 Go）+ WidgetKit 小组件（Swift）+ 新 Daily 推送，需要服务端 APNs。</li>
-    <li id="jSCjYHYs"><b>不做</b>：手表（价值低、全是 Swift）、在 app 里发 Daily 或登录评论、离线读文章。</li>
-  </ul>
-  <h2 id="CldelNLp">怎么验收（v0.1）</h2>
-  <ul id="XgAfFpNR">
-    <li id="Wz77Tym8">网站合约测试锁住 app 读的字段，改一个字段测试会红。</li>
-    <li id="GGX8Qt72">本地命令样例表在网站和 app 两边输出一致。</li>
-    <li id="vVZ8RSyx">4 号线：同一条 Daily 只响一次；杀掉 app 重开不重复响；断网 10 分钟恢复后补响一次，不是每条都响。</li>
-    <li id="GQxCQ3MQ">面板关着时 CPU 接近 0、不画帧；常驻内存给一个上限（数字等原型量出来再定）。</li>
-    <li id="U0iO9EK4">真机截图和画板逐屏对比，深浅两套。</li>
-  </ul>
-  <h2 id="Hx34SR6b">风险</h2>
-  <ul id="g8Vevp7Y">
-    <li id="ATYhxJhC"><b>mygo 1.0 还在 beta</b>：碰到的坑要自己修自己提 PR；新功能要等 1.0 之后。好处是你本来就在给它提 PR。</li>
-    <li id="XpEiucxQ"><b>剧集 IP</b>：公开分发时 app 名、图标和描述不用剧名、剧照和标志；界面里台词限一句，和网站同一条线。</li>
-    <li id="oxrKeBM8"><b>问答成本</b>：快捷键让人问得更多；有每天 600 次的全站上限兜底，最坏是网站访客当天问不了。</li>
-    <li id="dxTOm6pg"><b>隐私</b>：常驻等于持续广播作息，见第 6 题；CAMS 不进 app。</li>
-    <li id="eP_ftT91"><b>数据源不稳</b>：Telegram 抓取和 heyanpo 偶尔超时，app 要显示 <code>SIGNAL LOST</code> 而不是旧数据；轮询打在 CDN 缓存上，装的人多也不会打穿到函数。</li>
-    <li id="9rx0a51t"><b>签名</b>：公证要在 mbp 上做，自动更新的签名私钥要放好；第一次发版前要定好放哪。</li>
-  </ul>
-  <h2 id="dbEWsKYM">用到的产物</h2>
-  <ul id="cnijkjOl">
-    <li id="N0PVPJMD">画板 <code>artboard/machine-app</code>（<code>.artideck/artifacts/artboard/machine-app/</code>）：「先做哪一种」三选一，推荐 A；「A 的每一屏」6 块草图，数字取自 2026-12-08 02:50 JST 的线上 /api/now。</li>
-    <li id="2eaLDPSQ">依据：<code>docs/artideck/specs/2026-12-05-machine-redesign-design.md</code>，以及网站 <code>api/now.ts</code>、<code>api/ask.ts</code>、<code>api/daily/</code>，mygo 仓库的 docs。</li>
+  <h2 id="GiH3ilzs">用到的产物</h2>
+  <ul id="d4Qy50f2">
+    <li id="S3fY61Qw">画板 <code>artboard/machine-app</code>（<code>.artideck/artifacts/artboard/machine-app/</code>）。第 1 页「方向」：三选一，选了 A；A 的 6 块草图。第 2 页「A + B + 私有模式」：菜单栏六种样子，面板的四个公开频道和断网，配对和 5–7 频道（假数据），桌面 CRT、设置、第一次打开，iPhone 的五屏，小组件四块，/machine 页的桌面和手机两块。公开模式的数字取自 2026-12-08 02:50 JST 线上的 /api/now。</li>
+    <li id="wRXLXPG6">依据：<code>docs/artideck/specs/2026-12-05-machine-redesign-design.md</code>；网站的 <code>api/now.ts</code>、<code>api/ask.ts</code>、<code>api/daily/</code>；mygo 仓库的 docs（菜单和托盘、窗口、着色器、手机界面、iOS 扩展、推送插件）；Machine Panel 桌面客户端的说明（它的接口、配对和 Touch ID 的做法）。</li>
   </ul>
 </doc>
 

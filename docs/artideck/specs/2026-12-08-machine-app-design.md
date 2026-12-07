@@ -1,8 +1,8 @@
-# Analog Interface：把网站那台 CRT 搬到 macOS 菜单栏和桌面
+# Analog Interface：Machine 在你的 Mac 和 iPhone 上
 
-v0.1 做方向 A：mygo 写的 macOS 菜单栏 app，4 个频道的 CRT 面板、⌥⌘M 问答、新 Daily 响铃、桌面 CRT 窗口；网站加 `/machine.json`、ask 的 `client` 计数和 `/machine` 下载页。
+一个开源的 mygo app：macOS 菜单栏和桌面 CRT（A），iPhone app 和小组件（B），共用一个核心；公开模式是网站 CRT 的 4 个频道，配对后的私有模式多出决策、机器、额度三个频道，私有数据只在运行时从本机配置和自己的后端来。
 
 - Design: `.artideck/artifacts/document/machine-app/doc.xml`
 - Read: `adeck get --artifact document/machine-app --detail --project-dir <repo-root>` (through the adeck:artifacts launcher)
-- Boards: `artboard/machine-app`（groups `dir`, `screens`；选了 `dir-a`）
-- Approved: 2026-12-08（Yu：「都按你说的去实现了吧」）
+- Boards: `artboard/machine-app`（本地，不进 git；第 1 页 groups `dir`、`screens`，选了 `dir-a`；第 2 页 groups `r2-bar`、`r2-panel`、`r2-private`、`r2-desk`、`r2-ios`、`r2-widgets`、`r2-site`）
+- Approved: v0.1（A 公开模式）2026-12-08；第 2 轮（A + B、共用核心、私有模式、开源与隐私边界）2026-12-08 起在等 Yu 回答 7 题
