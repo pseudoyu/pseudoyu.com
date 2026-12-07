@@ -73,6 +73,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/machine': RouteRecordInfo<
+      '/machine',
+      '/machine',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/media': RouteRecordInfo<
       '/media',
       '/media',
@@ -1634,6 +1641,14 @@ declare module 'vue-router/auto-routes' {
     'pages/house.md': {
       routes:
         | '/house'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'pages/machine.md': {
+      routes:
+        | '/machine'
       views:
         | never
       pathParamNames:
