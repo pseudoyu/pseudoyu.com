@@ -1,4 +1,5 @@
 import type { Sound } from './show'
+import { fresh, wake } from './audio'
 import { showFile } from './show'
 import { soundOn } from './sound-on'
 
@@ -90,16 +91,26 @@ export function play(name: Sfx) {
   if (now - (last.get(name) ?? -1e9) < gap)
     return
   last.set(name, now)
-  ctx ??= new AudioContext()
-  if (ctx.state === 'suspended')
-    ctx.resume().catch(() => {})
-  const c = ctx
+  // a context iOS has closed is replaced, and the files decoded for it go with it
+  const c = ctx = fresh(ctx, () => {
+    buffers.clear()
+    return new AudioContext()
+  })
   const src = c.createBufferSource()
   let stopped = false
   voices++
   setTimeout(() => voices--, max * 1000 + 30)
-  load(url, c).then((b) => {
-    if (!b || stopped || !soundOn.value)
+  // asked while it was away, a sound is dropped, not kept to play late in a heap with the rest; one iOS won't let
+  // resume is let go, so the next key makes a new one
+  Promise.all([
+    load(url, c),
+    wake(c),
+  ]).then(([b, up]) => {
+    if (!up && ctx === c && c.state === 'interrupted') {
+      ctx = undefined
+      c.close().catch(() => {})
+    }
+    if (!b || !up || stopped || !soundOn.value)
       return
     src.buffer = b
     const vol = c.createGain()
