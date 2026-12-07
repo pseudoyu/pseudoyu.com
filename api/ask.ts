@@ -363,10 +363,12 @@ function blocklist() {
   return (process.env.MACHINE_BLOCK ?? '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
 }
 
-/** The only log: what happened and how often, never the question or who asked */
-function count(what: string) {
+/** The only log: what happened and how often, never the question or who asked; the menu bar app's asks counted apart */
+function count(what: string, app = false) {
   // eslint-disable-next-line no-console
-  console.log(`ask: ${what}`)
+  console.log(`ask${app
+    ? '[app]'
+    : ''}: ${what}`)
 }
 
 function textOf(msg: Obj): string {
@@ -432,7 +434,7 @@ async function* claudeText(body: ReadableStream<Uint8Array>) {
 interface Keys { claude?: string, gemini: string }
 
 /** One model's reply as it comes, or null if it would not answer; throws when it breaks off or runs out of time */
-async function open(slot: Slot, turn: string, keys: Keys, signal: AbortSignal): Promise<AsyncIterable<string> | Iterable<string> | null> {
+async function open(slot: Slot, turn: string, keys: Keys, signal: AbortSignal, app = false): Promise<AsyncIterable<string> | Iterable<string> | null> {
   const m = MODELS[slot]
   if (m.via === 'claude') {
     if (!keys.claude)
@@ -461,7 +463,7 @@ async function open(slot: Slot, turn: string, keys: Keys, signal: AbortSignal): 
     })
     if (r.ok && r.body)
       return claudeText(r.body)
-    count(`${slot} ${r.status}`)
+    count(`${slot} ${r.status}`, app)
     return null
   }
   const init = {
@@ -491,7 +493,7 @@ async function open(slot: Slot, turn: string, keys: Keys, signal: AbortSignal): 
   const r = await fetch(`${GEMINI}/${m.model}:streamGenerateContent?alt=sse`, init)
   if (r.ok && r.body)
     return geminiText(r.body)
-  count(`${slot} ${r.status}`)
+  count(`${slot} ${r.status}`, app)
   // a model that can't stream answers whole, and the CRT keeps its wait going until then
   if (r.status !== 404)
     return null
@@ -509,7 +511,7 @@ const line = (o: Obj) => `${JSON.stringify(o)}\n`
 const fail = (status: number, body: Obj) => Response.json(body, { status, headers: NO_STORE })
 const said = (text: string) => new Response(line({ t: text }), { headers: NDJSON })
 
-interface Ask { tier: Tier, turn: (tier: Tier) => string, keys: Keys, imgs: ReturnType<typeof frames> }
+interface Ask { tier: Tier, turn: (tier: Tier) => string, keys: Keys, imgs: ReturnType<typeof frames>, app?: boolean }
 
 /**
  * The reply as lines of JSON: {imgs} the photos it may show, {t} text as it comes, {x} the whole reply replaced, {e} it
@@ -524,7 +526,7 @@ export async function* answer(a: Ask, abort = new AbortController()): AsyncGener
   let sent = 0
   const out = function* (all: boolean) {
     if (block.length && block.some(b => text.toLowerCase().includes(b))) {
-      count('blocked')
+      count('blocked', a.app)
       abort.abort()
       yield { x: REFUSAL }
       return false
@@ -552,7 +554,7 @@ export async function* answer(a: Ask, abort = new AbortController()): AsyncGener
       // the backup is asked as flash is: quick, no simulation
       const it = await open(tier, a.turn(tier === 'backup'
         ? 'flash'
-        : tier), a.keys, signal)
+        : tier), a.keys, signal, a.app)
       if (!it)
         throw new Error('no answer')
       for await (const t of it) {
@@ -564,7 +566,7 @@ export async function* answer(a: Ask, abort = new AbortController()): AsyncGener
       }
       if (!(yield* out(true)))
         return null
-      count(`answered, ${tier}`)
+      count(`answered, ${tier}`, a.app)
       // a fallback is not the answer that was asked for: not kept
       return tier === a.tier
         ? text
@@ -574,11 +576,11 @@ export async function* answer(a: Ask, abort = new AbortController()): AsyncGener
       if (abort.signal.aborted)
         return null
       if (tier === 'flash' && !text) {
-        count('flash aborted')
+        count('flash aborted', a.app)
         continue
       }
       if (tier === 'deep' || tier === 'sim') {
-        count(`${tier} aborted`)
+        count(`${tier} aborted`, a.app)
         if (text.trim()) {
           if (yield* out(true))
             yield { t: `\n${ABORTED}` }
@@ -597,7 +599,7 @@ export async function* answer(a: Ask, abort = new AbortController()): AsyncGener
   return null
 }
 
-/** POST /api/ask {q, cls, read}  the Machine's answer as lines of JSON, typed by the CRT as they arrive */
+/** POST /api/ask {q, cls, read, client}  the Machine's answer as lines of JSON, typed by the CRT as they arrive */
 export async function POST(request: Request): Promise<Response> {
   if (!allowed(request.headers.get('origin')))
     return fail(403, { error: 'Forbidden' })
@@ -618,9 +620,11 @@ export async function POST(request: Request): Promise<Response> {
     ? body.cls
     : 'IRRELEVANT'
   const k = `${tier}|${cls}|${norm(q)}`
+  // a label for the count only: anyone can send it, so it decides nothing else
+  const app = body.client === 'app'
 
   if (tier === 'flash' && BOOT[norm(q)]) {
-    count('boot answer')
+    count('boot answer', app)
     return said(BOOT[norm(q)])
   }
   const key = process.env.GEMINI_API_KEY
@@ -629,14 +633,14 @@ export async function POST(request: Request): Promise<Response> {
   const keys = { claude: process.env.ANTHROPIC_API_KEY, gemini: key }
   const hit = cached(k)
   if (hit) {
-    count('cached')
+    count('cached', app)
     return said(hit)
   }
 
   const ip = (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || request.headers.get('x-real-ip') || '?'
   const wait = limit(ip)
   if (wait) {
-    count('limited')
+    count('limited', app)
     return fail(429, { wait })
   }
 
@@ -666,6 +670,7 @@ export async function POST(request: Request): Promise<Response> {
     turn,
     keys,
     imgs: frames(hits),
+    app,
   }, abort)
   const enc = new TextEncoder()
   return new Response(new ReadableStream<Uint8Array>({

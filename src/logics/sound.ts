@@ -2,6 +2,7 @@ import type { Sfx } from './sfx'
 import { machineView, samaritanOn } from './machine'
 import { showSounds } from './show'
 import { soundOn } from './sound-on'
+import { once } from './stale'
 
 export { soundOn }
 export type { Sfx }
@@ -10,8 +11,8 @@ export type { Sfx }
 // On unless the visitor turns them off (remembered), and nothing at all, not even an AudioContext, before their first
 // click or key (the browser's rule), in a hidden tab, while off, or while the manifest lists no sound
 let armed = false
-// the player comes with the first gesture, never in the page's first script
-let bank: Promise<typeof import('./sfx')> | undefined
+// the player comes with the first gesture, never in the page's first script; asked again if that load failed
+const bank = once(() => import('./sfx'))
 if (typeof window !== 'undefined' && showSounds) {
   const arm = (e: Event) => {
     if (!e.isTrusted)
@@ -20,7 +21,7 @@ if (typeof window !== 'undefined' && showSounds) {
     removeEventListener('pointerdown', arm, true)
     removeEventListener('keydown', arm, true)
     if (soundOn.value)
-      bank ??= import('./sfx')
+      bank().catch(() => {})
   }
   addEventListener('pointerdown', arm, true)
   addEventListener('keydown', arm, true)
@@ -41,7 +42,16 @@ export function sfx(name: Sfx) {
   if (!open())
     return
   const at = performance.now()
-  ;(bank ??= import('./sfx')).then(m => performance.now() - at < 150 && m.play(name))
+  bank().then(m => performance.now() - at < 150 && m.play(name), () => {})
+}
+
+/**
+ * A touch answered in the hand, on a phone that can (ryOS's useVibration; Android, since iOS gives pages no vibration):
+ * under the same gates as the sounds, so SOUND off is quiet in the hand too
+ */
+export function buzz(pattern: number | number[]) {
+  if (open() && 'vibrate' in navigator)
+    navigator.vibrate(pattern)
 }
 
 /** The frame locks onto something */
@@ -75,10 +85,12 @@ export function ringTone() {
       return
     if (open() && !ringMuted.value) {
       heard++
-      ;(bank ??= import('./sfx')).then((m) => {
-        if (!done && !document.hidden && !ringMuted.value)
+      bank().then((m) => {
+        if (!done && !document.hidden && !ringMuted.value) {
           stop = m.play('ring')
-      })
+          buzz([400, 200, 400])
+        }
+      }, () => {})
     }
     timer = setTimeout(next, RING_EVERY)
   }

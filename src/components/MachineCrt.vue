@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import type { TermLine } from '~/logics/crt'
+import { lowPower, watchBattery } from '~/logics/battery'
 import { blockOf, createTerminal } from '~/logics/crt'
 import { bootLines, isPhrase, openLines } from '~/logics/crt-extras'
-import { spelled, topTopics, yearsOf } from '~/logics/crt-intent'
+import { spelled, swipeTo, topTopics, yearsOf } from '~/logics/crt-intent'
 import { morse } from '~/logics/eggs'
+import { nextIntercept, swipeOf } from '~/logics/eggs-more'
 import { complete, isFound } from '~/logics/finds'
 import { CAMS } from '~/logics/house'
 import { openAt } from '~/logics/locate'
 import { crtFocus, crtRun, dailyText, jst, machineRecords, onCrt, reducedMotion, terminalOpen, useDaily, useVisitor } from '~/logics/machine'
 import { firstBoot } from '~/logics/show'
 import { feedLive } from '~/logics/sky'
-import { sfx } from '~/logics/sound'
+import { buzz, sfx } from '~/logics/sound'
 import { dailyAt } from '../../api/daily/_shared'
 
 // The one glowing thing on the site: a beige CRT with a terminal and three more channels. Every control on it does one
@@ -195,7 +197,7 @@ function onPaste(e: ClipboardEvent) {
 }
 // a click on the glass shows what is typing at once and gives the prompt the keys, unless it ended a text selection
 function onGlass() {
-  if (ch.value !== 1)
+  if (ch.value !== 1 || swiped)
     return
   term.skip()
   if (getSelection()?.isCollapsed !== false)
@@ -320,6 +322,9 @@ const now = useNow({
   scheduler: cb => useIntervalFn(cb, 1000),
 })
 const camNow = computed(() => CAMS[cam.value])
+// channel 2's foot, a TV's NOW and NEXT (ryOS's TV app) as the Machine forecasts: how long since the last intercept,
+// and the Tokyo hour the feed speaks in most, with its share (eggs-more's nextIntercept)
+const forecast = computed(() => nextIntercept(daily.value.map(p => p.datetime), now.value))
 // Tokyo time, whatever the visitor's clock says
 const stamp = computed(() => `${jst(now.value.toISOString()).slice(0, 19).replace('T', ' ')} JST`)
 
@@ -343,14 +348,15 @@ function tune() {
 }
 
 let started = false
-function setCh(n: number, next = true) {
+/** `type`: channel 1 takes the keys; not when a finger swiped there, which would bring up a phone's keyboard */
+function setCh(n: number, next = true, type = true) {
   stopAll()
   if (started && (n !== ch.value || (next && n === 3)))
     tune()
   if (next && n === 3 && ch.value === 3)
     cam.value = (cam.value + 1) % CAMS.length
   ch.value = n
-  if (n === 1) {
+  if (n === 1 && type) {
     nextTick(() => {
       if (started)
         input.value?.focus({ preventScroll: true })
@@ -360,6 +366,45 @@ function setCh(n: number, next = true) {
     dailyShown.value = 0
     reveal()
   }
+}
+
+// ---- a finger across the glass changes channel, as ryOS swipes between windows on a phone (swipeTo): a knob's notch,
+// and while it moves the picture leans up to 10px the way it will go. Down the glass stays the scrollback's ----
+const slide = ref(0)
+let from: [number, number, number] | undefined
+let finger = -1
+let swiped = false
+function swipeDown(e: PointerEvent) {
+  swiped = false
+  if (e.pointerType !== 'touch' || !on.value || pwrAnim.value)
+    return
+  finger = e.pointerId
+  from = [e.clientX, e.clientY, e.timeStamp]
+}
+function swipeMove(e: PointerEvent) {
+  if (e.pointerId !== finger || !from)
+    return
+  const dx = e.clientX - from[0]
+  const dy = e.clientY - from[1]
+  slide.value = reduce.value || Math.abs(dy) > Math.abs(dx)
+    ? 0
+    : Math.max(-10, Math.min(10, dx / 4))
+}
+function swipeUp(e: PointerEvent) {
+  if (e.pointerId !== finger || !from)
+    return
+  const n = e.type === 'pointerup'
+    ? swipeTo(CHANS.value.map(c => c.n), ch.value, swipeOf(e.clientX - from[0], e.clientY - from[1], e.timeStamp - from[2]))
+    : null
+  finger = -1
+  from = undefined
+  slide.value = 0
+  if (n === null)
+    return
+  swiped = true
+  sfx('detent')
+  buzz(8)
+  setCh(n, true, false)
 }
 
 function degauss() {
@@ -586,10 +631,12 @@ useEventListener('pointermove', (e: PointerEvent) => {
 }, { passive: true })
 onUnmounted(() => cancelAnimationFrame(eyeRaf))
 
-// the glass lives while it is on, on screen, in a tab that is seen, and motion is welcome: a faint flicker, a bar of
-// light rolling down it, the cursor breathing while the keys are elsewhere. All CSS, and none of it otherwise
+// the glass lives while it is on, on screen, in a tab that is seen, motion is welcome and the battery isn't saving
+// itself: a faint flicker, a bar of light rolling down it, the cursor breathing while the keys are elsewhere. All CSS,
+// and none of it otherwise
 const tab = useDocumentVisibility()
-const alive = computed(() => on.value && visible.value && tab.value === 'visible' && !reduce.value)
+onMounted(watchBattery)
+const alive = computed(() => on.value && visible.value && tab.value === 'visible' && !reduce.value && !lowPower.value)
 // and it prints with a faint relay tick, a character at a time
 const printed = computed(() => lines.value.reduce((n, l) => n + (l.t?.length ?? 0), 0))
 watch(printed, (n, was) => {
@@ -817,8 +864,9 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
     </div>
     <div class="bezel">
       <div
-        class="glass" :class="{ degauss: degaussing, flash, dark: !on, tune: snowing, alive, [`pwr-${pwrAnim}`]: pwrAnim }" :style="{ '--glass-h': `${props.h}px` }"
+        class="glass" :class="{ degauss: degaussing, flash, dark: !on, tune: snowing, alive, sliding: slide, [`pwr-${pwrAnim}`]: pwrAnim }" :style="{ '--glass-h': `${props.h}px`, '--slide': `${slide}px` }"
         :data-lock="on && ch === 1 && !focused && !big ? 'click to type' : undefined"
+        @pointerdown="swipeDown" @pointermove="swipeMove" @pointerup="swipeUp" @pointercancel="swipeUp"
       >
         <div class="pic">
           <div class="in" @click="onGlass">
@@ -831,6 +879,9 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
                     <RouterLink v-if="l.to" :to="l.to" class="ln hit" @click.stop>
                       {{ l.t }}
                     </RouterLink>
+                    <a v-else-if="l.href" :href="l.href" class="ln hit" target="_blank" rel="noopener" @click.stop>
+                      {{ l.t }}
+                    </a>
                     <button v-else-if="l.more" class="ln hit unshown" @click.stop="term.more(l)">
                       {{ l.t }}
                     </button>
@@ -874,6 +925,9 @@ const NotesScreen = defineAsyncComponent(() => import('./NotesScreen.vue'))
                 <div v-if="!dailyRows.length" class="ln d">
                   NO SIGNAL. THE CHANNEL IS QUIET.
                 </div>
+              </div>
+              <div v-if="forecast" class="d cfoot" :aria-label="`Last intercept ${forecast.ago} ago. Next most likely between ${forecast.from} and ${forecast.to} Tokyo time, ${forecast.p} percent`">
+                LAST {{ forecast.ago }} AGO · NEXT {{ forecast.from.slice(0, 2) }}–{{ forecast.to.slice(0, 2) }} JST · P {{ forecast.p }}%
               </div>
             </template>
             <template v-else-if="ch === 3">
@@ -1386,6 +1440,16 @@ html.sam .glass {
   position: absolute;
   inset: 0;
   transform-origin: 50% 50%;
+  /* the lean of a swipe across the glass: with the finger while it moves, back in 120ms */
+  translate: var(--slide, 0) 0;
+  transition: translate 120ms var(--ease-mark);
+}
+.glass.sliding .pic {
+  transition: none;
+}
+/* a finger across the glass is the channel's (a swipe), down it is the scrollback's */
+.glass {
+  touch-action: pan-y pinch-zoom;
 }
 .p {
   color: var(--color-term-accent);
@@ -1441,9 +1505,23 @@ html.sam .glass {
     clip-path: inset(0 100% 0 0);
   }
 }
-.chead {
+.chead,
+.cfoot {
   font-size: 11px;
   letter-spacing: 0.1em;
+}
+/* the forecast at the glass's foot; the intercepts fade out above it */
+.cfoot {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scroll.from-top:has(~ .cfoot) {
+  bottom: 36px;
 }
 /* one intercept per line, cut at the glass like a teleprinter, and printed in from the left as it comes */
 .icp {
@@ -1957,6 +2035,11 @@ html.sam .glass {
 }
 .full .scroll.from-top {
   inset: calc(12vh + 3em) 8vw 12vh;
+}
+.full .cfoot {
+  left: 8vw;
+  right: 8vw;
+  bottom: calc(12vh - 2.5em);
 }
 .esc {
   position: absolute;
