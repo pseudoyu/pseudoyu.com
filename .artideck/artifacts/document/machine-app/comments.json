@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "threads": [
+    {
+      "id": "t9v7F9zVg9",
+      "anchor": {
+        "blockId": "NSK97zQ8",
+        "quote": "",
+        "ask": "direction",
+        "choice": "a",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-07T18:01:08.050Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "CVgk3pG2bE",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "Answered direction",
+          "at": "2026-12-07T18:01:08.050Z"
+        }
+      ]
+    },
+    {
+      "id": "sjDqUexDal",
+      "anchor": {
+        "blockId": "tGVLT76V",
+        "quote": "",
+        "ask": "audience",
+        "choice": "public",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-07T18:01:08.346Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "eif-XaqGPa",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "Answered audience",
+          "at": "2026-12-07T18:01:08.346Z"
+        }
+      ]
+    },
+    {
+      "id": "wYnSwDB1TG",
+      "anchor": {
+        "blockId": "fRmHKsB-",
+        "quote": "",
+        "ask": "name",
+        "choice": "analog",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-07T18:01:08.630Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "k0OESfJTwk",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "Answered name",
+          "at": "2026-12-07T18:01:08.630Z"
+        }
+      ]
+    },
+    {
+      "id": "D5jdPiH21D",
+      "anchor": {
+        "blockId": "uHuGf6d8",
+        "quote": "",
+        "ask": "ask-budget",
+        "choice": "shared",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-07T18:01:08.924Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "yjDWUNJszz",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "Answered ask-budget",
+          "at": "2026-12-07T18:01:08.924Z"
+        }
+      ]
+    },
+    {
+      "id": "eS6wgbugK9",
+      "anchor": {
+        "blockId": "FZPmMmWL",
+        "quote": "",
+        "ask": "presence",
+        "choice": "count",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-07T18:01:09.211Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "_CkGaAhvr1",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "Answered presence",
+          "at": "2026-12-07T18:01:09.211Z"
+        }
+      ]
+    },
+    {
+      "id": "okmV6yyKVD",
+      "anchor": {
+        "blockId": "PsXHwsMB",
+        "quote": "",
+        "ask": "why-now",
+        "choice": null,
+        "answer": "Yu 未单独回答（12-08「都按你说的去实现」）；按文档猜测：mygo 展示作品 + 桌上摆件 + 读者能被新 Daily 提醒"
+      },
+      "status": "open",
+      "statusAt": "2026-12-07T18:01:09.502Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "p3lVzrzEgr",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "Answered why-now",
+          "at": "2026-12-07T18:01:09.502Z"
+        }
+      ]
+    },
+    {
+      "id": "6hvCElY3aU",
+      "anchor": {
+        "blockId": "*",
+        "quote": "",
+        "submit": true,
+        "asks": [
+          "direction",
+          "why-now",
+          "audience",
+          "name",
+          "ask-budget",
+          "presence"
+        ]
+      },
+      "status": "open",
+      "statusAt": "2026-12-07T18:01:09.749Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "ciVynKJp7M",
+          "author": "agent",
+          "name": "Claude Code",
+          "text": "Submitted the answers",
+          "at": "2026-12-07T18:01:09.749Z"
+        }
+      ]
+    }
+  ]
+}
