@@ -287,19 +287,12 @@ export function claimContact() {
   contacted.value = true
   return true
 }
-/** Line 4 is ringing: the phone on home shows it; elsewhere the status line links there. Whoever picks up sets it false */
+/** Line 4 is ringing: the phone on its page shows it (MachineLayer rings it only there). Whoever picks up sets it false */
 export const ringing = ref(false)
-/**
- * whether line 4 may ring by itself when the visitor goes quiet: off until they switch it on beside the phone (Yu
- * 12-07). Picking up, dialling and every other sound are not this switch's
- */
-export const ringsOn = useLocalStorage('machine.rings-on', false)
-export function ring(here = '') {
-  if (!ringsOn.value || !claimContact())
+export function ring() {
+  if (!claimContact())
     return false
   ringing.value = true
-  if (here !== '/')
-    say('INCOMING · LINE 4', 0, '/')
   return true
 }
 

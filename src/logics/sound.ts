@@ -49,18 +49,52 @@ export function blip() {
   sfx('blip')
 }
 
-/** Line 4 rings; returns its stop */
+/** Line 4's ring muted: the key beside the phone on home. Picking up, dialling and every other sound are not its (Yu 12-07) */
+export const ringMuted = useLocalStorage('machine.ring-muted', false)
+const RING_EVERY = 6000
+const RINGS = 6
+
+/**
+ * Line 4 rings: once every six seconds, six heard at most, while the tab is in front and the ring isn't muted. Hidden or
+ * muted it stops at once; in front again or unmuted it carries on. Returns its stop
+ */
 export function ringTone() {
-  if (!open())
+  if (typeof window === 'undefined')
     return () => {}
   let stop: (() => void) | undefined
-  let hushed = false
-  ;(bank ??= import('./sfx')).then((m) => {
-    if (!hushed)
-      stop = m.play('ring')
-  })
-  return () => {
-    hushed = true
+  let heard = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let done = false
+  const hush = () => {
     stop?.()
+    stop = undefined
+  }
+  const next = () => {
+    clearTimeout(timer)
+    if (done || heard >= RINGS)
+      return
+    if (open() && !ringMuted.value) {
+      heard++
+      ;(bank ??= import('./sfx')).then((m) => {
+        if (!done && !document.hidden && !ringMuted.value)
+          stop = m.play('ring')
+      })
+    }
+    timer = setTimeout(next, RING_EVERY)
+  }
+  const onShow = () => document.hidden
+    ? hush()
+    : next()
+  document.addEventListener('visibilitychange', onShow)
+  const unwatch = watch(ringMuted, m => m
+    ? hush()
+    : next())
+  next()
+  return () => {
+    done = true
+    clearTimeout(timer)
+    hush()
+    document.removeEventListener('visibilitychange', onShow)
+    unwatch()
   }
 }

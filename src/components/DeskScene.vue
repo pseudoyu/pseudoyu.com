@@ -3,10 +3,10 @@ import type { Desk, DeskId, Reading } from '~/three/desk'
 import { dialled } from '~/logics/bookcode'
 import { found } from '~/logics/finds'
 import { later } from '~/logics/later'
-import { machineRecords, recordNo, reducedMotion, ringing, ringsOn, toCrt, useDaily } from '~/logics/machine'
+import { machineRecords, recordNo, reducedMotion, ringing, toCrt, useDaily } from '~/logics/machine'
 import { useNow } from '~/logics/now'
 import { clock, crossing, LOOKS, nextTurn, replay, sky, skyHeld, skyMode, stepAt } from '~/logics/sky'
-import { ringTone, sfx } from '~/logics/sound'
+import { ringMuted, ringTone, sfx } from '~/logics/sound'
 import { deskMode } from '~/three/desk/quality'
 import photos from '../../photos/data'
 
@@ -459,10 +459,10 @@ onUnmounted(() => {
             <i>{{ String(i + 1).padStart(2, '0') }}</i>{{ ITEMS[id].label }}<b v-if="id === 'lamp' && lampOn !== null" class="lamp-st">{{ lampOn ? 'ON' : 'OFF' }}</b>
           </button>
         </li>
-        <!-- beside the phone, unnumbered: whether line 4 rings by itself when the visitor goes quiet (off unless switched on) -->
+        <!-- beside the phone, unnumbered: line 4's ring muted (it rings unless pressed) -->
         <li v-if="id === 'phone'">
-          <button class="btn sm" :aria-pressed="ringsOn" title="Line 4 rings by itself when you go quiet" @click="ringsOn = !ringsOn">
-            <img src="/icons/machine/audio-volume-high.svg" alt="" width="16" height="16">Rings<b class="lamp-st">{{ ringsOn ? 'ON' : 'OFF' }}</b>
+          <button class="btn sm" :aria-pressed="ringMuted" title="Mute line 4's ring" @click="ringMuted = !ringMuted">
+            <img src="/icons/machine/audio-volume-high.svg" alt="" width="16" height="16">Mute<b class="lamp-st">{{ ringMuted ? 'ON' : 'OFF' }}</b>
           </button>
         </li>
       </template>

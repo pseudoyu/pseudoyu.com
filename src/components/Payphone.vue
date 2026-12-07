@@ -40,7 +40,7 @@ const up = ref(false)
         <div class="capline">
           Pseudoyu · line 4 · {{ up ? 'connected' : 'lift the handset' }}
         </div>
-        <span class="an mv-only">Line 4 · rings when you go quiet</span>
+        <span class="an mv-only">Line 4 · rings when you go quiet here</span>
       </div>
     </div>
   </section>

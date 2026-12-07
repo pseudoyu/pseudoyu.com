@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { found, openFile } from '~/logics/finds'
 import { nextStop } from '~/logics/focus'
+import { mayRing, pageOf } from '~/logics/line4'
 import { CLASSES, crtFocus, god, iconFor, jstDay, machineRecords, machineView, notice, PAGES, paletteOpen, recordNo, ring, SAM_MS, samaritan, samaritanOn, say, terminalOpen, toCrt, toggleMachineView, useVisitor, wipeVisitor } from '~/logics/machine'
 import { blip } from '~/logics/sound'
 
@@ -230,11 +231,18 @@ watch(() => route.path, () => {
     document.documentElement.classList.add('mv')
 })
 
-// ---- the payphone: 90 seconds without a move, line 4 rings (if nothing else has reached out this visit) ----
+// ---- the payphone: on a page with the phone, once the visitor has clicked or typed on it, 90 seconds without a move
+// with the tab in front and line 4 rings (if nothing else has reached out this visit). Back in front the wait starts
+// over (useIdle); the tone itself stops off the page or in the background (ringTone) ----
+const touched = reactive(new Set<string>())
+const touch = () => touched.add(pageOf(route.path))
+useEventListener(window, 'pointerdown', touch, { capture: true, passive: true })
+useEventListener(window, 'keydown', touch, { capture: true, passive: true })
 const { idle } = useIdle(90_000)
-watch(idle, (v) => {
+const shown = useDocumentVisibility()
+watch(() => mayRing(route.path, touched, shown.value === 'visible', idle.value), (v) => {
   if (v)
-    ring(route.path)
+    ring()
 })
 watch(() => route.path, (p) => {
   if (p === '/' && notice.value?.to === '/')

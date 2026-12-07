@@ -4,7 +4,7 @@ import { bookCall, codeAt, codeWord, dialled } from '~/logics/bookcode'
 import { tripleText } from '~/logics/cipher'
 import { onThisDay } from '~/logics/eggs'
 import { found } from '~/logics/finds'
-import { ringing as called, machineRecords, notice, recordNo, useVisitor } from '~/logics/machine'
+import { ringing as called, machineRecords, recordNo, useVisitor } from '~/logics/machine'
 import { codename, digits } from '~/logics/number'
 import { clock, replay } from '~/logics/sky'
 import { ringTone, sfx } from '~/logics/sound'
@@ -229,9 +229,6 @@ watch(ring, (r) => {
 }, { immediate: true })
 onUnmounted(() => hush?.())
 function lift() {
-  // answering clears the "INCOMING" line in the status bar too
-  if (called.value && notice.value?.text.startsWith('INCOMING'))
-    notice.value = null
   const answering = ring.value && !!caller.value
   called.value = false
   sfx(up.value ? 'hangup' : 'lift')

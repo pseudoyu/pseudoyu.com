@@ -189,7 +189,7 @@ const OBJECTS = 5
             <RouterLink class="plate" to="/chat" data-lock="/chat">
               Chat <i>pick up line 4</i>
             </RouterLink>
-            <span class="an mv-only">Line 4 · rings when you go quiet</span>
+            <span class="an mv-only">Line 4 · rings when you go quiet here</span>
           </div>
           <div class="bay">
             <div class="obj bp-w">
