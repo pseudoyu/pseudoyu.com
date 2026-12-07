@@ -5,4 +5,4 @@
 - Design: `.artideck/artifacts/document/machine-app/doc.xml`
 - Read: `adeck get --artifact document/machine-app --detail --project-dir <repo-root>` (through the adeck:artifacts launcher)
 - Boards: `artboard/machine-app`（本地，不进 git；第 1 页 groups `dir`、`screens`，选了 `dir-a`；第 2 页 groups `r2-bar`、`r2-panel`、`r2-private`、`r2-desk`、`r2-ios`、`r2-widgets`、`r2-site`）
-- Approved: v0.1（A 公开模式）2026-12-08；第 2 轮（A + B、共用核心、私有模式、开源与隐私边界）2026-12-08 起在等 Yu 回答 7 题
+- Approved: v0.1（A 公开模式）2026-12-08；第 2 轮（A + B、共用核心、私有模式、开源与隐私边界）2026-12-08 起在等 Yu；第 1 题已定（Apple 账号用 Lyratech 公司账号，要它的步骤等账号批下来），其余 6 题待答

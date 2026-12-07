@@ -1,6 +1,6 @@
 <doc>
   <h1 id="CHQrvHIV">Analog Interface：Machine 在你的 Mac 和 iPhone 上</h1>
-  <p id="6xQCZ1nX">第 2 轮，2026-12-08。v0.1（方向 A 的公开模式）12-08 已批准，已经开始做。Yu 这一轮加了四件事：B 也要做，和 Machine Panel 共用一个核心，登录后的私有模式，开源和隐私边界。设计按这四件扩写成下面这样。「第 2 轮」里每题选一个或者评论，没动的按推荐；页面底部提交。草图在 <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-panel" />，第 2 页「A + B + 私有模式」。</p>
+  <p id="6xQCZ1nX">第 2 轮，2026-12-08。v0.1（方向 A 的公开模式）12-08 已批准，已经开始做。Yu 这一轮加了四件事：B 也要做，和 Machine Panel 共用一个核心，登录后的私有模式，开源和隐私边界。设计按这四件扩写成下面这样。「第 2 轮」第 1 题 Yu 已经定了（Lyratech 公司账号），其余 6 题每题选一个或者评论，没动的按推荐；页面底部提交。草图在 <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="r2-panel" />，第 2 页「A + B + 私有模式」。</p>
   <h2 id="FondFNr_">为什么做</h2>
   <p id="lgh7sh0_">pseudoyu.com 是一台「会看着你的机器」：CRT 有 4 个频道，有台灯、城市轨迹、访客档案和 42 个异常，数据都是<b>活的</b>（/api/now 每分钟报 ADMIN 在不在、跑着几个 agent、浅草的天气；/api/daily 是 Daily 频道；/api/ask 让 Machine 用自己的口吻回答）。网站的局限是<b>得自己去打开</b>。app 让 Machine 一直在场、会主动叫人、能摆在桌上，也能放进口袋。</p>
   <p id="ovvjxcUv">名字有讲究：剧里 Analog Interface 是 Machine 直接对话的那个人。装上这个 app 的人就是它的 analog interface。网站的访客等级最高一级也叫 ANALOG INTERFACE。配对之后的私有模式是 ADMIN：同一台机器，ADMIN 能看到更多，也能下决定。</p>
@@ -11,23 +11,24 @@
     <li id="odPp4ky3">A（macOS 菜单栏 + 桌面 CRT）和 B（iOS app + 小组件）都做，往细了设计、打磨精致（Yu 12-08）。</li>
     <li id="J_eW0Gzf">不单独做 C。Analog Interface 和 Machine Panel 共用一个 mygo 核心（主题、组件、数据接口）。公开模式只有 CRT 和频道；登录后的私有模式多出机器、额度、决策三块，Panel 逐步并进来（Yu 12-08）。</li>
     <li id="a5UmFEwd">开源仓库：仓库、spec、截图、草图里都不能有个人数据。私有模式的数据只在运行时从本地配置或者后端读，仓库里只放接口和假数据。下面「开源与隐私边界」一节写细则；之前带进去的已经清掉（Yu 12-08）。</li>
-    <li id="rpveKvA-">第 1 轮（Yu 12-08 采纳推荐）：先做 A；问答和网站共用限流，app 的请求带 <code>client: &quot;app&quot;</code> 单独计数；菜单栏只放一个数；CAMS 不进 app，3 号频道是 TRACE；界面里 Machine 仍叫 THE MACHINE。</li>
+    <li id="rpveKvA-">Apple 开发者账号用 Lyratech 的公司账号，不用个人账号；之后 Yu 的 app 都用它。账号还在申请，要它的步骤标「等 Lyratech Apple 开发者账号」，见「Apple 账号和签名」（Yu 12-08，没按推荐）。</li>
+    <li id="NwsoDee1">第 1 轮（Yu 12-08 采纳推荐）：先做 A；问答和网站共用限流，app 的请求带 <code>client: &quot;app&quot;</code> 单独计数；菜单栏只放一个数；CAMS 不进 app，3 号频道是 TRACE；界面里 Machine 仍叫 THE MACHINE。</li>
     <li id="FZQsR0mj">Machine 的语法照搬网站 spec：黄色只给焦点、ADMIN 和 assets，红色只给威胁，不用绿色；时间写 <code>HH:MM JST</code>，日期 ISO，<code>DAY 2,437</code>，计数补零；界面全英文，Daily 和文章保持原文（我的判断）。</li>
     <li id="zsIU9Zyk">不放剧的素材。声音用网站 <code>public/assets/show/</code> 里重做的或 CC0 的文件，字体 IBM Plex（OFL）打包进去（我的判断）。</li>
   </ul>
   <h2 id="71viAfQo">第 2 轮：要你定的</h2>
-  <h3 id="ddazH3kQ">1. Apple 开发者账号用谁的名字（决定 2–6 能不能做）</h3>
-  <p id="-1Qal01-">推荐：个人账号。<ask id="r2-apple" recommend="personal"><option value="personal">个人账号</option><option value="company">公司账号</option><option value="later">先不办，Mac 版用 ad-hoc 签名</option></ask></p>
-  <p id="MtAiqiV9">为什么：Mac 公证和任何 iOS 分发都要付费的 Apple Developer Program，现在的构建机上只有开发证书。账号的名字会出现在 App Store 卖家栏和公证信息里。公司账号会把公司名公开出去，和网站「不出现在职公司」那条冲突。先不办的话，Mac 版第一次打开会被 Gatekeeper 拦，iPhone 版做不了。</p>
+  <h3 id="ddazH3kQ">1. Apple 开发者账号：Lyratech 公司账号（已定）</h3>
+  <p id="-1Qal01-">Yu 12-08 定：用 Lyratech 的公司 Apple 开发者账号，不用个人账号（当时推荐的是个人账号）；之后 Yu 的 app 都用这个账号。账号正在申请，还没批下来。</p>
+  <p id="MtAiqiV9">影响：Mac 的公证、iPhone 的真机安装、TestFlight 和推送都要这个账号，批下来之前这些步骤标「等 Lyratech Apple 开发者账号」，不拿个人账号顶上；不要账号的部分（Mac 的 ad-hoc 构建、iPhone 模拟器、网站那边的改动）照常做。卖家栏和公证信息会显示公司名；网站的 /machine 页和关于页不写公司名和职位，网站「不写现职」那条不变（我的判断）。细节见「Apple 账号和签名」。</p>
   <h3 id="hkd2C_IA">2. iPhone 版怎么发</h3>
   <p id="rz82umAY">推荐：先发 TestFlight 公开链接，稳了再上 App Store。<ask id="r2-ios-dist" recommend="testflight-first"><option value="testflight-first">先 TestFlight，后 App Store</option><option value="app-store">直接上 App Store</option><option value="testflight-only">只发 TestFlight</option></ask></p>
-  <p id="vd1md60z">为什么：App Store 审核有两个风险：一是剧集 IP，二是 4.2 条「功能太少、只是网站的壳」。TestFlight 外部测试只过一次轻审核，链接放在 /machine 上就能装，代价是每 90 天要发一个新版本。</p>
+  <p id="vd1md60z">为什么：App Store 审核有两个风险：一是剧集 IP，二是 4.2 条「功能太少、只是网站的壳」。TestFlight 外部测试只过一次轻审核，链接放在 /machine 上就能装，代价是每 90 天要发一个新版本。三个选项都要 Lyratech 账号，都等 Lyratech Apple 开发者账号。</p>
   <h3 id="t2P_4ytA">3. iPhone 上的 4 号线要不要推送</h3>
   <p id="rl0_GT3r">推荐：做推送。<ask id="r2-push" recommend="push"><option value="push">做：网站每 5 分钟查一次新 Daily，有就推</option><option value="no-push">不做：只靠小组件和后台刷新</option></ask></p>
-  <p id="5ZDETJvH">为什么：「被叫一下」是三个核心时刻之一。iOS 的后台刷新什么时候跑由系统定，可能隔几个小时，不推送等于没有 4 号线。代价是网站要多存一样东西：每台设备的推送 token 和它开了哪几种响铃，别的不存，关掉响铃就删。</p>
+  <p id="5ZDETJvH">为什么：「被叫一下」是三个核心时刻之一。iOS 的后台刷新什么时候跑由系统定，可能隔几个小时，不推送等于没有 4 号线。代价是网站要多存一样东西：每台设备的推送 token 和它开了哪几种响铃，别的不存，关掉响铃就删。推送要 Lyratech 账号下的 APNs 密钥，等 Lyratech Apple 开发者账号。</p>
   <h3 id="moNYNtRz">4. v0.1 之后先做哪个</h3>
   <p id="h5Ro5TwD">推荐：先做 Mac 的私有模式。<ask id="r2-order" recommend="private-first"><option value="private-first">先 Mac 私有模式（v0.2），再 iPhone（v0.3）</option><option value="ios-first">先 iPhone 公开版，再私有模式</option></ask></p>
-  <p id="LbhuUfsZ">为什么：私有模式是 ADMIN 每天要用的，Panel 已经有后端和配对，共用核心也是从它开始抽出来的。iPhone 版还卡在第 1 题。</p>
+  <p id="LbhuUfsZ">为什么：私有模式是 ADMIN 每天要用的，Panel 已经有后端和配对，共用核心也是从它开始抽出来的。iPhone 版的真机安装和发布都等 Lyratech Apple 开发者账号。</p>
   <h3 id="Gekdo31S">5. Panel 并进来之前的过渡期</h3>
   <p id="7tPCki8I">推荐：两个 app 并存。<ask id="r2-panel" recommend="coexist"><option value="coexist">并存：私有模式先有 5–7 频道，其余点 PANEL ↗ 打开 Panel</option><option value="embed">私有模式里直接嵌 Panel 的网页，一次并完</option></ask></p>
   <p id="oKn_L8bv">为什么：Panel 的页面是后端画好的网页，嵌进来要常驻一个 WebView，菜单栏 app 会因此变重，而且开源仓库里会多一层只为私人后端写的代码。并存期 Panel 先换上核心的主题、配对和 Touch ID，看起来和用起来已经是一套；之后每并一页就是一个新频道，Panel 最后一页并完就退役。</p>
@@ -451,15 +452,111 @@
   <ul id="HWFN2urr">
     <li id="3bhfHY3G"><b>为什么原生不用网页</b>：常驻菜单栏的东西必须轻，WebView 不适合一直挂着；CRT 的辉光是着色器擅长的；mygo 的原生界面在 iPhone 上也能跑，同一份 Go 出 A 和 B。Panel 现在是网页壳，所以它先共用主题、配对和数据接口，页面一页页改成原生的时候再并进来。</li>
     <li id="QlV0VotV"><b>mygo 现在能给的</b>：托盘和托盘下的浮窗、全局快捷键、通知、开机启动、自动更新、签名公证；iPhone 的界面、推送插件；Go 写的着色器跑在 Metal 上；<code>ui/golden</code> 金样测试和自动化插件。用最新标签（现在是 <code>v1.0.0-beta.4</code>），不用 fork。</li>
-    <li id="bYqAASlL"><b>要自己补的</b>：小组件是一个用 Xcode 单独构建的扩展，通过 mygo 的 <code>ios.extensions</code> 打进包里。主 app 和扩展之间没有共享缓存（mygo 的 iOS 配置没有 App Group 字段；原生模块能不能在 iOS 上带这项权限，没验证过，是个缺口），所以公开小组件自己联网；私有小组件留到第 6 题。</li>
+    <li id="bYqAASlL"><b>要自己补的</b>：小组件是一个用 Xcode 单独构建的扩展，通过 mygo 的 <code>ios.extensions</code> 打进包里。主 app 和扩展之间没有共享缓存（App Group 定为 <code>group.jp.lyratech.analoginterface</code>，但 mygo 的 iOS 配置没有 App Group 字段；原生模块能不能在 iOS 上带这项权限，没验证过，是个缺口），所以公开小组件自己联网；私有小组件留到第 6 题。</li>
     <li id="CdxDU87z"><b>没有的</b>：桌面层窗口（摆件只能做「置顶」）；1.0 之前不收新功能。</li>
+  </ul>
+  <h2 id="apLyra01">Apple 账号和签名</h2>
+  <p id="apLyra02">Apple 那边的一切都用 Lyratech 的公司开发者账号（Yu 12-08）。账号还在申请；标「等 Lyratech Apple 开发者账号」的步骤批下来之前不做，也不拿个人账号先顶上。</p>
+  <table id="apLyra03">
+    <tr>
+      <th>
+        <p>事</p>
+      </th>
+      <th>
+        <p>用什么</p>
+      </th>
+      <th>
+        <p>现在</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>bundle id</p>
+      </td>
+      <td>
+        <p>app <code>jp.lyratech.analoginterface</code>，小组件扩展 <code>jp.lyratech.analoginterface.widgets</code>，App Group <code>group.jp.lyratech.analoginterface</code>；按 lyratech.jp 域名反写，和 Lyratech 已有的 <code>jp.lyratech.heyanpo</code> 一致（Yu 2026-12-08）。链接 scheme 还是 <code>analog-interface://</code></p>
+      </td>
+      <td>
+        <p>现在就写进配置</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Mac 开发构建</p>
+      </td>
+      <td>
+        <p>ad-hoc 签名，只在自己的机器上跑</p>
+      </td>
+      <td>
+        <p>现在就做</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>Mac 公开下载</p>
+      </td>
+      <td>
+        <p>Developer ID 签名加公证，/machine 页的下载键</p>
+      </td>
+      <td>
+        <p>等 Lyratech Apple 开发者账号</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>iPhone 开发</p>
+      </td>
+      <td>
+        <p>模拟器</p>
+      </td>
+      <td>
+        <p>现在就做</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>iPhone 真机安装</p>
+      </td>
+      <td>
+        <p>注册 App ID 和 App Group，开发描述文件</p>
+      </td>
+      <td>
+        <p>等 Lyratech Apple 开发者账号</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>TestFlight 和 App Store（第 2 题）</p>
+      </td>
+      <td>
+        <p>App Store Connect 里的 app 记录，发布描述文件</p>
+      </td>
+      <td>
+        <p>等 Lyratech Apple 开发者账号</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>推送（第 3 题）</p>
+      </td>
+      <td>
+        <p>账号下的 APNs 密钥，只放网站的环境变量</p>
+      </td>
+      <td>
+        <p>等 Lyratech Apple 开发者账号</p>
+      </td>
+    </tr>
+  </table>
+  <ul id="apLyra04">
+    <li id="apLyra05">账号本身的信息（Team ID、证书、APNs 密钥、登录邮箱）不进仓库：签名配置从构建机的钥匙串和 CI 的 secret 读，仓库里只有变量名。bundle id 本来就会随 app 公开，可以写。</li>
+    <li id="apLyra06">卖家栏和公证信息会显示公司名；网站的 /machine 页和关于页不写公司名和职位（我的判断）。</li>
   </ul>
   <h2 id="uoEeW7QS">版本</h2>
   <ul id="4YLrG90T">
-    <li id="EYmql-x4"><b>v0.1 · A 公开模式</b>（已批准，在做）：菜单栏、面板和 4 个频道、⌥⌘M、4 号线通知、桌面 CRT、设置、访客号、开机启动；网站的 <code>/machine.json</code>、ask 计数、合约测试、/machine 页。从第一天就按上面的 <code>core/</code> 分包，ASSETS 不写机器名。</li>
+    <li id="EYmql-x4"><b>v0.1 · A 公开模式</b>（已批准，在做）：菜单栏、面板和 4 个频道、⌥⌘M、4 号线通知、桌面 CRT、设置、访客号、开机启动；网站的 <code>/machine.json</code>、ask 计数、合约测试、/machine 页。从第一天就按上面的 <code>core/</code> 分包，ASSETS 不写机器名。开发构建用 ad-hoc 签名；/machine 页的公开下载要公证，等 Lyratech Apple 开发者账号。</li>
     <li id="rA2DvBGg"><b>v0.2 · Mac 私有模式</b>（第 4 题）：<code>core/pair</code>、<code>protocol/</code>、后端的 <code>/v1/*</code>、频道 5–7、菜单栏的 ADMIN 样子；Panel 换上核心。</li>
-    <li id="7Ex5h_0Q"><b>v0.3 · iPhone 公开版和小组件</b>：TestFlight（第 2 题）。</li>
-    <li id="0FA4YOWR"><b>v0.4 · iPhone 推送</b>（第 3 题），私有模式（第 6 题）。</li>
+    <li id="7Ex5h_0Q"><b>v0.3 · iPhone 公开版和小组件</b>：先在模拟器上做；真机安装和 TestFlight（第 2 题）等 Lyratech Apple 开发者账号。</li>
+    <li id="0FA4YOWR"><b>v0.4 · iPhone 推送</b>（第 3 题，APNs 密钥等 Lyratech Apple 开发者账号），私有模式（第 6 题）。</li>
     <li id="qVFTrQyA"><b>以后</b>：Linux 版（mygo 能直接出，主要是测试成本）、App Store、可交互小组件、Panel 最后一页并完后退役。</li>
     <li id="l1AjVZen"><b>不做</b>：手表；在 app 里发 Daily、登录评论；离线读文章。</li>
   </ul>
@@ -491,7 +588,7 @@
     <li id="m4ekuhtg"><b>沉到桌面层</b>：mygo 没有桌面层窗口，v0.1 只做「置顶」（我的判断）。</li>
     <li id="RD5Jrieq"><b>仓库和发布</b>：仓库 <code>pseudoyu/analog-interface</code>，更新放 GitHub Releases，更新签名私钥只放仓库的 secret（我的判断）。</li>
     <li id="ofOn1Z-H"><b>下载页</b>：<code>pseudoyu.com/machine</code> 进 v0.1（我的判断）。</li>
-    <li id="JsLOvWae"><b>苹果签名</b>：见第 2 轮第 1 题；定之前按 ad-hoc 签名构建，公开发布等这一项。</li>
+    <li id="JsLOvWae"><b>苹果签名</b>：用 Lyratech 公司账号（Yu 12-08），见「Apple 账号和签名」；账号批下来之前按 ad-hoc 签名构建，公开发布等 Lyratech Apple 开发者账号。</li>
   </ul>
   <h2 id="tJe0YXG-">三个方向（记录）</h2>
   <p id="imQrqiza">第 1 轮的三选一在 <ref artboard="machine-app" to="IQtOzI8ABRppe1zhMFWcB" group="dir" />。A 和 B 现在都做；C「ADMIN 控制台」不单独做，变成了私有模式。</p>
