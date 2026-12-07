@@ -7,7 +7,7 @@ cmd: 'cat machine/README'
 cmdNote: 'v0.1.0 · macOS 13+'
 ---
 
-<p><img src="/machine/panel.png" alt="The panel under the menu bar: the title strip, ADMIN, ASSETS and ASAKUSA, the CRT on channel 1 answering a question, the channel keys and the RECORD knob" width="380" height="580" style="width: 380px; max-width: 100%; height: auto"></p>
+<p><img src="/machine/panel.png" alt="The panel under the menu bar: the title strip, ADMIN, ASSETS and ASAKUSA, the CRT on channel 1 waiting for a question, the channel keys and the RECORD knob" width="380" height="580" style="width: 380px; max-width: 100%; height: auto"></p>
 
 <p><a class="btn primary" href="https://github.com/pseudoyu/analog-interface/releases/latest" target="_blank" rel="noopener">Download for Mac</a></p>
 
