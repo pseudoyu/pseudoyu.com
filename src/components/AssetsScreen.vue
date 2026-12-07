@@ -44,7 +44,7 @@ const nodes = computed(() => {
     <div class="hud">
       <span>CH 4 · ASSETS</span><span>{{ ready ? `${pad(n)} ACTIVE` : '' }}<span v-if="ready" class="wide"> · {{ pad(seen) }} TODAY</span></span>
     </div>
-    <div v-if="ready" class="track" :style="{ '--cols': Math.min(4, cells.length) }">
+    <div v-if="ready" class="roster" :style="{ '--cols': Math.min(4, cells.length) }">
       <span v-for="(c, i) in cells" :key="c.k" class="it" :class="{ idle: !c.n, fresh: c.fresh }">
         <span class="box" :style="{ '--o': `${-(i * 0.7) % 3}s` }">
           <b>{{ c.k.toUpperCase() }}</b>
@@ -118,8 +118,9 @@ const nodes = computed(() => {
   background: var(--color-term-text);
 }
 /* a box per kind, in a field of fixed size: the kinds the site knows are always there, so a count that changes
-   never moves anything */
-.track {
+   never moves anything. Not ".track" or ".field": global rules have those names (the reading HUD's ".track span" laid
+   each box's figure out to the left) */
+.roster {
   position: absolute;
   z-index: 1;
   inset: 52px 18px 40px;
@@ -228,7 +229,7 @@ const nodes = computed(() => {
   .hud .wide {
     display: none;
   }
-  .track {
+  .roster {
     --cols: 2 !important;
     row-gap: 22px;
   }
