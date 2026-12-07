@@ -169,7 +169,7 @@ const OBJECTS = 5
       </div>
       <h2>OBJECTS ON THE ADMIN'S DESK · {{ OBJECTS }}</h2>
       <p class="lead">
-        Feed the printer, pick up line 4, walk the house, shuffle the prints, play a tape.
+        Feed the printer, pick up line 4, walk the house, shuffle the prints, play a tape, switch on the lamp.
       </p>
       <DeskScene>
         <div class="bays">

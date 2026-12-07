@@ -1,5 +1,5 @@
 // Everything on the desk: the payphone (Chat), the receipt printer (Daily), the prints (Photos), a stack of tapes (the
-// latest posts), the floor plan (House), the mini (the agents running on it), and two props that carry nothing but the light: a desk lamp, a pen.
+// latest posts), the floor plan (House), the mini (the agents running on it), the desk lamp on its own switch, and a pen.
 import type { Ref } from 'vue'
 import type { DailyPost } from '../../../api/daily/_shared'
 import type { MachineRecord } from '../../logics/machine'
@@ -1269,19 +1269,29 @@ function buildPlan(ctx: Ctx, o: Things): Thing {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Props: the desk lamp (the room's light at night) and a pen. They carry nothing but light and life.
-function buildLamp(ctx: Ctx): Prop {
+// The desk lamp: the room's light, on its own switch, a small toggle on the front of its base that glows faintly while
+// the lamp is off, so a hand finds it in the dark. A press anywhere on the lamp flips it; the sky never does. And a pen,
+// which carries nothing but light and life.
+const PILOT = 0.9
+function buildLamp(ctx: Ctx): Thing & { head: Object3D } {
   const { mats } = ctx
   // dark green-grey enamel, so the moonlight still finds its edges at night
   const enamel = mats.tint('#3b3f38', 0.38)
   const inside = mats.tint('#efe6d2', 0.8)
-  ctx.own(enamel, inside)
+  // lit from the bulb while on: the rim of the shade glows
+  inside.emissive.set('#ffd9a0')
+  // the toggle's tip: ivory by day, a faint warm point in the dark while the lamp is off
+  const pilot = mats.tint('#e9e0cc', 0.4)
+  pilot.emissive.set('#ffc98a')
+  ctx.own(enamel, inside, pilot)
   const root = new Group()
+  const lift = new Group()
+  root.add(lift)
   const arm1 = 26
   const arm2 = 23
   const a1 = 0.32
   const a2 = -1.05
-  root.add(mesh(join([
+  lift.add(mesh(join([
     {
       g: new CylinderGeometry(6, 6.6, 1.6, 40),
       at: [0, 0.8, 0],
@@ -1291,6 +1301,20 @@ function buildLamp(ctx: Ctx): Prop {
       at: [0, 2.2, 0],
     },
   ]), enamel))
+  // the switch: a metal plate on the base's rim where it faces the wide desk's camera, its lever leaning toward the
+  // front when on and back when off
+  const sw = new Group()
+  sw.position.set(3.7, 1.6, 1.9)
+  sw.rotation.y = 1.1
+  sw.add(mesh(rbox(3, 0.6, 2.2, 0.25, 2), mats.metal, '', false))
+  const lever = new Group()
+  lever.position.y = 0.55
+  lever.add(mesh(new CylinderGeometry(0.26, 0.32, 1.8, 10).translate(0, 0.9, 0), mats.metal, '', false))
+  const tip = mesh(new SphereGeometry(0.55, 14, 10), pilot, '', false)
+  tip.position.y = 1.9
+  lever.add(tip)
+  sw.add(lever)
+  lift.add(part(sw, 'switch'))
   const j1 = new Group()
   j1.position.set(0, 2.8, 0)
   j1.rotation.z = -a1
@@ -1330,8 +1354,32 @@ function buildLamp(ctx: Ctx): Prop {
   head.add(at)
   j2.add(head)
   j1.add(j2)
-  root.add(j1)
-  return { id: 'lamp', root, head: at }
+  lift.add(j1)
+  const lev = spring(ctx.lampOn()
+    ? 1
+    : 0)
+  const show = () => {
+    lever.rotation.x = -0.5 + lev.value
+    pilot.emissiveIntensity = PILOT * (1 - lev.value)
+    inside.emissiveIntensity = 0.7 * lev.value
+  }
+  show()
+  return {
+    id: 'lamp',
+    root,
+    lift,
+    head: at,
+    step(dt) {
+      aim(lev, ctx.lampOn()
+        ? 1
+        : 0, ctx.reduce)
+      const moving = stepSpring(lev, 0.05, dt)
+      show()
+      return moving
+    },
+    click: () => ctx.switchLamp(),
+    activate: () => ctx.switchLamp(),
+  }
 }
 
 function buildPen(ctx: Ctx): Prop {
@@ -1447,7 +1495,9 @@ export function buildThings(ctx: Ctx, o: Things) {
   const prints = buildPrints(ctx, o)
   const tapes = buildTapes(ctx, o)
   const plan = buildPlan(ctx, o)
+  const lamp = buildLamp(ctx)
   const list: Thing[] = [
+    lamp,
     phone,
     printer,
     prints,
@@ -1456,12 +1506,13 @@ export function buildThings(ctx: Ctx, o: Things) {
     buildMini(ctx, o),
   ]
   const props = [
-    buildLamp(ctx),
     buildPen(ctx),
   ]
   return {
     list,
     props,
+    /** where the lamp's light comes from: inside its shade, looking where it looks */
+    lampHead: lamp.head,
     step: (_dt: number, _now: number) => false,
     pace: (_now: number) => Infinity,
     dispose() {},

@@ -39,6 +39,8 @@ export interface DeskOptions {
   sky: Pick<Sky, 'at'>
   /** the rewind: 0 to 1 while it runs, the time in Tokyo it shows (HH:MM), and how dark the room is (0 to 1) */
   onRewind: (k: number, jst: string, dark: number) => void
+  /** the lamp was switched, and once at the start: whether it is on */
+  onLamp?: (on: boolean) => void
 }
 
 export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
@@ -65,13 +67,28 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
   let last = 0
   let first = true
   let dustUntil = 0
-  // 0 by day, 1 at night: how much the moon and the lamp have the room
+  // 0 by day, 1 at night: how much the moon has the room
   let dark = 0
+  // the lamp is on its own switch: it starts as the room was lit when the page came (on after dusk, as the poster), and
+  // from then on only a hand turns it, whatever the sky, the looks or the rewind do. It comes up and goes down softly
+  const startSun = sunAt(o.sky.at)
+  let lampOn = roomSun(startSun.elevation, startSun.azimuth).lamp > 0.5
+  const lampK = spring(lampOn ? 1 : 0)
   const ctx: Ctx = {
     mats,
     reduce: o.still,
     invalidate: () => invalidate(),
     night: () => dark > 0.5,
+    lampOn: () => lampOn,
+    switchLamp: () => {
+      lampOn = !lampOn
+      aim(lampK, lampOn ? 1 : 0, o.still)
+      // reduced motion jumps the spring, so the frame sees nothing moving: light it here
+      lit()
+      o.onLamp?.(lampOn)
+      asked = true
+      wake()
+    },
     own: (...x) => owned.push(...x),
     camera,
     pxPerCm: at => size.h / (2 * camera.position.distanceTo(at) * Math.tan(camera.fov * Math.PI / 360)),
@@ -141,7 +158,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
 
   const hemi = new HemisphereLight(new Color('#c9d4e4'), new Color('#3a2c20'), 0.9)
   scene.add(hemi)
-  // the desk lamp's light: off by day; at night a soft warm pool with a long falloff, under the moon
+  // the desk lamp's light: a soft warm pool with a long falloff, under the moon at night
   const lamp = new SpotLight(new Color('#ecdccb'), 0, 320, 1.2, 1, 1.1)
   lamp.castShadow = q.lampShadow
   lamp.shadow.mapSize.set(2048, 2048)
@@ -206,17 +223,26 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       p.root.position.set(s.x, 0, s.z)
       p.root.rotation.y = s.r
     }
-    const lampAt = rest.props.find(p => p.id === 'lamp')!
-    lampAt.root.updateMatrixWorld(true)
+    const head = rest.lampHead
+    head.updateWorldMatrix(true, false)
     // the light goes where the shade looks
-    lamp.position.copy(lampAt.head.getWorldPosition(new Vector3()))
-    const axis = new Vector3(0, -1, 0).applyQuaternion(lampAt.head.getWorldQuaternion(new Quaternion()))
+    lamp.position.copy(head.getWorldPosition(new Vector3()))
+    const axis = new Vector3(0, -1, 0).applyQuaternion(head.getWorldQuaternion(new Quaternion()))
     lamp.target.position.copy(lamp.position).addScaledVector(axis, lamp.position.y / Math.max(0.2, -axis.y))
-    // on a tall screen the lamp stands just out of the picture; its pool is laid, dimmer, where the things are
-    lampPower = 1300
+    // on the wide desk the shade turns to the things beside it: a soft pool from the phone's keys across the tapes to
+    // the plan, short enough that the wall stays night and dim enough that the paper keeps its print
+    lampPower = 600
+    lamp.target.position.set(layout.phone.x + 18, 0, layout.phone.z + 24)
+    lamp.angle = 1
+    lamp.decay = 0.9
+    lamp.distance = 160
+    // on a tall screen the lamp stands just out of the picture; its pool is laid, from further, where the things are
     if (size.w / size.h < 1.2) {
       lamp.target.position.set(layout.phone.x, 0, layout.phone.z + 14)
       lampPower = 1000
+      lamp.angle = 1.2
+      lamp.decay = 1.1
+      lamp.distance = 320
     }
     fit()
   }
@@ -252,11 +278,11 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     // every thing as it stands, and the props too where they are in the picture
     const pts: Vector3[] = []
     const add = (root: Object3D) => eachCorner(root, p => pts.push(p.clone()))
-    for (const t of things) add(t.lift)
-    for (const p of rest.props) {
-      if (!(tall && p.id === 'lamp'))
-        add(p.root)
+    for (const t of things) {
+      if (!(tall && t.id === 'lamp'))
+        add(t.lift)
     }
+    for (const p of rest.props) add(p.root)
     const mid = new Box3().setFromPoints(pts).getCenter(new Vector3())
     target.set(mid.x, tall ? 6 : 10, mid.z)
     const dir = new Vector3(0, Math.sin(el), Math.cos(el))
@@ -353,7 +379,6 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       ...s.dir,
       ...s.color,
       s.intensity / 4,
-      s.lamp,
       s.dark,
     ].map(v => Math.round(v * 25)).join()
   }
@@ -371,6 +396,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       return
     }
     aim(clock, to, o.still)
+    // reduced motion jumps the clock, so the frame sees nothing moving: light it anyway
+    relight = true
     asked = true
     wake()
   }
@@ -392,13 +419,17 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     const day = 1.35 + Math.min(1, Math.max(0, (elevation - 5) / 25)) * 0.3
     hemi.intensity = day + (0.75 - day) * s.dark
     hemi.color.copy(hemiDay).lerp(hemiNight, s.dark)
-    lamp.intensity = lampPower * s.lamp
-    mats.lamp.emissiveIntensity = 1.6 * s.lamp
+    lit()
     renderer.toneMappingExposure = 1 + 0.15 * s.dark
     bg.set('#14110e').lerp(new Color('#0a0f1c'), s.dark)
     dark = s.dark
     dust?.light(s.intensity / 4.2, s.color, beam)
     return jstOf(new Date(t))
+  }
+
+  function lit() {
+    lamp.intensity = lampPower * lampK.value
+    mats.lamp.emissiveIntensity = 1.6 * lampK.value
   }
 
   // ---- the rewind: hold R ----
@@ -473,6 +504,10 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     }
     if (stepSpring(clock, glide, dt))
       moving = true
+    if (stepSpring(lampK, 0.06, dt)) {
+      moving = true
+      lit()
+    }
     if (rw.value !== rewindK || moving || relight) {
       relight = false
       rewindK = rw.value
@@ -748,6 +783,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
   ro.observe(canvas.parentElement!)
 
   resize()
+  o.onLamp?.(lampOn)
 
   return {
     /** the keyboard is on a thing's button: the marks go there and it lifts */
@@ -828,6 +864,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       const r = canvas.getBoundingClientRect()
       return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height }
     },
+    /** whether the lamp is on: for tests */
+    lampOn: () => lampOn,
     /** WebGL programs compiled so far */
     programs: () => renderer.info.programs?.length ?? 0,
     dispose() {

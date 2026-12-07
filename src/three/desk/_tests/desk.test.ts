@@ -210,6 +210,7 @@ describe('layout', () => {
     assert.deepEqual(xs, [...xs].sort((a, b) => a - b))
     // the buttons under the desk (DeskScene) carry these numbers on every screen
     assert.deepEqual(order, [
+      'lamp',
       'phone',
       'tapes',
       'plan',

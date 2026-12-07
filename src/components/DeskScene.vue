@@ -39,6 +39,7 @@ const night = ref(0)
 
 // ---- what the marks say, and where they are ----
 const ITEMS: Record<DeskId, { label: string, icon: string, say: string }> = {
+  lamp: { label: 'Lamp', icon: 'desk-lamp', say: 'FLIP THE SWITCH' },
   phone: { label: 'Line 4', icon: 'audio-input-microphone', say: 'PICK UP LINE 4' },
   printer: { label: 'Daily', icon: 'text-x-generic', say: 'FEED THE NEXT INTERCEPT' },
   prints: { label: 'Photos', icon: 'folder-pictures', say: 'PICK IT UP' },
@@ -55,6 +56,7 @@ const ITEMS: Record<DeskId, { label: string, icon: string, say: string }> = {
 // the buttons: the things as they stand on the wide desk, left to right, the same numbers on every screen; then the
 // terminal, which is not on the desk
 const keys = [
+  'lamp',
   'phone',
   'tapes',
   'plan',
@@ -75,6 +77,14 @@ function toTerminal() {
 const coarse = ref(false)
 const labels = reactive<Record<string, string>>({})
 const mk = ref<{ id: string, x: number, y: number, w: number, h: number } | null>(null)
+// the lamp, on its own switch (the desk tells which way it is): its button says so, and its line which way a press goes
+const lampOn = ref<boolean | null>(null)
+function onLamp(on: boolean) {
+  lampOn.value = on
+  labels.lamp = on
+    ? 'LAMP ON · FLIP IT OFF'
+    : 'LAMP OFF · FLIP IT ON'
+}
 // a finger taps: the room hint says so until the plan names a room of its own
 const mkLabel = computed(() => mk.value
   ? labels[mk.value.id] || ITEMS[mk.value.id as DeskId].say.replace('CLICK', coarse.value ? 'TAP' : 'CLICK')
@@ -339,6 +349,7 @@ async function start() {
       onMark(m) {
         mk.value = m
       },
+      onLamp,
       onGlow(g) {
         glows.value = g
       },
@@ -439,9 +450,12 @@ onUnmounted(() => {
           <img src="/icons/machine/com.mitchellh.ghostty.svg" alt="" width="16" height="16">
           <i>{{ String(i + 1).padStart(2, '0') }}</i>Terminal
         </button>
-        <button v-else class="btn sm" :data-id="id" @focus="desk?.focus(id)" @blur="desk?.focus(null)" @click="desk?.activate(id)">
+        <button
+          v-else class="btn sm" :data-id="id" :aria-pressed="id === 'lamp' && lampOn !== null ? lampOn : undefined"
+          @focus="desk?.focus(id)" @blur="desk?.focus(null)" @click="desk?.activate(id)"
+        >
           <img :src="`/icons/machine/${ITEMS[id].icon}.svg`" alt="" width="16" height="16">
-          <i>{{ String(i + 1).padStart(2, '0') }}</i>{{ ITEMS[id].label }}
+          <i>{{ String(i + 1).padStart(2, '0') }}</i>{{ ITEMS[id].label }}<b v-if="id === 'lamp' && lampOn !== null" class="lamp-st">{{ lampOn ? 'ON' : 'OFF' }}</b>
         </button>
       </li>
       <li class="hint">
@@ -640,6 +654,14 @@ html.desk3d .keys,
 .keys img {
   width: 16px;
   height: 16px;
+}
+/* the lamp's state beside its name, as wide for OFF as for ON, so the buttons after it stay put */
+.lamp-st {
+  display: inline-block;
+  min-width: calc(3 * (1ch + 0.06em));
+  margin-left: 6px;
+  font-weight: 600;
+  text-align: left;
 }
 /* too narrow for one line: what sky and the steps, then the strip and the looks */
 @media (max-width: 1000px) {

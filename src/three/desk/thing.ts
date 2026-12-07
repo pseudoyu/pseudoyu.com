@@ -16,6 +16,9 @@ export interface Ctx {
   reduce: boolean
   /** the room is at night (the Screen look) */
   night: () => boolean
+  /** the desk lamp is switched on: by a hand, never by the sky */
+  lampOn: () => boolean
+  switchLamp: () => void
   /** materials and textures made by an object, freed with the scene */
   own: (...x: (Material | Texture)[]) => void
   /** what sees the desk, for a thing that turns to face it */

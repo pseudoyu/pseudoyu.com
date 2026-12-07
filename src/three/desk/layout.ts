@@ -1,8 +1,8 @@
 // Where each thing stands on the desk, in centimetres from the middle of it (x to the right, z toward you), for a wide
 // band and for a phone's tall one. Pure numbers: the tests check that nothing stands in anything else.
 
-export type DeskId = 'phone' | 'printer' | 'prints' | 'tapes' | 'plan' | 'mini'
-export type PropId = 'lamp' | 'pen'
+export type DeskId = 'lamp' | 'phone' | 'printer' | 'prints' | 'tapes' | 'plan' | 'mini'
+export type PropId = 'pen'
 
 /** What each thing takes of the desk, before it is turned: width (x) and depth (z) */
 export const FOOT: Record<DeskId | PropId, [number, number]> = {
@@ -82,6 +82,7 @@ export function overlaps(l: Layout): [string, string][] {
 /** The things you can use, in the order the keyboard walks them: left to right as they stand, back to front */
 export function deskOrder(l: Layout): DeskId[] {
   const ids: DeskId[] = [
+    'lamp',
     'phone',
     'printer',
     'prints',
