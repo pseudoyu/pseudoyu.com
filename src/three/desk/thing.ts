@@ -43,6 +43,8 @@ export interface Thing {
   drag?: (dx: number, dy: number, e: PointerEvent) => void
   up?: (e: PointerEvent, moved: boolean) => void
   click?: (h: Hit) => void
+  /** a finger's first tap acts as well as choosing: what it does shows at once, and the next tap undoes it */
+  oneTap?: boolean
   wheel?: (h: Hit, dy: number) => boolean
   /** which part the pointer is over, or null */
   over?: (part: string | null, point?: Vector3) => void

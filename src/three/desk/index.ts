@@ -10,6 +10,7 @@ import { Box3, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mes
 import { jstOf, sunAt } from '../../logics/sky'
 import { nearest, rewoundAt, roomSun } from './daylight'
 import { aim, shake, spring, stepSpring } from './ease'
+import { fitCamera } from './frame'
 import { layoutFor } from './layout'
 import { createMaterials } from './materials'
 import { buildThings } from './objects'
@@ -223,7 +224,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       p.root.position.set(s.x, 0, s.z)
       p.root.rotation.y = s.r
     }
-    const head = rest.lampHead
+    rest.lamp.face()
+    const head = rest.lamp.head
     head.updateWorldMatrix(true, false)
     // the light goes where the shade looks
     lamp.position.copy(head.getWorldPosition(new Vector3()))
@@ -236,13 +238,10 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     lamp.angle = 1
     lamp.decay = 0.9
     lamp.distance = 160
-    // on a tall screen the lamp stands just out of the picture; its pool is laid, from further, where the things are
+    // on a tall screen it stands right of the plan and looks across at the phone, the paper nearer it, so dimmer
     if (size.w / size.h < 1.2) {
-      lamp.target.position.set(layout.phone.x, 0, layout.phone.z + 14)
-      lampPower = 1000
-      lamp.angle = 1.2
-      lamp.decay = 1.1
-      lamp.distance = 320
+      lamp.target.position.set(layout.phone.x + 5, 0, layout.phone.z + 12)
+      lampPower = 350
     }
     fit()
   }
@@ -271,66 +270,12 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     })
   }
   function fit() {
-    const tall = size.w / size.h < 1.2
-    const el = (tall ? 50 : 34) * Math.PI / 180
-    camera.aspect = size.w / size.h
-    camera.fov = tall ? 30 : 24
-    // every thing as it stands, and the props too where they are in the picture
+    // every thing as it stands, the lamp too, and the props
     const pts: Vector3[] = []
     const add = (root: Object3D) => eachCorner(root, p => pts.push(p.clone()))
-    for (const t of things) {
-      if (!(tall && t.id === 'lamp'))
-        add(t.lift)
-    }
+    for (const t of things) add(t.lift)
     for (const p of rest.props) add(p.root)
-    const mid = new Box3().setFromPoints(pts).getCenter(new Vector3())
-    target.set(mid.x, tall ? 6 : 10, mid.z)
-    const dir = new Vector3(0, Math.sin(el), Math.cos(el))
-    const v = new Vector3()
-    const up = new Vector3()
-    const right = new Vector3()
-    const at = (d: number) => {
-      camera.position.copy(target).addScaledVector(dir, d)
-      camera.lookAt(target)
-      camera.updateProjectionMatrix()
-      camera.updateMatrixWorld()
-    }
-    // as close as it can be, then the picture centred on what is in it, twice, since centring leaves room to come closer
-    let d = 1200
-    for (let pass = 0; pass < 3; pass++) {
-      let lo = 20
-      let hi = 1200
-      for (let i = 0; i < 24; i++) {
-        const m = (lo + hi) / 2
-        at(m)
-        const fits = pts.every((p) => {
-          v.copy(p).project(camera)
-          return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.9
-        })
-        if (fits)
-          hi = m
-        else
-          lo = m
-      }
-      d = hi
-      at(d)
-      let x0 = Infinity
-      let x1 = -Infinity
-      let y0 = Infinity
-      let y1 = -Infinity
-      for (const p of pts) {
-        v.copy(p).project(camera)
-        x0 = Math.min(x0, v.x)
-        x1 = Math.max(x1, v.x)
-        y0 = Math.min(y0, v.y)
-        y1 = Math.max(y1, v.y)
-      }
-      const h = d * Math.tan(camera.fov * Math.PI / 360)
-      up.set(0, 1, 0).applyQuaternion(camera.quaternion)
-      right.set(1, 0, 0).applyQuaternion(camera.quaternion)
-      target.addScaledVector(up, (y0 + y1) / 2 * h).addScaledVector(right, (x0 + x1) / 2 * h * camera.aspect)
-    }
-    at(d)
+    fitCamera(camera, pts, size.w / size.h, target)
   }
 
   const watch = createWatchdog(() => {
@@ -678,7 +623,8 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       ? p.t.cursor?.(p.h.part) ?? 'pointer'
       : ''
   }
-  // a finger has no hover: its first tap on a thing chooses it (the marks, the line of what it does), the next acts
+  // a finger has no hover: its first tap on a thing chooses it (the marks, the line of what it does), the next acts;
+  // the lamp's switch acts on the first (oneTap)
   let chosen: string | null = null
   function choose(p: { t: Thing, h: Hit } | null) {
     chosen = p?.t.id ?? null
@@ -731,7 +677,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       ? 0.9
       : 0, o.still)
     // a click on what was pressed: the press sinks the thing, so the pointer may be over another part of it by now
-    if (!first && (!h.moved || !h.drag) && pick(e)?.t === h.t)
+    if ((!first || h.t.oneTap) && (!h.moved || !h.drag) && pick(e)?.t === h.t)
       h.t.click?.(h.h)
     invalidate()
   }

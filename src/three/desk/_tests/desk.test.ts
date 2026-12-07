@@ -1,11 +1,17 @@
+import type { Mesh, Object3D } from 'three'
+import type { DeskId, Layout, PropId } from '../layout.js'
+import type { Ctx } from '../thing.js'
 import assert from 'node:assert/strict'
 // The blog has no test framework; Node's built-in runner keeps it that way
 // eslint-disable-next-line test/no-import-node-test
 import { describe, it } from 'node:test'
+import { Box3, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { skyOf, sunAt, timeFor } from '../../../logics/sky.js'
 import { morningOf, nearest, rewoundAt, roomSun } from '../daylight.js'
 import { aim, shake, spring, stepSpring } from '../ease.js'
-import { deskOrder, layoutFor, overlaps, TALL, WIDE } from '../layout.js'
+import { fitCamera } from '../frame.js'
+import { buildLamp } from '../lamp.js'
+import { deskOrder, footprint, layoutFor, overlaps, TALL, WIDE } from '../layout.js'
 import { createWatchdog, deskMode, pickTier, QUALITY } from '../quality.js'
 import { HOLD_MS, offerOf, rewindAt, RUN_MS } from '../rewind.js'
 
@@ -219,4 +225,141 @@ describe('layout', () => {
       'prints',
     ])
   })
+})
+
+describe('the lamp in the picture', () => {
+  // the desk as the camera takes it: the lamp as itself, the rest as boxes as tall as they stand (cm), framed the way
+  // the desk frames them, on the stages a phone, a small phone and a desktop give it (CSS px)
+  const TALLNESS: Record<Exclude<DeskId | PropId, 'lamp'>, number> = {
+    phone: 31.4,
+    printer: 15.3,
+    prints: 0.4,
+    tapes: 6.3,
+    plan: 0.8,
+    mini: 3.9,
+    pen: 1,
+  }
+  const corners = (b: Box3) => Array.from({ length: 8 }, (_, i) => new Vector3(i & 1
+    ? b.max.x
+    : b.min.x, i & 2
+    ? b.max.y
+    : b.min.y, i & 4
+    ? b.max.z
+    : b.min.z))
+  const meshCorners = (root: Object3D) => {
+    const out: Vector3[] = []
+    root.updateWorldMatrix(true, true)
+    root.traverse((x) => {
+      const m = x as Mesh
+      if (!m.isMesh || m.userData.nobox)
+        return
+      m.geometry.computeBoundingBox()
+      out.push(...corners(m.geometry.boundingBox!).map(c => c.applyMatrix4(m.matrixWorld)))
+    })
+    return out
+  }
+  function look(l: Layout, w: number, h: number) {
+    const mat = new MeshStandardMaterial()
+    const lamp = buildLamp({
+      mats: {
+        tint: () => mat.clone(),
+        metal: mat,
+        lamp: mat,
+      },
+      own: () => {},
+      lampOn: () => false,
+      reduce: true,
+    } as unknown as Ctx)
+    lamp.root.position.set(l.lamp.x, 0, l.lamp.z)
+    lamp.root.rotation.y = l.lamp.r
+    lamp.face()
+    const boxes = (Object.keys(TALLNESS) as (keyof typeof TALLNESS)[]).map((id) => {
+      const [x0, z0, x1, z1] = footprint(id, l[id])
+      return {
+        id,
+        box: new Box3(new Vector3(x0, 0, z0), new Vector3(x1, TALLNESS[id], z1)),
+      }
+    })
+    const camera = new PerspectiveCamera()
+    fitCamera(camera, [
+      ...boxes.flatMap(b => corners(b.box)),
+      ...meshCorners(lamp.root),
+    ], w / h)
+    // where a point is in the picture, and the box round some points there
+    const px = (p: Vector3) => {
+      const v = p.clone().project(camera)
+      return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h }
+    }
+    const span = (pts: Vector3[]) => {
+      const q = pts.map(px)
+      return { w: Math.max(...q.map(p => p.x)) - Math.min(...q.map(p => p.x)), h: Math.max(...q.map(p => p.y)) - Math.min(...q.map(p => p.y)) }
+    }
+    // what a finger on that point of the picture lands on first
+    const ray = new Raycaster()
+    const lands = (p: Vector3, dx = 0) => {
+      const v = p.clone().project(camera)
+      ray.setFromCamera(new Vector2(v.x + dx / w * 2, v.y), camera)
+      let first = { id: 'lamp', d: ray.intersectObject(lamp.root, true)[0]?.distance ?? Infinity }
+      for (const b of boxes) {
+        const q = ray.ray.intersectBox(b.box, new Vector3())
+        if (q && q.distanceTo(ray.ray.origin) < first.d) {
+          first = {
+            id: b.id,
+            d: q.distanceTo(ray.ray.origin),
+          }
+        }
+      }
+      return first.d < Infinity
+        ? first.id
+        : null
+    }
+    const arms: Mesh[] = []
+    lamp.root.traverse(x => x.userData.part === 'arm' && arms.push(x as Mesh))
+    arms.forEach(a => a.geometry.computeBoundingBox())
+    let sw!: Object3D
+    lamp.root.traverse(x => x.userData.part === 'switch' && (sw = x))
+    return {
+      lamp,
+      boxes,
+      px,
+      span,
+      lands,
+      sw: sw.getWorldPosition(new Vector3()),
+      swSpan: span(meshCorners(sw)),
+      base: span(meshCorners(lamp.lift.children[0])),
+      // halfway up each arm
+      arms: arms.map(a => a.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(a.matrixWorld)),
+    }
+  }
+  for (const [what, w, h] of [
+    ['a phone', 358, 477],
+    ['a small phone', 288, 384],
+    ['a desktop', 1078, 490],
+  ] as const) {
+    it(`on ${what} the switch is in the picture, big enough to see, and a finger on it lands on the lamp`, () => {
+      const d = look(layoutFor(w, h), w, h)
+      const p = d.px(d.sw)
+      assert.ok(p.x > 0 && p.x < w && p.y > 0 && p.y < h, `switch at ${p.x},${p.y}`)
+      assert.ok(d.swSpan.w >= 8, `switch ${d.swSpan.w}px wide`)
+      assert.equal(d.lands(d.sw), 'lamp')
+      // the base round it is a fingertip wide, and a finger a little beside an arm still lands on the lamp
+      assert.ok(d.base.w >= 44, `base ${d.base.w}px wide`)
+      assert.equal(d.arms.length, 2)
+      for (const a of d.arms) {
+        assert.equal(d.lands(a, 6), 'lamp')
+        assert.equal(d.lands(a, -6), 'lamp')
+      }
+    })
+    it(`on ${what} the lamp covers none of the things, and none of them shrinks out of reach`, () => {
+      const d = look(layoutFor(w, h), w, h)
+      for (const { id, box } of d.boxes) {
+        if (id === 'pen')
+          continue
+        const top = new Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2)
+        assert.notEqual(d.lands(top), 'lamp', `${id} under the lamp`)
+        const s = d.span(corners(box))
+        assert.ok(s.w >= 44 && s.h >= 44, `${id} ${Math.round(s.w)}x${Math.round(s.h)}px`)
+      }
+    })
+  }
 })

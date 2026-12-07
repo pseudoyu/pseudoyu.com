@@ -33,7 +33,8 @@ export const WIDE: Layout = {
 }
 
 // two by two and the plan: phone and printer at the back, the mini, the tapes and the prints down the left, the plan at
-// the right; the lamp stands out of the picture and lays its pool over them
+// the right; the lamp stands in the margin right of the plan, its arm rising straight back, so its shade hangs beside
+// the printer over nothing and its light comes from the front, onto the phone's keys
 export const TALL: Layout = {
   phone: { x: -11, z: -10, r: 0.12 },
   printer: { x: 12, z: -8, r: -0.12 },
@@ -44,7 +45,7 @@ export const TALL: Layout = {
   plan: { x: 5, z: 19, r: -0.05 },
   prints: { x: -14, z: 32.5, r: 0.1 },
   pen: { x: 1, z: 39.5, r: 1.3 },
-  lamp: { x: -100, z: -26, r: -0.3 },
+  lamp: { x: 24, z: 24, r: Math.PI / 2 },
 }
 
 /** A wide band, unless it is taller than it is wide by a little */
