@@ -67,18 +67,30 @@ export interface Env extends Device {
   webgl: boolean
   saveData: boolean
   reduced: boolean
+  /** the battery is saving (`saving`) */
+  lowPower: boolean
 }
 
 /**
- * What the home shows: the live desk, one still picture of it (reduced motion: no dust, no warp, nothing moving by
- * itself), or the DOM objects as they are (no WebGL, Save-Data, a weak device)
+ * A battery saving itself, ryOS's way (useBatterySaver there): under 20% and off the charger. Only Chromium says; Safari
+ * and Firefox don't, and that counts as not saving
+ */
+export function saving(b?: { level: number, charging: boolean }) {
+  return !!b && !b.charging && b.level < 0.2
+}
+
+/**
+ * What the home shows: the live desk, one still picture of it (reduced motion or a battery saving: no dust, no warp,
+ * nothing moving by itself), or the DOM objects as they are (no WebGL, Save-Data, a weak device)
  */
 export function deskMode(e: Env): 'live' | 'still' | 'none' {
   if (!e.webgl || e.saveData)
     return 'none'
   if ((e.cores ?? 8) <= 2 || (e.memory ?? 8) <= 2)
     return 'none'
-  return e.reduced ? 'still' : 'live'
+  return e.reduced || e.lowPower
+    ? 'still'
+    : 'live'
 }
 
 /** A frame is slow when it takes more than twice what was asked, against a 60 Hz screen at best */

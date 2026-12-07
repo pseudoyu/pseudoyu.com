@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Desk, DeskId, Reading } from '~/three/desk'
+import { lowPower, watchBattery } from '~/logics/battery'
 import { dialled } from '~/logics/bookcode'
 import { found } from '~/logics/finds'
 import { later } from '~/logics/later'
@@ -294,6 +295,11 @@ function plain() {
 
 async function start() {
   const nav = navigator as Navigator & { deviceMemory?: number, connection?: { saveData?: boolean } }
+  // the battery's first reading, where there is one, but the desk doesn't wait long for it
+  await Promise.race([
+    watchBattery(),
+    new Promise(r => setTimeout(r, 300)),
+  ])
   const env = {
     width: innerWidth,
     height: innerHeight,
@@ -303,6 +309,7 @@ async function start() {
     webgl: 'WebGL2RenderingContext' in window,
     saveData: !!nav.connection?.saveData,
     reduced: reduce,
+    lowPower: lowPower.value,
   }
   mode.value = deskMode(env)
   if (mode.value === 'none')

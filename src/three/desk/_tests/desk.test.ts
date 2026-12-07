@@ -12,7 +12,7 @@ import { aim, shake, spring, stepSpring } from '../ease.js'
 import { fitCamera } from '../frame.js'
 import { buildLamp } from '../lamp.js'
 import { deskOrder, footprint, layoutFor, overlaps, TALL, WIDE } from '../layout.js'
-import { createWatchdog, deskMode, pickTier, QUALITY } from '../quality.js'
+import { createWatchdog, deskMode, pickTier, QUALITY, saving } from '../quality.js'
 import { HOLD_MS, offerOf, rewindAt, RUN_MS } from '../rewind.js'
 
 describe('springs', () => {
@@ -88,12 +88,21 @@ describe('quality tiers', () => {
       webgl: true,
       saveData: false,
       reduced: false,
+      lowPower: false,
     }
     assert.equal(deskMode(base), 'live')
     assert.equal(deskMode({ ...base, webgl: false }), 'none')
     assert.equal(deskMode({ ...base, saveData: true }), 'none')
     assert.equal(deskMode({ ...base, memory: 2 }), 'none')
     assert.equal(deskMode({ ...base, reduced: true }), 'still')
+    // a battery running down (ryOS's battery saver): the picture stays, nothing moves by itself
+    assert.equal(deskMode({ ...base, lowPower: true }), 'still')
+  })
+  it('a battery is saving under 20% and off the charger; a browser that won\'t say is not', () => {
+    assert.equal(saving({ level: 0.19, charging: false }), true)
+    assert.equal(saving({ level: 0.19, charging: true }), false)
+    assert.equal(saving({ level: 0.2, charging: false }), false)
+    assert.equal(saving(undefined), false)
   })
   it('steps down after most of 40 frames are slow, and not during the settle', () => {
     let steps = 0
