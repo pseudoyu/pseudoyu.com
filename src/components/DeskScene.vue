@@ -3,7 +3,7 @@ import type { Desk, DeskId, Reading } from '~/three/desk'
 import { dialled } from '~/logics/bookcode'
 import { found } from '~/logics/finds'
 import { later } from '~/logics/later'
-import { machineRecords, recordNo, reducedMotion, ringing, toCrt, useDaily } from '~/logics/machine'
+import { machineRecords, recordNo, reducedMotion, ringing, ringsOn, toCrt, useDaily } from '~/logics/machine'
 import { useNow } from '~/logics/now'
 import { clock, crossing, LOOKS, nextTurn, replay, sky, skyHeld, skyMode, stepAt } from '~/logics/sky'
 import { ringTone, sfx } from '~/logics/sound'
@@ -445,19 +445,27 @@ onUnmounted(() => {
       />
     </div>
     <ol class="keys" aria-label="On the desk">
-      <li v-for="(id, i) in keys" :key="id">
-        <button v-if="id === 'terminal'" class="btn sm" @click="toTerminal">
-          <img src="/icons/machine/com.mitchellh.ghostty.svg" alt="" width="16" height="16">
-          <i>{{ String(i + 1).padStart(2, '0') }}</i>Terminal
-        </button>
-        <button
-          v-else class="btn sm" :data-id="id" :aria-pressed="id === 'lamp' && lampOn !== null ? lampOn : undefined"
-          @focus="desk?.focus(id)" @blur="desk?.focus(null)" @click="desk?.activate(id)"
-        >
-          <img :src="`/icons/machine/${ITEMS[id].icon}.svg`" alt="" width="16" height="16">
-          <i>{{ String(i + 1).padStart(2, '0') }}</i>{{ ITEMS[id].label }}<b v-if="id === 'lamp' && lampOn !== null" class="lamp-st">{{ lampOn ? 'ON' : 'OFF' }}</b>
-        </button>
-      </li>
+      <template v-for="(id, i) in keys" :key="id">
+        <li>
+          <button v-if="id === 'terminal'" class="btn sm" @click="toTerminal">
+            <img src="/icons/machine/com.mitchellh.ghostty.svg" alt="" width="16" height="16">
+            <i>{{ String(i + 1).padStart(2, '0') }}</i>Terminal
+          </button>
+          <button
+            v-else class="btn sm" :data-id="id" :aria-pressed="id === 'lamp' && lampOn !== null ? lampOn : undefined"
+            @focus="desk?.focus(id)" @blur="desk?.focus(null)" @click="desk?.activate(id)"
+          >
+            <img :src="`/icons/machine/${ITEMS[id].icon}.svg`" alt="" width="16" height="16">
+            <i>{{ String(i + 1).padStart(2, '0') }}</i>{{ ITEMS[id].label }}<b v-if="id === 'lamp' && lampOn !== null" class="lamp-st">{{ lampOn ? 'ON' : 'OFF' }}</b>
+          </button>
+        </li>
+        <!-- beside the phone, unnumbered: whether line 4 rings by itself when the visitor goes quiet (off unless switched on) -->
+        <li v-if="id === 'phone'">
+          <button class="btn sm" :aria-pressed="ringsOn" title="Line 4 rings by itself when you go quiet" @click="ringsOn = !ringsOn">
+            <img src="/icons/machine/audio-volume-high.svg" alt="" width="16" height="16">Rings<b class="lamp-st">{{ ringsOn ? 'ON' : 'OFF' }}</b>
+          </button>
+        </li>
+      </template>
       <li class="hint">
         {{ coarse ? 'Hold the phone' : 'Hold R' }} · back to this morning
       </li>
