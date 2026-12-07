@@ -5,6 +5,7 @@ import fs from 'fs-extra'
 import matter from 'gray-matter'
 import { topicsOf } from '../src/logics/crt-intent'
 import { jst } from '../src/logics/jst'
+import { MANIFEST, manifest } from './machine-manifest'
 
 const OUT = 'api/_data/records.json'
 
@@ -46,7 +47,8 @@ async function run() {
     ? { ...r, description }
     : r)
   await fs.outputFile(OUT, `${JSON.stringify({ about: ABOUT, records }, null, 1)}\n`)
-  console.log(`records: ${records.length} → ${OUT}`)
+  await fs.outputFile(MANIFEST, `${JSON.stringify(manifest(records), null, 1)}\n`)
+  console.log(`records: ${records.length} → ${OUT}, ${MANIFEST}`)
 }
 
 run()
