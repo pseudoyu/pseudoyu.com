@@ -64,7 +64,6 @@ const board = computed(() => {
       : 8)
       ? list.value
       : live
-    const m = items.length
     const rows = big
       ? 2
       : 4
@@ -88,9 +87,6 @@ const board = computed(() => {
         a.no,
         pos(i),
       ])),
-      vacant: big
-        ? Array.from({ length: 4 - m }, (_, i) => pos(m + i))
-        : [],
       labels: [],
     }
   }
@@ -131,7 +127,6 @@ const board = computed(() => {
       ? 'ROSTER'
       : 'CENSUS'} · ${pad(seenToday.value)} SEEN TODAY`,
     place,
-    vacant: [],
     labels: labels.map(l => ({ ...l, n: kinds.value.find(g => g.k === l.k)!.n })),
   }
 })
@@ -297,7 +292,6 @@ const leaves = computed(() => {
                 </template>
               </div>
               <div class="afield" :class="`t-${board.tier}`" role="button" tabindex="0" aria-label="Question an asset" data-lock="question an asset" @click="question" @keydown.enter.space.prevent="question">
-                <span v-for="(v, i) in board.vacant" :key="`v${i}`" class="vac" :style="at(v)" />
                 <span v-for="l in board.labels" :key="`${board.tier}${l.k}`" class="lab" :style="at(l)">
                   <AssetMark :k="l.k" /><span class="ell">{{ l.k.toUpperCase() }}</span><b>{{ pad(l.n) }}</b><i v-if="l.more">+{{ l.more }}</i>
                 </span>
@@ -578,7 +572,6 @@ const leaves = computed(() => {
   outline-offset: -2px;
   box-shadow: none;
 }
-.vac,
 /* the cats under the field, on its last 58 px, whatever the field shows */
 .cats {
   position: absolute;
@@ -652,9 +645,6 @@ const leaves = computed(() => {
   top: 0;
   box-sizing: border-box;
   transition: transform 120ms ease;
-}
-.vac {
-  border: 1px dashed var(--edge-lo);
 }
 .lab {
   display: flex;
@@ -981,7 +971,6 @@ const leaves = computed(() => {
   .it.fresh {
     animation: none;
   }
-  .vac,
   .lab,
   .it {
     transition: none;
